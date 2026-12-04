@@ -50,6 +50,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `GET /ready`, a readiness check for the signed-in owner (a public one would let anyone wake Neon and spend the free compute hours): `200 ready` when the database answers `select 1` within 3 seconds, otherwise `503 not_ready` with `failed` or `timed_out` (the reason is logged, not returned). `readinessResponseSchema` in `libs/shared`.
 - GitHub Actions workflow `migrate.yml`: applies pending migrations to Neon on every push to `main`, and by hand undoes the latest one (with a typed confirmation). Pull requests never run it; it skips with a notice until the `DATABASE_URL` secret is set.
 - Runbooks in `docs/runbooks/`: deploy and roll back, restore the database (Neon instant restore within the free plan's 6-hour window), rotate keys (`AUTH_SECRET`, Google client secret, Gemini key, Neon password), and what to do when a scheduled workflow fails.
+- Per-source shown, saved and skipped counts (LF-8): `sourceStatsSchema` gains `shownLast30Days` (cards from the source in batches built in the last 30 days) and `skippedLast30Days`, and `savedLast30Days` is now filled; `SOURCE_STATS_WINDOW_DAYS` names the window. `GET /v1/sources` counts them in one query per page from `batch_items` and `interactions`, scoped by user, and the Sources tab shows Fetched, Shown, Saved and Skipped under "Last 30 days".
+- An end-to-end test (PGlite) that weight and mute changed on a source change the next daily batch: a higher weight leads the batch and earns more cards, a lower one fewer, a muted source has no cards until it is unmuted, and today's batch stays as built.
+- `@learning-feed/shared/network`, a Node-only entry point shared by the API and the jobs: the address policy (moved from `apps/api`), `refuseTarget`, and `decodeText`, which decodes a body in the encoding named by a byte order mark, the `Content-Type` charset, the XML declaration or `<meta charset>`, else UTF-8. `truncateText` in `libs/shared` cuts text to a length without splitting a character.
 
 ### Changed
 
@@ -64,6 +67,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `createApp` takes an optional `basePath` and mounts every route below it, Auth.js included (its callback becomes `<basePath>/auth/callback/google`). Body size limits are attached to each feature's router instead of matching an exact path, so `POST /v1/interactions` keeps its 64 KiB limit under `/api`.
 - `/health` answers with `Cache-Control: no-store`.
 - The service worker also lets navigations to `/api` itself and to `/ready` reach the server.
+- Feed detection stores a feed at the address it answered from after redirects, so pasting the `http://` or an old address of a feed already followed answers `409` instead of adding it twice. YouTube channels keep their canonical feed URL.
+- Feed detection and ingestion decode feeds and pages in their declared encoding instead of always as UTF-8, so titles of ISO-8859-1 and Windows-1252 feeds keep their accents.
+- Source names taken from long feed titles, and fetch error texts, are cut without splitting a character.
+- The ingestion HTTP client follows redirects itself and applies the same address policy as the API to the first request and every redirect: only http(s) on ports 80 and 443 to hosts whose every address is public. A refused target is recorded as a `network` failure with the reason and is not retried.
 
 ### Removed
 

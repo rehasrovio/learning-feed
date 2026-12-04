@@ -1,5 +1,10 @@
 import { newId, type Database } from '@learning-feed/db';
-import { createTestDatabase, insertTestSource, insertTestUser } from '@learning-feed/db/testing';
+import {
+  createTestDatabase,
+  insertTestItem,
+  insertTestSource,
+  insertTestUser,
+} from '@learning-feed/db/testing';
 import {
   SOURCE_WEIGHT_DEFAULT,
   apiErrorResponseSchema,
@@ -31,6 +36,12 @@ const web = recordedPageFetcher({
     contentType: 'application/atom+xml',
   },
   [PLAIN_URL]: { fixture: 'no-feed.html', contentType: 'text/html' },
+  // The same feed pasted over http: the site redirects it to https.
+  [BLOG_FEED_URL.replace('https:', 'http:')]: {
+    fixture: 'blog-rss2.xml',
+    contentType: 'application/rss+xml',
+    finalUrl: BLOG_FEED_URL,
+  },
 });
 
 let db: Kysely<Database>;
@@ -148,7 +159,9 @@ describe('POST /v1/sources', () => {
       createdAt: NOW.toISOString(),
       stats: {
         itemsLast30Days: 0,
-        savedLast30Days: null,
+        shownLast30Days: 0,
+        savedLast30Days: 0,
+        skippedLast30Days: 0,
         lastFetchedAt: null,
         lastFetchError: null,
       },
@@ -232,6 +245,18 @@ describe('POST /v1/sources', () => {
     expect((await errorOf(response)).fieldErrors).toHaveProperty('url');
   });
 
+  it('answers 409 when the same feed is pasted again over http and redirects to https', async () => {
+    await addBlog();
+
+    const response = await post({ url: BLOG_FEED_URL.replace('https:', 'http:') });
+
+    expect(response.status).toBe(409);
+    expect((await errorOf(response)).fieldErrors).toHaveProperty('url');
+    expect(await db.selectFrom('sources').select('url').execute()).toEqual([
+      { url: BLOG_FEED_URL },
+    ]);
+  });
+
   it.each([
     [{ url: 'not a url' }, 'url'],
     [{ url: 'javascript:alert(1)' }, 'url'],
@@ -307,6 +332,25 @@ describe('GET /v1/sources', () => {
     },
   );
 
+  it('refuses a cursor that was tampered with, on the cursor field', async () => {
+    await call('/v1/sources');
+    const userId = await ownerId();
+    for (let index = 0; index < 3; index += 1) await insertTestSource(db, { userId });
+    const first = listSourcesResponseSchema.parse(await (await call('/v1/sources?limit=1')).json());
+    const issued = first.nextCursor ?? '';
+    // Decodes to JSON of the right shape, but with an id that is not an id.
+    const tampered = Buffer.from(JSON.stringify({ before: 'not-an-id' })).toString('base64url');
+
+    // Cut short, the JSON inside no longer parses.
+    for (const cursor of [tampered, issued.slice(0, -2)]) {
+      const response = await call(`/v1/sources?cursor=${encodeURIComponent(cursor)}`);
+      expect(response.status).toBe(400);
+      const error = await errorOf(response);
+      expect(error.type).toBe('validation_failed');
+      expect(error.fieldErrors).toHaveProperty('cursor');
+    }
+  });
+
   it('counts items fetched in the last 30 days and shows the latest fetch and its error', async () => {
     const { id } = await addBlog();
     const userId = await ownerId();
@@ -341,7 +385,9 @@ describe('GET /v1/sources', () => {
 
     expect(page.items[0]?.stats).toEqual({
       itemsLast30Days: 2,
-      savedLast30Days: null,
+      shownLast30Days: 0,
+      savedLast30Days: 0,
+      skippedLast30Days: 0,
       lastFetchedAt: '2026-12-04T05:00:10.000Z',
       lastFetchError: 'Timed out after 10 seconds',
     });
@@ -366,6 +412,204 @@ describe('GET /v1/sources', () => {
     const page = listSourcesResponseSchema.parse(await (await call('/v1/sources')).json());
 
     expect(page.items[0]?.stats.lastFetchError).toBe('Could not connect');
+  });
+});
+
+describe('GET /v1/sources: cards shown, saves and skips per source', () => {
+  /** Stores a built batch whose cards are `itemIds`, in order; returns its id. */
+  async function storeBatch(
+    userId: string,
+    {
+      batchDate,
+      generatedAt,
+      itemIds,
+    }: { batchDate: string; generatedAt: Date; itemIds: string[] },
+  ): Promise<string> {
+    const batchId = newId();
+    await db
+      .insertInto('daily_batches')
+      .values({
+        id: batchId,
+        user_id: userId,
+        batch_date: batchDate,
+        size: 10,
+        generated_at: generatedAt,
+      })
+      .execute();
+    await db
+      .insertInto('batch_items')
+      .values(
+        itemIds.map((itemId, index) => ({
+          user_id: userId,
+          batch_id: batchId,
+          position: index + 1,
+          item_id: itemId,
+          kind: 'article' as const,
+          reason_code: 'fresh_from_source' as const,
+          reason_label: 'New from a source',
+          topic_id: null,
+          score: 1,
+        })),
+      )
+      .execute();
+    return batchId;
+  }
+
+  async function act(
+    userId: string,
+    {
+      itemId,
+      batchId,
+      type,
+      occurredAt,
+    }: {
+      itemId: string;
+      batchId: string;
+      type: 'save' | 'skip' | 'open';
+      occurredAt: Date;
+    },
+  ): Promise<void> {
+    await db
+      .insertInto('interactions')
+      .values({
+        user_id: userId,
+        id: newId(),
+        item_id: itemId,
+        batch_id: batchId,
+        type,
+        occurred_at: occurredAt,
+        received_at: occurredAt,
+      })
+      .execute();
+  }
+
+  async function itemsOf(userId: string, sourceId: string, count: number): Promise<string[]> {
+    const ids: string[] = [];
+    for (let index = 0; index < count; index += 1) {
+      ids.push((await insertTestItem(db, { userId, sourceId })).id);
+    }
+    return ids;
+  }
+
+  async function statsByName() {
+    const page = listSourcesResponseSchema.parse(await (await call('/v1/sources')).json());
+    return Object.fromEntries(page.items.map((source) => [source.name, source.stats]));
+  }
+
+  it('counts the last 30 days of cards, saves and skips, each source on its own', async () => {
+    const blog = await addBlog();
+    const userId = await ownerId();
+    const other = await insertTestSource(db, { userId, name: 'Other source' });
+    const [a1, a2, a3] = await itemsOf(userId, blog.id, 3);
+    const [b1] = await itemsOf(userId, other.id, 1);
+    if (a1 === undefined || a2 === undefined || a3 === undefined || b1 === undefined) {
+      throw new Error('items were not stored');
+    }
+    // Built yesterday (in the window), and two months ago (outside it).
+    const recent = await storeBatch(userId, {
+      batchDate: '2026-12-03',
+      generatedAt: new Date('2026-12-03T06:00:00Z'),
+      itemIds: [a1, a2, b1],
+    });
+    const old = await storeBatch(userId, {
+      batchDate: '2026-10-01',
+      generatedAt: new Date('2026-10-01T06:00:00Z'),
+      itemIds: [a3],
+    });
+    // a1 saved twice (one item, counted once) and opened; a2 skipped.
+    await act(userId, {
+      itemId: a1,
+      batchId: recent,
+      type: 'save',
+      occurredAt: new Date('2026-12-03T07:00:00Z'),
+    });
+    await act(userId, {
+      itemId: a1,
+      batchId: recent,
+      type: 'save',
+      occurredAt: new Date('2026-12-03T07:05:00Z'),
+    });
+    await act(userId, {
+      itemId: a1,
+      batchId: recent,
+      type: 'open',
+      occurredAt: new Date('2026-12-03T07:01:00Z'),
+    });
+    await act(userId, {
+      itemId: a2,
+      batchId: recent,
+      type: 'skip',
+      occurredAt: new Date('2026-12-03T07:02:00Z'),
+    });
+    // An old card skipped recently counts (by when the user acted); b1 saved long ago does not.
+    await act(userId, {
+      itemId: a3,
+      batchId: old,
+      type: 'skip',
+      occurredAt: new Date('2026-12-02T09:00:00Z'),
+    });
+    await act(userId, {
+      itemId: b1,
+      batchId: recent,
+      type: 'save',
+      occurredAt: new Date('2026-11-01T09:00:00Z'),
+    });
+
+    const stats = await statsByName();
+
+    expect(stats['Example Engineering Blog']).toMatchObject({
+      shownLast30Days: 2,
+      savedLast30Days: 1,
+      skippedLast30Days: 2,
+    });
+    expect(stats['Other source']).toMatchObject({
+      shownLast30Days: 1,
+      savedLast30Days: 0,
+      skippedLast30Days: 0,
+    });
+  });
+
+  it('never counts another user’s cards or actions, even on the same feed', async () => {
+    const blog = await addBlog();
+    const userId = await ownerId();
+    const [mine] = await itemsOf(userId, blog.id, 1);
+    const stranger = await insertTestUser(db);
+    const theirSource = await insertTestSource(db, { userId: stranger.id, url: BLOG_FEED_URL });
+    const theirItems = await itemsOf(stranger.id, theirSource.id, 3);
+    const theirBatch = await storeBatch(stranger.id, {
+      batchDate: '2026-12-03',
+      generatedAt: new Date('2026-12-03T06:00:00Z'),
+      itemIds: theirItems,
+    });
+    for (const itemId of theirItems) {
+      await act(stranger.id, {
+        itemId,
+        batchId: theirBatch,
+        type: 'save',
+        occurredAt: new Date('2026-12-03T07:00:00Z'),
+      });
+    }
+    if (mine === undefined) throw new Error('item was not stored');
+    const myBatch = await storeBatch(userId, {
+      batchDate: '2026-12-03',
+      generatedAt: new Date('2026-12-03T06:00:00Z'),
+      itemIds: [mine],
+    });
+    await act(userId, {
+      itemId: mine,
+      batchId: myBatch,
+      type: 'skip',
+      occurredAt: new Date('2026-12-03T07:00:00Z'),
+    });
+
+    const stats = await statsByName();
+
+    expect(Object.keys(stats)).toEqual(['Example Engineering Blog']);
+    expect(stats['Example Engineering Blog']).toMatchObject({
+      shownLast30Days: 1,
+      savedLast30Days: 0,
+      skippedLast30Days: 1,
+    });
   });
 });
 
@@ -424,6 +668,24 @@ describe('PATCH /v1/sources/:id', () => {
       expect((await patch(id, body)).status).toBe(400);
     },
   );
+
+  it('refuses an empty body, or none at all, and changes nothing', async () => {
+    const { id, updatedAt } = await addBlog();
+
+    for (const body of ['', '{}']) {
+      const response = await call(`/v1/sources/${id}`, { method: 'PATCH', body });
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).type).toBe('validation_failed');
+    }
+    const withoutBody = await call(`/v1/sources/${id}`, { method: 'PATCH' });
+    expect(withoutBody.status).toBe(400);
+    const stored = await db
+      .selectFrom('sources')
+      .select('updated_at')
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow();
+    expect(stored.updated_at.toISOString()).toBe(updatedAt);
+  });
 
   it('answers 404 for an unknown id and 400 for one that is not an id', async () => {
     expect((await patch(newId(), { muted: true })).status).toBe(404);

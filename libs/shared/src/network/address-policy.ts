@@ -1,10 +1,12 @@
 import { BlockList, isIP } from 'node:net';
 
 /**
- * Which network targets the API may fetch a pasted URL from. Pasting a URL makes the
- * server send a request, so without a policy it could be pointed at the hosting
- * provider's metadata service or anything else on a private network (server-side request
- * forgery). The default allows only public addresses on the standard web ports.
+ * Which network targets the servers may send a request to. Pasting a source URL makes the
+ * API send one, and the ingestion job follows whatever redirects a feed answers with, so
+ * without a policy either could be pointed at the hosting provider's metadata service or
+ * anything else on a private network (server-side request forgery). The default allows
+ * only public addresses on the standard web ports. Shared by the API's feed detection and
+ * the ingestion HTTP client so both refuse the same targets.
  */
 export interface AddressPolicy {
   /** `address` is a resolved IPv4 or IPv6 address, never a host name. */
@@ -84,3 +86,36 @@ export const publicWebPolicy: AddressPolicy = {
   isAllowedAddress: isPublicAddress,
   isAllowedPort: (port) => port === HTTP_PORT || port === HTTPS_PORT,
 };
+
+const DEFAULT_PORTS: Readonly<Record<string, number>> = {
+  'http:': HTTP_PORT,
+  'https:': HTTPS_PORT,
+};
+
+/** Why a URL may not be requested, decided before any host name is resolved. */
+export type TargetRefusal =
+  | { readonly kind: 'scheme' }
+  | { readonly kind: 'port'; readonly port: number }
+  | { readonly kind: 'address' };
+
+/** The URL's host as a bare IP address (IPv6 without its brackets), or `null` for a name. */
+export function ipLiteralHost(url: URL): string | null {
+  const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
+  return isIP(host) === 0 ? null : host;
+}
+
+/**
+ * What the policy refuses in the URL itself: a scheme other than http(s), a port it does
+ * not allow, or an IP literal it does not allow (Node skips name lookup for literals, so a
+ * resolver-based check never sees them). `null` when the URL may be tried; a host name
+ * still has to pass `isAllowedAddress` once it is resolved.
+ */
+export function refuseTarget(url: URL, policy: AddressPolicy): TargetRefusal | null {
+  const defaultPort = DEFAULT_PORTS[url.protocol];
+  if (defaultPort === undefined) return { kind: 'scheme' };
+  const port = url.port === '' ? defaultPort : Number(url.port);
+  if (!policy.isAllowedPort(port)) return { kind: 'port', port };
+  const literal = ipLiteralHost(url);
+  if (literal !== null && !policy.isAllowedAddress(literal)) return { kind: 'address' };
+  return null;
+}

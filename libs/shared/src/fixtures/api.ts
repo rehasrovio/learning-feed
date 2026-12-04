@@ -158,7 +158,9 @@ export const todayResponseFixtures = {
 
 const healthyStats: SourceStats = {
   itemsLast30Days: 42,
+  shownLast30Days: 14,
   savedLast30Days: 6,
+  skippedLast30Days: 3,
   lastFetchedAt: '2026-12-04T05:00:00Z',
   lastFetchError: null,
 };
@@ -186,7 +188,9 @@ export const sourcesApiFixtures = {
       sourceView(sourceFixtures.talksChannel, { ...healthyStats, itemsLast30Days: 8 }),
       sourceView(sourceFixtures.hackerNews, {
         itemsLast30Days: 0,
+        shownLast30Days: 0,
         savedLast30Days: 0,
+        skippedLast30Days: 0,
         lastFetchedAt: '2026-12-04T05:00:00Z',
         lastFetchError: 'Timed out after 10 seconds',
       }),

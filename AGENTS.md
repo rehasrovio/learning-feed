@@ -22,15 +22,15 @@ If this section is missing, incomplete or wrong, fix it as part of your change. 
 
 **Layout.**
 
-| Path                  | What                                                                                                 | Nx tags                     |
-| --------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------- |
-| `apps/web`            | Vite + React PWA (vite-plugin-pwa, TanStack Query); Playwright journeys in `apps/web/e2e`            | `type:app`, `scope:web`     |
-| `apps/api`            | Hono HTTP API, deployed as Vercel functions                                                          | `type:app`, `scope:api`     |
-| `apps/jobs`           | CLI for migrations, scheduled ingestion, enrichment and the daily batch build, run by GitHub Actions | `type:app`, `scope:jobs`    |
-| `libs/db`             | Kysely schema, migrations, Neon connection, PGlite test helpers (`@learning-feed/db/testing`)        | `type:lib`, `scope:db`      |
-| `libs/shared`         | zod schemas, the types derived from them, and example fixtures (`@learning-feed/shared/fixtures`)    | `type:lib`, `scope:shared`  |
-| `libs/ranking`        | pure scoring and daily batch selection                                                               | `type:lib`, `scope:ranking` |
-| `tools/vercel-output` | builds the web app and the API and writes `.vercel/output` (Vercel Build Output API)                 | `type:tool`, `scope:deploy` |
+| Path                  | What                                                                                                                                                                                                   | Nx tags                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| `apps/web`            | Vite + React PWA (vite-plugin-pwa, TanStack Query); Playwright journeys in `apps/web/e2e`                                                                                                              | `type:app`, `scope:web`     |
+| `apps/api`            | Hono HTTP API, deployed as Vercel functions                                                                                                                                                            | `type:app`, `scope:api`     |
+| `apps/jobs`           | CLI for migrations, scheduled ingestion, enrichment and the daily batch build, run by GitHub Actions                                                                                                   | `type:app`, `scope:jobs`    |
+| `libs/db`             | Kysely schema, migrations, Neon connection, PGlite test helpers (`@learning-feed/db/testing`)                                                                                                          | `type:lib`, `scope:db`      |
+| `libs/shared`         | zod schemas, the types derived from them, example fixtures (`@learning-feed/shared/fixtures`), and the servers' outbound address policy and body decoding (`@learning-feed/shared/network`, Node only) | `type:lib`, `scope:shared`  |
+| `libs/ranking`        | pure scoring and daily batch selection                                                                                                                                                                 | `type:lib`, `scope:ranking` |
+| `tools/vercel-output` | builds the web app and the API and writes `.vercel/output` (Vercel Build Output API)                                                                                                                   | `type:tool`, `scope:deploy` |
 
 Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:api` may use `scope:db` and `scope:shared`, `scope:jobs` may use `scope:db`, `scope:ranking` and `scope:shared`, `scope:db` and `scope:ranking` depend only on `scope:shared`, `scope:shared` depends on nothing else, and `type:tool` projects import no project (they read build results from disk).
 

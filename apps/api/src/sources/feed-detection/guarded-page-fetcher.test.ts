@@ -1,42 +1,9 @@
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { gzipSync } from 'node:zlib';
+import { publicWebPolicy, type AddressPolicy } from '@learning-feed/shared/network';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isPublicAddress, publicWebPolicy, type AddressPolicy } from './address-policy.js';
 import { createGuardedPageFetcher, type ResolveHost } from './guarded-page-fetcher.js';
 import { PageFetchError, type PageFetchFailure } from './page-fetcher.js';
-
-describe('isPublicAddress', () => {
-  it.each([
-    '127.0.0.1',
-    '10.1.2.3',
-    '172.16.0.1',
-    '172.31.255.255',
-    '192.168.1.1',
-    '169.254.169.254',
-    '100.64.0.1',
-    '0.0.0.0',
-    '224.0.0.1',
-    '255.255.255.255',
-    '::1',
-    '::',
-    '::ffff:127.0.0.1',
-    '::ffff:10.0.0.1',
-    'fc00::1',
-    'fd12:3456::1',
-    'fe80::1',
-    '64:ff9b::a00:1',
-    'not-an-ip',
-  ])('refuses %s', (address) => {
-    expect(isPublicAddress(address)).toBe(false);
-  });
-
-  it.each(['93.184.215.14', '8.8.8.8', '172.32.0.1', '2606:4700:4700::1111'])(
-    'allows the public address %s',
-    (address) => {
-      expect(isPublicAddress(address)).toBe(true);
-    },
-  );
-});
 
 /** A local web server; every test case adds the routes it needs. */
 type Handler = (response: ServerResponse) => void;
@@ -161,6 +128,30 @@ describe('createGuardedPageFetcher', () => {
       expect((await fetcher().get(local('/gzip'), signal())).body).toBe(
         '<feed><title>Zipped</title></feed>',
       );
+    });
+
+    it('decodes a Latin-1 feed by the charset its Content-Type names', async () => {
+      handlers.set('/latin1', (response) => {
+        response.writeHead(200, { 'content-type': 'application/rss+xml; charset=ISO-8859-1' });
+        response.end(
+          Buffer.from('<rss><channel><title>Caf\u00e9</title></channel></rss>', 'latin1'),
+        );
+      });
+
+      expect((await fetcher().get(local('/latin1'), signal())).body).toBe(
+        '<rss><channel><title>Café</title></channel></rss>',
+      );
+    });
+
+    it('decodes a feed by its XML declaration when the header names no charset', async () => {
+      const feed =
+        '<?xml version="1.0" encoding="windows-1252"?><rss><channel><title>Caf\u00e9</title></channel></rss>';
+      handlers.set('/declared', (response) => {
+        response.writeHead(200, { 'content-type': 'text/xml' });
+        response.end(Buffer.from(feed, 'latin1'));
+      });
+
+      expect((await fetcher().get(local('/declared'), signal())).body).toBe(feed);
     });
 
     it('reports an error status', async () => {
