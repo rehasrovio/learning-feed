@@ -6,4 +6,5 @@ export {
   MigrationFailedError,
   type MigrationStep,
 } from './migrator.js';
+export { isUniqueViolation } from './errors.js';
 export { createPostgresDatabase } from './postgres.js';

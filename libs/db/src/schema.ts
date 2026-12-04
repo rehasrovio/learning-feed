@@ -178,6 +178,7 @@ export interface Database {
 }
 
 export type UserRow = Selectable<UsersTable>;
+export type TopicRow = Selectable<TopicsTable>;
 export type SourceRow = Selectable<SourcesTable>;
 export type ItemRow = Selectable<ItemsTable>;
 export type NewItemRow = Insertable<ItemsTable>;

@@ -6,6 +6,7 @@ const validEnvironment = {
   AUTH_GOOGLE_ID: 'test-client-id',
   AUTH_GOOGLE_SECRET: 'test-client-secret',
   ALLOWED_EMAIL: 'Owner@Example.com',
+  DATABASE_URL: 'postgresql://localhost/learning_feed',
 };
 
 function errorFrom(run: () => unknown): ConfigError {
@@ -19,7 +20,7 @@ function errorFrom(run: () => unknown): ConfigError {
 }
 
 describe('loadConfig', () => {
-  it('returns the auth settings with the allowed email lower-cased', () => {
+  it('returns the auth and database settings with the allowed email lower-cased', () => {
     expect(loadConfig(validEnvironment)).toEqual({
       auth: {
         secret: 'a'.repeat(32),
@@ -27,6 +28,7 @@ describe('loadConfig', () => {
         googleClientSecret: 'test-client-secret',
         allowedEmail: 'owner@example.com',
       },
+      databaseUrl: 'postgresql://localhost/learning_feed',
     });
   });
 
@@ -38,6 +40,7 @@ describe('loadConfig', () => {
       'AUTH_GOOGLE_ID',
       'AUTH_GOOGLE_SECRET',
       'ALLOWED_EMAIL',
+      'DATABASE_URL',
     ]);
   });
 
@@ -53,6 +56,14 @@ describe('loadConfig', () => {
     const error = errorFrom(() => loadConfig({ ...validEnvironment, ALLOWED_EMAIL: 'nobody' }));
 
     expect(error.message).toContain('ALLOWED_EMAIL');
+  });
+
+  it('refuses a database URL that is not a Postgres connection string, without echoing it', () => {
+    const notPostgres = 'mysql://user@db.example.com/feed';
+    const error = errorFrom(() => loadConfig({ ...validEnvironment, DATABASE_URL: notPostgres }));
+
+    expect(error.message).toContain('DATABASE_URL');
+    expect(error.message).not.toContain(notPostgres);
   });
 
   it('refuses empty Google client credentials', () => {

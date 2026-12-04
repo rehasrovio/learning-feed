@@ -3,6 +3,7 @@ export * from './common/primitives.js';
 export * from './common/pagination.js';
 export * from './api/api-error.js';
 export * from './topics/topic.js';
+export * from './topics/topics-api.js';
 export * from './sources/source.js';
 export * from './sources/sources-api.js';
 export * from './items/item.js';

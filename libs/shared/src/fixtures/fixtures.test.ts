@@ -17,6 +17,11 @@ import {
   updateSourceRequestSchema,
 } from '../sources/sources-api.js';
 import { topicSchema } from '../topics/topic.js';
+import {
+  createTopicRequestSchema,
+  listTopicsResponseSchema,
+  updateTopicRequestSchema,
+} from '../topics/topics-api.js';
 import * as fixtures from './index.js';
 
 /** Each named fixture group and the schema every member must satisfy. */
@@ -58,6 +63,22 @@ const singles: [string, unknown, z.ZodType][] = [
     updateSourceRequestSchema,
   ],
   [
+    'topicsApiFixtures.listResponse',
+    fixtures.topicsApiFixtures.listResponse,
+    listTopicsResponseSchema,
+  ],
+  [
+    'topicsApiFixtures.createMinimal',
+    fixtures.topicsApiFixtures.createMinimal,
+    createTopicRequestSchema,
+  ],
+  ['topicsApiFixtures.createFull', fixtures.topicsApiFixtures.createFull, createTopicRequestSchema],
+  [
+    'topicsApiFixtures.renameRequest',
+    fixtures.topicsApiFixtures.renameRequest,
+    updateTopicRequestSchema,
+  ],
+  [
     'interactionsApiFixtures.syncRequest',
     fixtures.interactionsApiFixtures.syncRequest,
     recordInteractionsRequestSchema,
@@ -85,7 +106,9 @@ describe('fixtures', () => {
     const result = schema.safeParse(value);
     expect(result.error).toBeUndefined();
     // Request fixtures may rely on defaults; everything else must already be in final form.
-    if (schema !== createSourceRequestSchema) {
+    const fillsDefaults =
+      schema === createSourceRequestSchema || schema === createTopicRequestSchema;
+    if (!fillsDefaults) {
       expect(result.data).toEqual(value);
     }
   });

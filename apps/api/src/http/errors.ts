@@ -1,6 +1,12 @@
 import type { ApiErrorResponse, ApiErrorType } from '@learning-feed/shared';
 import type { Context, ErrorHandler, NotFoundHandler } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import {
+  ConflictError,
+  InvalidInputError,
+  NotFoundError,
+  type FieldErrors,
+} from '../common/domain-errors.js';
 import type { Logger } from '../observability/logger.js';
 import type { AppEnv } from './app-env.js';
 
@@ -21,37 +27,62 @@ export class ApiError extends Error {
   constructor(
     public readonly type: ApiErrorType,
     message: string,
+    public readonly fieldErrors?: FieldErrors,
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
 
-function errorResponse(context: Context<AppEnv>, type: ApiErrorType, message: string): Response {
+function errorResponse(context: Context<AppEnv>, error: ApiError): Response {
   const body: ApiErrorResponse = {
-    error: { type, message, requestId: context.get('requestId') },
+    error: {
+      type: error.type,
+      message: error.message,
+      requestId: context.get('requestId'),
+      ...(error.fieldErrors === undefined
+        ? {}
+        : {
+            fieldErrors: Object.fromEntries(
+              Object.entries(error.fieldErrors).map(([field, messages]) => [field, [...messages]]),
+            ),
+          }),
+    },
   };
-  return context.json(body, STATUS_BY_TYPE[type]);
+  return context.json(body, STATUS_BY_TYPE[error.type]);
+}
+
+/** The API error a known application failure is answered with, or `undefined`. */
+function toApiError(error: Error): ApiError | undefined {
+  if (error instanceof ApiError) return error;
+  if (error instanceof NotFoundError) return new ApiError('not_found', error.message);
+  if (error instanceof ConflictError) {
+    return new ApiError('conflict', error.message, error.fieldErrors);
+  }
+  if (error instanceof InvalidInputError) {
+    return new ApiError('validation_failed', error.message, error.fieldErrors);
+  }
+  return undefined;
 }
 
 /**
- * The one place internal errors become responses (AGENTS.md §7). Known API
- * errors keep their type and message; anything else is logged and answered as
- * a generic 500 so no internals leak to the client.
+ * The one place internal errors become responses (AGENTS.md §7). Known API and
+ * application errors keep their type and message; anything else is logged and answered
+ * as a generic 500 so no internals leak to the client.
  */
 export function createErrorHandler(logger: Logger): ErrorHandler<AppEnv> {
   return (error, context) => {
-    if (error instanceof ApiError) {
-      return errorResponse(context, error.type, error.message);
-    }
+    const known = toApiError(error);
+    if (known !== undefined) return errorResponse(context, known);
+
     logger.log('error', 'request.failed', {
       requestId: context.get('requestId'),
       path: context.req.path,
       error: error.message,
     });
-    return errorResponse(context, 'internal', 'Something went wrong.');
+    return errorResponse(context, new ApiError('internal', 'Something went wrong.'));
   };
 }
 
 export const notFoundHandler: NotFoundHandler<AppEnv> = (context) =>
-  errorResponse(context, 'not_found', 'No such resource.');
+  errorResponse(context, new ApiError('not_found', 'No such resource.'));

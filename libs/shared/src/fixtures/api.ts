@@ -17,6 +17,12 @@ import type {
   UpdateSourceRequest,
 } from '../sources/sources-api.js';
 import type { Topic } from '../topics/topic.js';
+import type {
+  CreateTopicRequestInput,
+  ListTopicsResponse,
+  TopicView,
+  UpdateTopicRequest,
+} from '../topics/topics-api.js';
 import {
   batchFixtures,
   enrichmentFixtures,
@@ -216,6 +222,32 @@ function withoutOwner(interaction: Interaction): InteractionInput {
     occurredAt: interaction.occurredAt,
   };
 }
+
+function topicView(topic: Topic): TopicView {
+  return {
+    id: topic.id,
+    name: topic.name,
+    freshnessHalfLifeHours: topic.freshnessHalfLifeHours,
+    createdAt: topic.createdAt,
+  };
+}
+
+export const topicsApiFixtures = {
+  /** A last page of every topic, in name order ignoring case. */
+  listResponse: {
+    items: [topicView(topicFixtures.aiResearch), topicView(topicFixtures.systemsDesign)],
+    nextCursor: null,
+  },
+  /** Only the name: the half-life takes its default. */
+  createMinimal: { name: 'Rust' },
+  createFull: { name: 'Security', freshnessHalfLifeHours: 24 },
+  renameRequest: { name: 'Distributed systems' },
+} satisfies {
+  listResponse: ListTopicsResponse;
+  createMinimal: CreateTopicRequestInput;
+  createFull: CreateTopicRequestInput;
+  renameRequest: UpdateTopicRequest;
+};
 
 export const interactionsApiFixtures = {
   /** An offline queue flushed in one request. */

@@ -5,9 +5,17 @@ The database layer shared by the apps: Kysely table types, the migrations, the m
 ## Using it
 
 ```ts
-import { createPostgresDatabase, migrateToLatest, newId, type Database } from '@learning-feed/db';
+import {
+  createPostgresDatabase,
+  isUniqueViolation,
+  migrateToLatest,
+  newId,
+  type Database,
+} from '@learning-feed/db';
 import { createTestDatabase, insertTestUser } from '@learning-feed/db/testing'; // tests only
 ```
+
+`isUniqueViolation(error, '<constraint or index name>')` tells data access that Postgres refused a row for a named uniqueness rule, so a race becomes a domain error instead of a check-then-insert.
 
 `createTestDatabase()` returns a fresh, migrated, in-memory Postgres (PGlite) for one test; call `destroy()` when done. There is no other local database (see [docs/decisions/0001-one-environment.md](../../docs/decisions/0001-one-environment.md)).
 
