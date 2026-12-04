@@ -17,6 +17,9 @@ import { createTopicsService } from './topics/topics-service.js';
 import { createTopicsStore } from './topics/topics-store.js';
 import { requireUser } from './users/require-user.js';
 import { createUsersStore } from './users/users-store.js';
+import { createGuardedPageFetcher } from './sources/feed-detection/guarded-page-fetcher.js';
+import type { PageFetcher } from './sources/feed-detection/page-fetcher.js';
+import { sourcesRoutes } from './sources/sources-routes.js';
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
 
@@ -34,6 +37,10 @@ export interface AppDependencies {
   readonly db: Kysely<Database>;
   /** Replaces the network for calls to Google; only tests set it. */
   readonly googleFetch?: typeof fetch;
+  /** Reads pasted URLs when adding a source; tests pass recorded pages. */
+  readonly pageFetcher?: PageFetcher;
+  /** The current time; tests pass a fixed clock. */
+  readonly now?: () => Date;
 }
 
 /**
@@ -107,7 +114,7 @@ export function createAppFromEnvironment(
  * The versioned data routes. Each request has a size limit, and its session is resolved
  * to the caller's `users` row, whose id scopes every query below.
  */
-function dataRoutes({ db, logger }: AppDependencies): Hono<UserEnv> {
+function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<UserEnv> {
   const v1 = new Hono<UserEnv>();
   v1.use(
     bodyLimit({
@@ -123,5 +130,14 @@ function dataRoutes({ db, logger }: AppDependencies): Hono<UserEnv> {
   v1.use(requireUser(createUsersStore(db)));
 
   v1.route('/topics', topicsRoutes({ topics: createTopicsService(createTopicsStore(db)), logger }));
+  v1.route(
+    '/sources',
+    sourcesRoutes({
+      db,
+      pageFetcher: pageFetcher ?? createGuardedPageFetcher(),
+      now: now ?? (() => new Date()),
+      logger,
+    }),
+  );
   return v1;
 }

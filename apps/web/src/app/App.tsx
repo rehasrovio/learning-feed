@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { loadOnboarding } from '../features/onboarding/onboarding-store.js';
 import { OnboardingScreen } from '../features/onboarding/OnboardingScreen.js';
+import { SourcesScreen } from '../features/sources/SourcesScreen.js';
 import { TodayScreen } from '../features/today/TodayScreen.js';
 import { BottomNav, type Tab } from './BottomNav.js';
 import { PlaceholderScreen } from './PlaceholderScreen.js';
@@ -42,11 +43,7 @@ export function App() {
             saves you make now are kept on this device until then.
           </PlaceholderScreen>
         ) : null}
-        {tab === 'sources' ? (
-          <PlaceholderScreen title="Sources">
-            Adding, weighting and muting sources arrives in a later update.
-          </PlaceholderScreen>
-        ) : null}
+        {tab === 'sources' ? <SourcesScreen /> : null}
       </main>
       <BottomNav current={tab} onSelect={setTab} />
     </div>

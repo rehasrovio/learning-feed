@@ -89,6 +89,17 @@ describe('sourceViewSchema', () => {
     }
   });
 
+  it('accepts a missing saved count, for a server that does not track saves yet', () => {
+    expect(
+      sourceViewSchema.safeParse({ ...view, stats: { ...view?.stats, savedLast30Days: null } })
+        .success,
+    ).toBe(true);
+    expect(
+      sourceViewSchema.safeParse({ ...view, stats: { ...view?.stats, savedLast30Days: -1 } })
+        .success,
+    ).toBe(false);
+  });
+
   it('accepts a fetch error at the length limit and rejects a longer one', () => {
     const lastFetchError = 'e'.repeat(FETCH_ERROR_MAX_CHARS);
     expect(

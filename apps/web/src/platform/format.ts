@@ -1,4 +1,4 @@
-import type { CardKind, LocalDate, UtcTimestamp } from '@learning-feed/shared';
+import type { CardKind, LocalDate, SourceType, UtcTimestamp } from '@learning-feed/shared';
 
 /**
  * The one place the web app turns numbers, dates and units into text (AGENTS.md §11).
@@ -91,4 +91,25 @@ export function formatCardKind(kind: CardKind): string {
 /** "3 of 20": where the reader is in the batch. */
 export function formatProgress(position: number, total: number): string {
   return `${String(position)} of ${String(total)}`;
+}
+
+const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
+  rss: 'Feed',
+  youtube: 'YouTube',
+  hn: 'Hacker News',
+};
+
+export function formatSourceType(type: SourceType): string {
+  return SOURCE_TYPE_LABELS[type];
+}
+
+/** When a source was last read, for example "Fetched 3 hours ago", or that it has not been yet. */
+export function formatLastFetched(lastFetchedAt: UtcTimestamp | null, now: Date): string {
+  const age = formatAge(lastFetchedAt, now);
+  return age === null ? 'Not fetched yet' : `Fetched ${age}`;
+}
+
+/** A count with its noun, for example "1 item" or "1,204 items". */
+export function formatCount(count: number, singular: string, plural: string): string {
+  return `${count.toLocaleString(LOCALE)} ${count === 1 ? singular : plural}`;
 }

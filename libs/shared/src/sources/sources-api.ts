@@ -12,10 +12,17 @@ import {
 /** Longest fetch error message kept for display; full detail belongs in the logs. */
 export const FETCH_ERROR_MAX_CHARS = 500;
 
-/** Per-source numbers the Sources screen shows next to each source. */
+/**
+ * Per-source numbers the Sources screen shows next to each source.
+ * - `itemsLast30Days`: items ingested from the source whose `fetchedAt` is in the last 30 days.
+ * - `savedLast30Days`: of those, how many the user saved; `null` while the server does not
+ *   store interactions yet (they arrive with the daily batch, LF-5), so the screen can say
+ *   "not tracked yet" instead of showing a made-up zero.
+ * - `lastFetchedAt` / `lastFetchError`: when the latest fetch finished and, if it failed, why.
+ */
 export const sourceStatsSchema = z.object({
   itemsLast30Days: z.number().int().nonnegative(),
-  savedLast30Days: z.number().int().nonnegative(),
+  savedLast30Days: z.number().int().nonnegative().nullable(),
   lastFetchedAt: utcTimestampSchema.nullable(),
   lastFetchError: z.string().min(1).max(FETCH_ERROR_MAX_CHARS).nullable(),
 });

@@ -5,7 +5,10 @@ import {
   formatCardKind,
   formatDuration,
   formatDurationInWords,
+  formatCount,
+  formatLastFetched,
   formatProgress,
+  formatSourceType,
 } from './format.js';
 
 const now = new Date('2026-12-04T12:00:00Z');
@@ -61,5 +64,26 @@ describe('formatCardKind', () => {
 describe('formatProgress', () => {
   it('says where the reader is in the batch', () => {
     expect(formatProgress(7, 20)).toBe('7 of 20');
+  });
+});
+
+describe('source formatting', () => {
+  it('names each source type', () => {
+    expect([formatSourceType('rss'), formatSourceType('youtube'), formatSourceType('hn')]).toEqual([
+      'Feed',
+      'YouTube',
+      'Hacker News',
+    ]);
+  });
+
+  it('says when a source was last fetched, or that it has not been', () => {
+    expect(formatLastFetched('2026-12-04T09:00:00Z', now)).toBe('Fetched 3 hours ago');
+    expect(formatLastFetched(null, now)).toBe('Not fetched yet');
+  });
+
+  it('pairs a count with the right noun and groups thousands', () => {
+    expect(formatCount(1, 'item', 'items')).toBe('1 item');
+    expect(formatCount(0, 'item', 'items')).toBe('0 items');
+    expect(formatCount(1204, 'item', 'items')).toBe('1,204 items');
   });
 });

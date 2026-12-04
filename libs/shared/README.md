@@ -31,6 +31,7 @@ Fixtures live behind their own entry point so they stay out of production bundle
 - **Units in names.** Values that carry a unit say so: `freshnessHalfLifeHours`, `durationSeconds`, `itemsLast30Days`, `RAW_PAYLOAD_MAX_CHARS`.
 - **Times** are ISO 8601 in UTC with `Z`; a batch's day (`batchDate`) is a local `YYYY-MM-DD`.
 - **Source weight** is a whole number from 1 to 5 (3 is neutral).
+- **Source stats** say `null` for what the server does not count yet (`savedLast30Days` until interactions are stored), never a made-up zero.
 - **Batch size** is 10, 20 or 30. A batch holds at most its size in cards, numbered 1, 2, 3 … with no gaps, and each item at most once. It may hold fewer, or none.
 - **Card kinds** are `article`, `video`, `paper`, `discussion`, `concept` and `resurfaced`; every card is backed by an item.
 - **Request bodies are strict**: unknown fields are rejected, so typos fail loudly. The owner (`userId`) never travels in a request; it comes from the session.

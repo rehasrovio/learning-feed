@@ -1,5 +1,17 @@
-import type { LocalDate } from '@learning-feed/shared';
-import { useQuery } from '@tanstack/react-query';
+import type {
+  CreateSourceRequestInput,
+  ListSourcesResponse,
+  LocalDate,
+  SourceView,
+  UpdateSourceRequest,
+} from '@learning-feed/shared';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { useServices } from '../app/services.js';
 
 /**
@@ -10,7 +22,11 @@ import { useServices } from '../app/services.js';
 export const queryKeys = {
   today: (date: LocalDate) => ['today', date] as const,
   onboardingOptions: ['onboarding-options'] as const,
+  sources: ['sources'] as const,
 };
+
+/** Sources per page on the Sources screen; the API allows up to 100. */
+export const SOURCES_PAGE_SIZE = 20;
 
 /**
  * Marks the device copy of today's batch as fetched at the epoch, so it always counts as
@@ -42,5 +58,69 @@ export function useOnboardingOptionsQuery() {
     queryKey: queryKeys.onboardingOptions,
     queryFn: ({ signal }) => feedSource.getOnboardingOptions(signal),
     networkMode: 'always',
+  });
+}
+
+/** The user's sources, a page at a time; `fetchNextPage` loads the next one. */
+export function useSourcesQuery() {
+  const { feedSource } = useServices();
+  return useInfiniteQuery({
+    queryKey: queryKeys.sources,
+    queryFn: ({ pageParam, signal }) =>
+      feedSource.listSources(
+        pageParam === null
+          ? { limit: SOURCES_PAGE_SIZE }
+          : { cursor: pageParam, limit: SOURCES_PAGE_SIZE },
+        signal,
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+/** Adds a source; the list is reloaded afterwards so the new one shows first. */
+export function useAddSourceMutation() {
+  const { feedSource } = useServices();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: CreateSourceRequestInput) => feedSource.addSource(request),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.sources }),
+  });
+}
+
+function replaceSource(
+  data: InfiniteData<ListSourcesResponse, string | null> | undefined,
+  updated: SourceView,
+): InfiniteData<ListSourcesResponse, string | null> | undefined {
+  if (data === undefined) return undefined;
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: page.items.map((source) => (source.id === updated.id ? updated : source)),
+    })),
+  };
+}
+
+export interface SourceUpdate {
+  readonly id: string;
+  readonly changes: UpdateSourceRequest;
+}
+
+/**
+ * Changes one source and puts the server's answer in place in the cached list, so the row
+ * shows what was stored without reloading every page.
+ */
+export function useUpdateSourceMutation() {
+  const { feedSource } = useServices();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, changes }: SourceUpdate) => feedSource.updateSource(id, changes),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<InfiniteData<ListSourcesResponse, string | null>>(
+        queryKeys.sources,
+        (data) => replaceSource(data, updated),
+      );
+    },
   });
 }
