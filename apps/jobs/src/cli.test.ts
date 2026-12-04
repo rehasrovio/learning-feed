@@ -110,7 +110,7 @@ describe('jobs CLI', () => {
 
   it('migrates up, does nothing on a rerun, and migrates back down', async () => {
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
-    expect(await tableCount()).toBe(9);
+    expect(await tableCount()).toBe(12);
     expect(openedUrls).toEqual([DATABASE_URL]);
 
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
@@ -120,6 +120,8 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(9);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(7);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
@@ -148,6 +150,59 @@ describe('jobs CLI', () => {
   it('logs and fails when the database is not migrated', async () => {
     await expect(runCli(['ingest'], dependencies())).resolves.toBe(1);
     expect(logs.at(-1)).toMatchObject({ level: 'error', event: 'jobs.failed' });
+  });
+
+  describe('build-batch', () => {
+    async function batchCounts(): Promise<{ batches: number; cards: number }> {
+      const { rows } = await pglite.query<{ batches: number; cards: number }>(
+        'SELECT (SELECT count(*)::int FROM daily_batches) AS batches, (SELECT count(*)::int FROM batch_items) AS cards',
+      );
+      return rows[0] ?? { batches: 0, cards: 0 };
+    }
+
+    /** After 06:00 UTC, the build time of the default 07:00 UTC refresh. */
+    const BUILD_AT = new Date('2026-12-04T06:10:00Z');
+
+    async function addItem(n: number): Promise<void> {
+      await pglite.query(
+        `INSERT INTO items (id, user_id, source_id, dedupe_key, canonical_url, content_hash, kind,
+           url, title, fetched_at, raw_payload_format, raw_payload_body)
+         SELECT gen_random_uuid(), user_id, id, $1, $2, $3, 'article', $2, $1, $4, 'xml', '<item/>'
+         FROM sources LIMIT 1`,
+        [
+          `Post ${String(n)}`,
+          `https://blog.example.com/${String(n)}`,
+          String(n).padStart(64, '0'),
+          '2026-12-04T05:00:00Z',
+        ],
+      );
+    }
+
+    it('builds the due batch from unenriched items, and a rerun changes nothing', async () => {
+      await runCli(['migrate'], dependencies());
+      await addFeedSource(FEED_URL);
+      await addItem(1);
+      await addItem(2);
+      const atBuildTime = dependencies({ now: () => BUILD_AT });
+
+      await expect(runCli(['build-batch'], atBuildTime)).resolves.toBe(0);
+      expect(await batchCounts()).toEqual({ batches: 1, cards: 2 });
+
+      await expect(runCli(['build-batch'], atBuildTime)).resolves.toBe(0);
+      expect(await batchCounts()).toEqual({ batches: 1, cards: 2 });
+      expect(
+        logs.filter((entry) => entry.event === 'batch.run_finished').at(-1)?.fields,
+      ).toMatchObject({ built: 0, alreadyBuilt: 1, failed: 0 });
+    });
+
+    it('fails the run when a user cannot be built, so the scheduled job shows red', async () => {
+      await runCli(['migrate'], dependencies());
+      await addFeedSource(FEED_URL);
+      await pglite.query("UPDATE users SET time_zone = 'Mars/Olympus_Mons'");
+
+      await expect(runCli(['build-batch'], dependencies({ now: () => BUILD_AT }))).resolves.toBe(1);
+      expect(logs.some((entry) => entry.event === 'batch.user_failed')).toBe(true);
+    });
   });
 
   describe('enrich', () => {

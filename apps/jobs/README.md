@@ -1,6 +1,6 @@
 # Jobs
 
-Scheduled work for Learning Feed, as one small CLI: database migrations, source ingestion and enrichment. GitHub Actions runs it every three hours ([ingest.yml](../../.github/workflows/ingest.yml) at :17, [enrich.yml](../../.github/workflows/enrich.yml) at :47).
+Scheduled work for Learning Feed, as one small CLI: database migrations, source ingestion, enrichment and the daily batch build. GitHub Actions runs ingestion and enrichment every three hours ([ingest.yml](../../.github/workflows/ingest.yml) at :17, [enrich.yml](../../.github/workflows/enrich.yml) at :47) and the batch build every hour ([batch.yml](../../.github/workflows/batch.yml) at :07).
 
 ## Commands
 
@@ -10,10 +10,11 @@ node apps/jobs/dist/main.js migrate          # apply pending migrations
 node apps/jobs/dist/main.js migrate:down     # revert the latest migration
 node apps/jobs/dist/main.js ingest           # fetch every active source once
 node apps/jobs/dist/main.js enrich           # summarise and tag the most promising new items
+node apps/jobs/dist/main.js build-batch      # build every user's batch that is due and missing
 npx nx test @learning-feed/jobs
 ```
 
-`npm run db:migrate`, `npm run db:migrate:down`, `npm run ingest` and `npm run enrich` at the repository root build first and read `.env.local`. Every command needs `DATABASE_URL`; `enrich` also needs `GEMINI_API_KEY` and takes an optional `GEMINI_MODEL`. A command refuses to start (exit code 2) without valid configuration. Exit code 1 means the run failed: a migration failed, the database was unreachable, every source failed, Gemini refused the request (bad key or model), or the run was stopped.
+`npm run db:migrate`, `npm run db:migrate:down`, `npm run ingest`, `npm run enrich` and `npm run build-batch` at the repository root build first and read `.env.local`. Every command needs `DATABASE_URL`; `enrich` also needs `GEMINI_API_KEY` and takes an optional `GEMINI_MODEL`. A command refuses to start (exit code 2) without valid configuration. Exit code 1 means the run failed: a migration failed, the database was unreachable, every source failed, Gemini refused the request (bad key or model), a user's batch could not be built, or the run was stopped.
 
 ## Ingestion
 
@@ -53,6 +54,18 @@ The model is `GEMINI_MODEL`, default `gemini-3.8-flash`, the current stable Flas
 
 Logs: `enrichment.item_enriched` (method, model, tag count, duration), `enrichment.answer_quarantined`, `enrichment.model_quota_exhausted`, `enrichment.model_unavailable`, `enrichment.daily_limit_reached`, and `enrichment.run_finished` with the counts. The API key is never logged.
 
+## Daily batch
+
+`src/batches`: one fixed batch per user per local day, built before the user opens the app so Today is ready (and cached on the device) at their refresh time.
+
+1. **When** (`batch-schedule.ts`, pure): each user has a batch size (10, 20 or 30), a refresh time (`refresh_minute_of_day`, default 07:00) and a time zone (`time_zone`, default `UTC`). A day's batch is due from its **build time, one hour before the refresh time** (`BUILD_LEAD_MINUTES`), until that local day ends. The workflow runs every hour, so the batch is built within the hour before the refresh time; a run GitHub skips is caught up by the next one. Between local midnight and the build time nothing is built: yesterday is over, and today's batch is not due yet.
+2. **Skip** a user whose due day already has a batch, or who has no sources (Today then shows onboarding).
+3. **Candidates** (`batch-store.ts`): up to 500 of the user's items fetched in the last 7 days, from sources that are not muted, never shown in an earlier batch, with their enrichment tags. An item without an enrichment has no tags and is matched on its source's own topics, so a batch still builds before (or without) enrichment. Rows that break the shared contracts are logged (`batch.candidate_unusable`) and left out.
+4. **Rank** with `selectBatch` from `libs/ranking`: source weight × topic match × freshness, muted sources dropped, no source over its fair share, each card with its reason and chip topic. With nothing to show, no batch is stored (an empty batch would be final for the day) and the next run tries again.
+5. **Store** the batch and its cards in one transaction. The database allows one batch per user per day (`daily_batches_user_date_unique`) and the insert does nothing on a conflict, so a rerun or an overlapping run keeps the first batch exactly as it was and never makes a second.
+
+One user's failure (say, a time zone the platform does not know) is logged as `batch.user_failed` and never stops the others, but the run exits 1 so it shows red. Logs: `batch.built` (date, size, cards, candidates, sources, how many were enriched), `batch.no_candidates`, `batch.run_finished` with the counts.
+
 ## Tests
 
-Fetchers are tested against recorded responses in `src/ingestion/fetchers/fixtures` (kept byte-for-byte, so Prettier skips that folder), served by a fake `fetch`. The Gemini adapter is tested against responses in `src/enrichment/gemini/fixtures`, written by hand in the documented Interactions and google.rpc error shapes (to be replaced by captured ones once the key exists). The enrichment run uses a fake `Summarizer` (`src/enrichment/testing`). Ingestion and enrichment run against PGlite, a real Postgres in the test process. No test touches the network.
+Fetchers are tested against recorded responses in `src/ingestion/fetchers/fixtures` (kept byte-for-byte, so Prettier skips that folder), served by a fake `fetch`. The Gemini adapter is tested against responses in `src/enrichment/gemini/fixtures`, written by hand in the documented Interactions and google.rpc error shapes (to be replaced by captured ones once the key exists). The enrichment run uses a fake `Summarizer` (`src/enrichment/testing`). Ingestion, enrichment and the batch build run against PGlite, a real Postgres in the test process. No test touches the network.

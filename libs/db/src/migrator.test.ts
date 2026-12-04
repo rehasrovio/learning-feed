@@ -6,7 +6,10 @@ import type { Database } from './schema.js';
 import { createTestDatabase } from './testing/index.js';
 
 const APPLICATION_TABLES = [
+  'batch_items',
+  'daily_batches',
   'enrichment_quarantine',
+  'interactions',
   'item_enrichments',
   'item_topics',
   'items',
@@ -17,10 +20,24 @@ const APPLICATION_TABLES = [
   'users',
 ];
 
+/** What the first two migrations create, so reverting the third leaves exactly these. */
+const ENRICHMENT_SCHEMA_TABLES = APPLICATION_TABLES.filter(
+  (table) => !['batch_items', 'daily_batches', 'interactions'].includes(table),
+);
+
 /** What the first migration creates, so reverting the second leaves exactly these. */
-const INITIAL_SCHEMA_TABLES = APPLICATION_TABLES.filter(
+const INITIAL_SCHEMA_TABLES = ENRICHMENT_SCHEMA_TABLES.filter(
   (table) => table !== 'enrichment_quarantine' && table !== 'item_enrichments',
 );
+
+async function userColumns(db: Kysely<Database>): Promise<string[]> {
+  const { rows } = await sql<{ column_name: string }>`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'users'
+    ORDER BY column_name
+  `.execute(db);
+  return rows.map((row) => row.column_name);
+}
 
 async function tableNames(db: Kysely<Database>): Promise<string[]> {
   const { rows } = await sql<{ table_name: string }>`
@@ -53,6 +70,7 @@ describe('migrations', () => {
     expect(steps).toEqual([
       { migrationName: '20261204120000_initial_schema', direction: 'Up' },
       { migrationName: '20261204160000_item_enrichments', direction: 'Up' },
+      { migrationName: '20261204200000_daily_batches', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
   });
@@ -66,6 +84,12 @@ describe('migrations', () => {
 
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
+
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261204200000_daily_batches', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(ENRICHMENT_SCHEMA_TABLES);
+    expect(await userColumns(db)).toEqual(['created_at', 'email', 'id']);
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261204160000_item_enrichments', direction: 'Down' },

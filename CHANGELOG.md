@@ -40,6 +40,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The app renews the 90-day session on every open (`GET /auth/session`) and shows a signed-out screen with a "Sign in with Google" link when the server says the session is gone; queued actions stay on the device until then.
 - Onboarding stores the picks on the server: picked suggested topics are created through `POST /v1/topics` and approved starter sources added through `POST /v1/sources`, safely retried after a partial failure. Topics the user already has are offered too.
 - A topic picker on the Sources tab's add form, from the user's topics, files a new source under them.
+- The fixed daily batch (LF-5): migration `20261204200000_daily_batches` adds per-user batch settings to `users` (`batch_size` 10/20/30, `refresh_minute_of_day`, `time_zone`; defaults 10, 07:00, UTC), `daily_batches` (at most one per user per local day, enforced by the database), `batch_items` (the cards in order, each with its reason, chip topic and score) and `interactions` (save, skip, open, more like this; keyed by the client's id per user).
+- The `build-batch` jobs command and the hourly `batch.yml` workflow: each user's batch is built an hour before their refresh time, in their time zone, from items of the last 7 days not shown before, ranked by `libs/ranking` (enrichment tags when present, the source's own topics otherwise). Rerunning, or two runs at once, never changes a built batch or adds a second one. Skips with a notice until the `DATABASE_URL` secret is set. `npm run build-batch`.
+- `GET /v1/today` (LF-10's Today contract): the user's batch for the device's day (`date`, at most a day from the user's own today) with every card's item, source, chip topic, summary, tags, reason, latest save or skip and whether it was opened; or `not_ready` with `no_sources` or `not_built_yet`.
+- `POST /v1/interactions` (LF-10's interactions contract): records up to 100 queued actions at once, answering `recorded` or `duplicate` per action; an action on an item or batch that is not the user's refuses the request with the bad fields named; an `occurredAt` in the future is stored as the time it arrived. Bodies up to 64 KiB.
+- Local time helpers in `libs/shared` (`timeZoneSchema`, `localTimeAt`, `localDateAt`, `addDays`, `zonedTimeToUtc`) on the platform's `Intl` time zone data, with property-based tests.
+- `insertTestItem` in `@learning-feed/db/testing`, and a `weight` option on `insertTestSource`.
 
 ### Changed
 
@@ -49,6 +55,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `sourceStatsSchema.savedLast30Days` may be `null`, meaning saves are not counted yet (until interactions are stored), instead of forcing a made-up zero.
 - The web app's screens scroll inside the shell above the tab bar, so the bar never covers content.
 - The device's onboarding record (`lf.onboarding.v1`) no longer keeps starter source ids, since the sources are stored on the server; older records still read. The service worker no longer answers navigations to API paths (`/auth/`, `/v1/`, `/api/`) with the app shell, so sign-in reaches the server when the API shares the app's origin.
+- Postgres `date` values are read as `YYYY-MM-DD` text on Neon and PGlite, instead of a `Date` at local midnight that shifted the day outside UTC.
+- The enrichment job's candidate reading is shared with the batch build (`apps/jobs/src/candidates`); its behaviour is unchanged.
 
 ### Removed
 

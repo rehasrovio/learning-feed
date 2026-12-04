@@ -27,6 +27,7 @@
     "db:migrate:down": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js migrate:down",
     "ingest": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js ingest",
     "enrich": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js enrich",
+    "build-batch": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js build-batch",
     "prepare": "husky"
   },
   "lint-staged": {

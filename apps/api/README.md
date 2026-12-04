@@ -25,24 +25,44 @@ Tests never connect to Neon: `createApp` takes the database as a dependency, and
 
 ### Data routes (`/v1`)
 
-Request and response bodies are the schemas in `libs/shared` (`src/topics/topics-api.ts`, `src/sources/sources-api.ts`), validated on the way in.
+Request and response bodies are the schemas in `libs/shared` (`src/topics/topics-api.ts`, `src/sources/sources-api.ts`, `src/batches/today-api.ts`, `src/interactions/interactions-api.ts`), validated on the way in.
 
-| Route                   | Body / query                                         | Answers                                                                                                                                            |
-| ----------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/topics`        | `?limit=1..100` (default 20), `?cursor=<nextCursor>` | `200 { items: Topic[], nextCursor }`, in name order ignoring case. `nextCursor` is `null` on the last page.                                        |
-| `POST /v1/topics`       | `{ name, freshnessHalfLifeHours? }` (default 48)     | `201 Topic`. `409 conflict` (with `fieldErrors.name`) when the user already has that name, ignoring case, so a retried create never doubles.       |
-| `PATCH /v1/topics/:id`  | `{ name }`                                           | `200 Topic`. `404` when the user has no such topic (another user's topic is a 404 too); `409 conflict` when another of their topics has that name. |
-| `GET /v1/sources`       | `?limit=1..100` (default 20), `?cursor=<nextCursor>` | `200 { items: SourceView[], nextCursor }`, newest first (keyset on the UUIDv7 id), each with its stats.                                            |
-| `POST /v1/sources`      | `{ url, name?, weight?, topicIds? }`                 | `201 SourceView`. The feed is found server-side; no feed gives `400` with the reason on `fieldErrors.url`; a feed already followed `409`.          |
-| `PATCH /v1/sources/:id` | any of `{ name, weight, muted, topicIds }`           | `200 SourceView`. `404` for an unknown or another user's source; `400` for a topic that is not the user's.                                         |
+| Route                   | Body / query                                                              | Answers                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/topics`        | `?limit=1..100` (default 20), `?cursor=<nextCursor>`                      | `200 { items: Topic[], nextCursor }`, in name order ignoring case. `nextCursor` is `null` on the last page.                                        |
+| `POST /v1/topics`       | `{ name, freshnessHalfLifeHours? }` (default 48)                          | `201 Topic`. `409 conflict` (with `fieldErrors.name`) when the user already has that name, ignoring case, so a retried create never doubles.       |
+| `PATCH /v1/topics/:id`  | `{ name }`                                                                | `200 Topic`. `404` when the user has no such topic (another user's topic is a 404 too); `409 conflict` when another of their topics has that name. |
+| `GET /v1/sources`       | `?limit=1..100` (default 20), `?cursor=<nextCursor>`                      | `200 { items: SourceView[], nextCursor }`, newest first (keyset on the UUIDv7 id), each with its stats.                                            |
+| `POST /v1/sources`      | `{ url, name?, weight?, topicIds? }`                                      | `201 SourceView`. The feed is found server-side; no feed gives `400` with the reason on `fieldErrors.url`; a feed already followed `409`.          |
+| `PATCH /v1/sources/:id` | any of `{ name, weight, muted, topicIds }`                                | `200 SourceView`. `404` for an unknown or another user's source; `400` for a topic that is not the user's.                                         |
+| `GET /v1/today`         | `?date=YYYY-MM-DD` (the device's day; optional)                           | `200 { status: 'ready', batch, cards }` or `200 { status: 'not_ready', batchDate, reason: 'no_sources' \| 'not_built_yet' }`. See Today below.     |
+| `POST /v1/interactions` | `{ interactions: [{ id, itemId, batchId, type, occurredAt }] }`, 1 to 100 | `200 { results: [{ id, status: 'recorded' \| 'duplicate' }] }`, in the order sent. See Interactions below.                                         |
 
 A `Topic` is `{ id, name, freshnessHalfLifeHours, createdAt }`; names are trimmed, 1 to 60 characters, unique per user ignoring case (enforced by the database).
 
 Every `/v1` route also answers:
 
 - `400 validation_failed` for a body, query or path that does not match its schema (malformed JSON, unknown fields, a forged cursor), with `fieldErrors` naming each field;
-- `413 payload_too_large` for a body over 16 KiB;
+- `413 payload_too_large` for a body over 16 KiB (64 KiB for `POST /v1/interactions`, which carries up to 100 queued actions);
 - `401` / `403` as for every signed route.
+
+### Today (`src/today`)
+
+The batch is built by the daily job (`apps/jobs`, `build-batch`); this route only reads it.
+
+- **Which day.** `date` is the device's local day, so the app asks for the day the user is in. Without it, the server uses today in the user's stored time zone (`users.time_zone`, default `UTC`). A `date` more than one day from the user's today is refused with `400` (`fieldErrors.date`): every place on Earth is within a day of any other's date, so a real device always fits, but the route cannot be used to read other days.
+- **Not ready.** No batch for that day: `no_sources` when the user follows no source yet (show onboarding), otherwise `not_built_yet` (the build runs an hour before the refresh time).
+- **Cards** come in position order with everything the card draws: the item, its source (`id`, `name`, `type`), the chip topic, the enrichment's summary and tags (`null` and `[]` before enrichment), and the reason it is there.
+- **The topic on a card's chip** is the one ranking chose when the batch was built (`batch_items.topic_id`), never recomputed on read. When an item matches several of the user's topics, ranking prefers a topic named by the item's own tags over one its source is only filed under, then the topic the source lists first, then name, then id ([libs/ranking](../../libs/ranking/README.md#which-topic-shows-on-a-cards-chip)). A topic deleted later leaves the card without a chip (`topic: null`).
+- **`decision`** is the latest `save` or `skip` on that card in this batch (by `occurredAt`, then arrival), or `null`; **`opened`** is true once an `open` was recorded on it. Actions outside the batch (`batchId: null`, such as from the saved list) do not change the card.
+
+### Interactions (`src/interactions`)
+
+The PWA queues actions while offline and sends them together. Each carries an `id` the client generated, the idempotency key: an `id` this user already sent answers `duplicate` and the first version is kept, so a retried sync never records anything twice. Two users' ids never collide (the key is `(user_id, id)`).
+
+- Every action must be on one of the user's items, and when it names a `batchId`, on a card of that batch. Otherwise the whole request is refused with `400 validation_failed`, naming each bad action (`fieldErrors["interactions.<n>.itemId"]` or `...batchId`), and nothing is stored. Another user's item or batch is answered exactly like an unknown one.
+- `occurredAt` is when the user acted. One later than the moment the server receives it (a device clock running ahead) is stored as that moment, so no action is ever in the future; the database checks `occurred_at <= received_at`.
+- Each request logs `interactions.recorded` with the counts.
 
 ### How a data route is built (the pattern later routes follow)
 
@@ -76,6 +96,6 @@ Rotating `AUTH_SECRET` signs everyone out, which for one user is the way to revo
 
 **Outbound requests (SSRF guard).** Pasting a URL makes the server send a request, so `createGuardedPageFetcher` only reaches public addresses on ports 80 and 443. IP literals are checked before connecting; host names are resolved by a `lookup` given to Node's socket, which refuses the connection if any address is private, loopback, link-local (cloud metadata), carrier-grade NAT, multicast, reserved, documentation, unique-local or NAT64. Because the check runs on the very addresses the socket connects to, DNS rebinding cannot slip past it, and every redirect hop is checked again. Each detection has one 8-second deadline, started by `detectFeed` before its first request and shared by every page, feed link and redirect it reads (an HTML page and up to three announced feeds, or a channel page and its feed), so one `POST /v1/sources` waits at most 8 seconds for other sites. Each read has at most 5 redirects and a 3 MB body cap (after decompression). Logs carry the host, never the full pasted URL.
 
-**Stats.** `itemsLast30Days` counts the source's items by `fetched_at`; `lastFetchedAt` and `lastFetchError` come from its latest `source_fetches` row. `savedLast30Days` is `null` until interactions are stored (LF-5). Three queries per page, never one per source.
+**Stats.** `itemsLast30Days` counts the source's items by `fetched_at`; `lastFetchedAt` and `lastFetchError` come from its latest `source_fetches` row. `savedLast30Days` is still `null`: interactions are stored since LF-5, and counting them per source is left to LF-8. Three queries per page, never one per source.
 
 **Weight and mute** are the `sources.weight` and `sources.muted` columns: ingestion skips muted sources, and `libs/ranking` drops muted sources and multiplies scores by weight when the daily batch is built (LF-5).
