@@ -22,6 +22,12 @@ import type { PageFetcher } from './sources/feed-detection/page-fetcher.js';
 import { sourcesRoutes } from './sources/sources-routes.js';
 import { createSourcesService } from './sources/sources-service.js';
 import { createSourcesStore } from './sources/sources-store.js';
+import { interactionsRoutes } from './interactions/interactions-routes.js';
+import { createInteractionsService } from './interactions/interactions-service.js';
+import { createInteractionsStore } from './interactions/interactions-store.js';
+import { todayRoutes } from './today/today-routes.js';
+import { createTodayService } from './today/today-service.js';
+import { createTodayStore } from './today/today-store.js';
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
 
@@ -31,6 +37,29 @@ const REQUEST_ID_HEADER = 'X-Request-Id';
  * refusing anything that is clearly not a real request (AGENTS.md §10).
  */
 export const REQUEST_BODY_MAX_BYTES = 16 * 1024;
+
+/**
+ * Largest `POST /v1/interactions` body. It carries up to 100 queued actions
+ * (`INTERACTIONS_PER_REQUEST_MAX`) of about 200 bytes each, which does not fit in
+ * `REQUEST_BODY_MAX_BYTES`; 64 KiB fits a full request with room for long timestamps.
+ */
+export const INTERACTIONS_BODY_MAX_BYTES = 64 * 1024;
+
+/** Path of the one data route allowed the larger body. */
+const INTERACTIONS_PATH = '/v1/interactions';
+
+/** Refuses a body over `maxSize` bytes with `413 payload_too_large`. */
+function limitBody(maxSize: number) {
+  return bodyLimit({
+    maxSize,
+    onError: () => {
+      throw new ApiError(
+        'payload_too_large',
+        `The request body is larger than ${String(maxSize)} bytes.`,
+      );
+    },
+  });
+}
 
 export interface AppDependencies {
   readonly config: ApiConfig;
@@ -118,18 +147,15 @@ export function createAppFromEnvironment(
  */
 function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<UserEnv> {
   const v1 = new Hono<UserEnv>();
-  v1.use(
-    bodyLimit({
-      maxSize: REQUEST_BODY_MAX_BYTES,
-      onError: () => {
-        throw new ApiError(
-          'payload_too_large',
-          `The request body is larger than ${String(REQUEST_BODY_MAX_BYTES)} bytes.`,
-        );
-      },
-    }),
+  const defaultLimit = limitBody(REQUEST_BODY_MAX_BYTES);
+  const interactionsLimit = limitBody(INTERACTIONS_BODY_MAX_BYTES);
+  v1.use((context, next) =>
+    context.req.path === INTERACTIONS_PATH
+      ? interactionsLimit(context, next)
+      : defaultLimit(context, next),
   );
   v1.use(requireUser(createUsersStore(db)));
+  const clock = now ?? (() => new Date());
 
   v1.route('/topics', topicsRoutes({ topics: createTopicsService(createTopicsStore(db)), logger }));
   v1.route(
@@ -138,8 +164,19 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
       sources: createSourcesService({
         store: createSourcesStore(db),
         pageFetcher: pageFetcher ?? createGuardedPageFetcher(),
-        now: now ?? (() => new Date()),
+        now: clock,
       }),
+      logger,
+    }),
+  );
+  v1.route(
+    '/today',
+    todayRoutes({ today: createTodayService({ store: createTodayStore(db), now: clock }) }),
+  );
+  v1.route(
+    '/interactions',
+    interactionsRoutes({
+      interactions: createInteractionsService({ store: createInteractionsStore(db), now: clock }),
       logger,
     }),
   );

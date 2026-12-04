@@ -1,6 +1,7 @@
 import type { Migration } from 'kysely/migration';
 import { initialSchema } from './20261204120000_initial_schema.js';
 import { itemEnrichments } from './20261204160000_item_enrichments.js';
+import { dailyBatches } from './20261204200000_daily_batches.js';
 
 /**
  * Every migration, keyed by its name: the UTC time it was written (`YYYYMMDDHHMMSS`) and
@@ -12,4 +13,5 @@ import { itemEnrichments } from './20261204160000_item_enrichments.js';
 export const migrations: Readonly<Record<string, Migration>> = {
   '20261204120000_initial_schema': initialSchema,
   '20261204160000_item_enrichments': itemEnrichments,
+  '20261204200000_daily_batches': dailyBatches,
 };

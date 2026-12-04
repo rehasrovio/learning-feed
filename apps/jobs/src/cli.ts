@@ -12,6 +12,7 @@ import {
   loadEnrichmentConfig,
   type EnrichmentConfig,
 } from './config/config.js';
+import { runBatchBuild } from './batches/run-batch-build.js';
 import { runEnrichment } from './enrichment/run-enrichment.js';
 import type { Summarizer } from './enrichment/summarizer.js';
 import type { Fetchers } from './ingestion/fetchers/fetcher.js';
@@ -19,7 +20,7 @@ import { runIngestion } from './ingestion/run-ingestion.js';
 import type { Logger } from './observability/logger.js';
 
 /** What the jobs CLI can do: `node apps/jobs/dist/main.js <command>`. */
-export const COMMANDS = ['migrate', 'migrate:down', 'ingest', 'enrich'] as const;
+export const COMMANDS = ['migrate', 'migrate:down', 'ingest', 'enrich', 'build-batch'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** Process exit codes. A failed run turns the GitHub Actions job red. */
@@ -36,6 +37,8 @@ export interface CliDependencies {
   readonly createSummarizer: (config: EnrichmentConfig) => Summarizer;
   /** Aborted when the process is asked to stop (SIGTERM, SIGINT). */
   readonly signal: AbortSignal;
+  /** The current time for `build-batch`; tests pass a fixed clock. */
+  readonly now?: () => Date;
 }
 
 function isCommand(value: string | undefined): value is Command {
@@ -88,6 +91,17 @@ async function runCommand(
         signal: dependencies.signal,
       });
       return summary.cancelled ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
+    case 'build-batch': {
+      // A user whose build failed gets another try next hour, but the run is marked
+      // failed so the red run is noticed.
+      const summary = await runBatchBuild({
+        db,
+        logger: dependencies.logger,
+        signal: dependencies.signal,
+        ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
+      });
+      return summary.cancelled || summary.failed > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
     }
   }
 }

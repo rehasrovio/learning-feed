@@ -1,7 +1,14 @@
 import type { Database } from '@learning-feed/db';
 import { scoreCandidate, type RankingCandidate } from '@learning-feed/ranking';
-import { itemSchema, sourceSchema, topicSchema, type Topic } from '@learning-feed/shared';
+import type { Topic } from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
+import {
+  CANDIDATE_COLUMNS,
+  loadSourceTopicIds,
+  loadTopics,
+  toCandidate,
+  type UnusableRow,
+} from '../candidates/candidate-records.js';
 
 /**
  * Only items fetched in the last three days are considered. Freshness halves every two
@@ -10,65 +17,13 @@ import type { Kysely } from 'kysely';
 export const CANDIDATE_WINDOW_HOURS = 72;
 /** Most unenriched items read per user per run; lists are always bounded (AGENTS.md §9). */
 export const CANDIDATE_POOL_MAX = 500;
-/** Most topics read per user. The Onboarding screen asks for 3 to 5. */
-export const USER_TOPICS_MAX = 200;
 
 const MS_PER_HOUR = 3_600_000;
-
-/** Why a stored row could not be used as a candidate; logged, never silently dropped. */
-export interface UnusableRow {
-  readonly itemId: string;
-  readonly reason: string;
-}
 
 export interface CandidatePool {
   readonly topics: readonly Topic[];
   readonly candidates: readonly RankingCandidate[];
   readonly unusable: readonly UnusableRow[];
-}
-
-function describeIssues(issues: readonly { path: PropertyKey[]; message: string }[]): string {
-  return issues.map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`).join('; ');
-}
-
-async function loadTopics(db: Kysely<Database>, userId: string): Promise<Topic[]> {
-  const rows = await db
-    .selectFrom('topics')
-    .selectAll()
-    .where('user_id', '=', userId)
-    .orderBy('id')
-    .limit(USER_TOPICS_MAX)
-    .execute();
-  return rows.map((row) =>
-    topicSchema.parse({
-      id: row.id,
-      userId: row.user_id,
-      name: row.name,
-      freshnessHalfLifeHours: row.freshness_half_life_hours,
-      createdAt: row.created_at.toISOString(),
-    }),
-  );
-}
-
-async function loadSourceTopicIds(
-  db: Kysely<Database>,
-  userId: string,
-  sourceIds: readonly string[],
-): Promise<Map<string, string[]>> {
-  const topicIds = new Map<string, string[]>();
-  if (sourceIds.length === 0) return topicIds;
-  const rows = await db
-    .selectFrom('source_topics')
-    .select(['source_id', 'topic_id'])
-    .where('user_id', '=', userId)
-    .where('source_id', 'in', [...sourceIds])
-    .orderBy('source_id')
-    .orderBy('topic_id')
-    .execute();
-  for (const row of rows) {
-    topicIds.set(row.source_id, [...(topicIds.get(row.source_id) ?? []), row.topic_id]);
-  }
-  return topicIds;
 }
 
 /**
@@ -88,28 +43,7 @@ export async function loadCandidatePool(
       join.onRef('s.id', '=', 'i.source_id').onRef('s.user_id', '=', 'i.user_id'),
     )
     .leftJoin('item_enrichments as e', 'e.item_id', 'i.id')
-    .select([
-      'i.id',
-      'i.user_id',
-      'i.source_id',
-      'i.dedupe_key',
-      'i.kind',
-      'i.url',
-      'i.title',
-      'i.author',
-      'i.published_at',
-      'i.fetched_at',
-      'i.duration_seconds',
-      'i.raw_payload_format',
-      'i.raw_payload_body',
-      's.type as source_type',
-      's.name as source_name',
-      's.url as source_url',
-      's.weight as source_weight',
-      's.muted as source_muted',
-      's.created_at as source_created_at',
-      's.updated_at as source_updated_at',
-    ])
+    .select(CANDIDATE_COLUMNS)
     .where('i.user_id', '=', userId)
     .where('s.muted', '=', false)
     .where('i.fetched_at', '>=', fetchedSince)
@@ -127,38 +61,9 @@ export async function loadCandidatePool(
   const candidates: RankingCandidate[] = [];
   const unusable: UnusableRow[] = [];
   for (const row of rows) {
-    const item = itemSchema.safeParse({
-      id: row.id,
-      userId: row.user_id,
-      sourceId: row.source_id,
-      dedupeKey: row.dedupe_key,
-      kind: row.kind,
-      url: row.url,
-      title: row.title,
-      author: row.author,
-      publishedAt: row.published_at?.toISOString() ?? null,
-      fetchedAt: row.fetched_at.toISOString(),
-      durationSeconds: row.duration_seconds,
-      rawPayload: { format: row.raw_payload_format, body: row.raw_payload_body },
-    });
-    const source = sourceSchema.safeParse({
-      id: row.source_id,
-      userId: row.user_id,
-      type: row.source_type,
-      name: row.source_name,
-      url: row.source_url,
-      weight: row.source_weight,
-      muted: row.source_muted,
-      topicIds: topicIdsBySource.get(row.source_id) ?? [],
-      createdAt: row.source_created_at.toISOString(),
-      updatedAt: row.source_updated_at.toISOString(),
-    });
-    if (item.success && source.success) {
-      candidates.push({ item: item.data, source: source.data, tags: [] });
-    } else {
-      const issues = [...(item.error?.issues ?? []), ...(source.error?.issues ?? [])];
-      unusable.push({ itemId: row.id, reason: describeIssues(issues) });
-    }
+    const result = toCandidate(row, topicIdsBySource.get(row.source_id) ?? [], []);
+    if (result.ok) candidates.push(result.candidate);
+    else unusable.push(result.unusable);
   }
   return { topics, candidates, unusable };
 }

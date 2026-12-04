@@ -1,4 +1,11 @@
-import type { ItemKind, SourceType } from '@learning-feed/shared';
+import type {
+  BatchSize,
+  CardKind,
+  CardReasonCode,
+  InteractionType,
+  ItemKind,
+  SourceType,
+} from '@learning-feed/shared';
 import type { ColumnType, Insertable, Selectable } from 'kysely';
 
 /**
@@ -20,6 +27,12 @@ export interface UsersTable {
   /** Lower-cased; unique. The signed-in session's email resolves to this row. */
   email: string;
   created_at: DefaultedTimestamp;
+  /** Cards in each daily batch: 10, 20 or 30 (default 10). */
+  batch_size: Defaulted<BatchSize>;
+  /** When the day's batch is due, in minutes after local midnight (default 420 = 07:00). */
+  refresh_minute_of_day: Defaulted<number>;
+  /** IANA time zone the local day and refresh time are read in (default `UTC`). */
+  time_zone: Defaulted<string>;
 }
 
 export interface TopicsTable {
@@ -165,6 +178,53 @@ export interface EnrichmentQuarantineTable {
   created_at: DefaultedTimestamp;
 }
 
+/**
+ * One user's batch for one local day; at most one per user and `batch_date`
+ * (`daily_batches_user_date_unique`). `batch_date` is a Postgres `date`, read as the
+ * plain `YYYY-MM-DD` text (both connections turn off the driver's conversion to a local
+ * `Date`, which would shift the day).
+ */
+export interface DailyBatchesTable {
+  id: string;
+  user_id: string;
+  batch_date: string;
+  size: BatchSize;
+  generated_at: Timestamp;
+}
+
+/** One card of a batch, in order. */
+export interface BatchItemsTable {
+  user_id: string;
+  batch_id: string;
+  /** 1-based place in the batch. */
+  position: number;
+  item_id: string;
+  kind: CardKind;
+  reason_code: CardReasonCode;
+  /** The "why it is here" footer line, at most 120 characters. */
+  reason_label: string;
+  /** The topic on the card's chip, chosen by ranking; `null` for none or once deleted. */
+  topic_id: string | null;
+  /** The ranking score when the batch was built; only meaningful within that batch. */
+  score: number;
+}
+
+/**
+ * One action on one item. `(user_id, id)` is the key; `id` comes from the client and is
+ * the idempotency key. `batch_id` is set when the action was taken on a batch card.
+ */
+export interface InteractionsTable {
+  user_id: string;
+  id: string;
+  item_id: string;
+  batch_id: string | null;
+  type: InteractionType;
+  /** When the user acted; never later than `received_at`. */
+  occurred_at: Timestamp;
+  /** When the API stored it. */
+  received_at: Timestamp;
+}
+
 export interface Database {
   users: UsersTable;
   topics: TopicsTable;
@@ -175,6 +235,9 @@ export interface Database {
   source_fetches: SourceFetchesTable;
   item_enrichments: ItemEnrichmentsTable;
   enrichment_quarantine: EnrichmentQuarantineTable;
+  daily_batches: DailyBatchesTable;
+  batch_items: BatchItemsTable;
+  interactions: InteractionsTable;
 }
 
 export type UserRow = Selectable<UsersTable>;
@@ -188,3 +251,8 @@ export type ItemEnrichmentRow = Selectable<ItemEnrichmentsTable>;
 export type NewItemEnrichmentRow = Insertable<ItemEnrichmentsTable>;
 export type EnrichmentQuarantineRow = Selectable<EnrichmentQuarantineTable>;
 export type NewEnrichmentQuarantineRow = Insertable<EnrichmentQuarantineTable>;
+export type DailyBatchRow = Selectable<DailyBatchesTable>;
+export type BatchItemRow = Selectable<BatchItemsTable>;
+export type NewBatchItemRow = Insertable<BatchItemsTable>;
+export type InteractionRow = Selectable<InteractionsTable>;
+export type NewInteractionRow = Insertable<InteractionsTable>;

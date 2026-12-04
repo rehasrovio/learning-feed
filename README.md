@@ -31,19 +31,20 @@ npm run check          # lint, typecheck, test and build every project
 | Apply / revert the latest migration (Neon) | `npm run db:migrate` Â· `npm run db:migrate:down`                    |
 | Fetch every active source once (Neon)      | `npm run ingest`                                                    |
 | Summarise and tag new items once (Neon)    | `npm run enrich`                                                    |
+| Build every due daily batch once (Neon)    | `npm run build-batch`                                               |
 
 Nx caches results, so a second run of an unchanged project is instant.
 
 ## Layout
 
-| Path           | What                                                                                        |
-| -------------- | ------------------------------------------------------------------------------------------- |
-| `apps/web`     | Installable web app (Vite + React PWA) ([screens, offline, data layer](apps/web/README.md)) |
-| `apps/api`     | HTTP API (Hono), deployed as Vercel functions ([sign-in and routes](apps/api/README.md))    |
-| `apps/jobs`    | Migrations, ingestion and enrichment, run by GitHub Actions ([jobs](apps/jobs/README.md))   |
-| `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md))   |
-| `libs/shared`  | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))               |
-| `libs/ranking` | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))        |
+| Path           | What                                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `apps/web`     | Installable web app (Vite + React PWA) ([screens, offline, data layer](apps/web/README.md))                      |
+| `apps/api`     | HTTP API (Hono), deployed as Vercel functions ([sign-in and routes](apps/api/README.md))                         |
+| `apps/jobs`    | Migrations, ingestion, enrichment and the daily batch build, run by GitHub Actions ([jobs](apps/jobs/README.md)) |
+| `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md))                        |
+| `libs/shared`  | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))                                    |
+| `libs/ranking` | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))                             |
 
 Apps may depend on libraries, never on each other (`apps/jobs` uses `libs/db`, `libs/ranking` and `libs/shared`); `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
@@ -53,6 +54,7 @@ Apps may depend on libraries, never on each other (`apps/jobs` uses `libs/db`, `
 - **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): format check; lint, typecheck, test and build for affected projects (database tests, migrations up and down included, run on PGlite); Playwright end-to-end journeys (with axe accessibility checks) for affected projects; `npm audit` at high severity; gitleaks secret scan over the full history.
 - **Ingestion** (`.github/workflows/ingest.yml`, every three hours and on demand): migrates Neon to the latest schema, then fetches every active source. It needs the `DATABASE_URL` repository secret; without it each run ends green with a notice and does nothing. GitHub pauses schedules in a repository with no activity for 60 days; re-enable the workflow from the Actions tab if that happens.
 - **Enrichment** (`.github/workflows/enrich.yml`, every three hours at :47 and on demand): migrates Neon, then gives up to 15 of each user's most promising new items (60 a day at most) a summary and topic tags with Gemini, falling back to the feed's own text when the free quota runs out. It needs the `DATABASE_URL` and `GEMINI_API_KEY` repository secrets (and optionally the `GEMINI_MODEL` repository variable); without either secret each run ends green with a notice and enriches nothing.
+- **Daily batch** (`.github/workflows/batch.yml`, every hour at :07 and on demand): migrates Neon, then builds each user's batch for their day an hour before their refresh time (default 07:00 UTC, 10 cards), from enriched items or, before enrichment, on the sources' own topics. One batch per user per day; a rerun changes nothing. It needs the `DATABASE_URL` repository secret; without it each run ends green with a notice and builds nothing.
 
 This repository is public. Secrets live only in `.env.local` (git-ignored) and in the hosting providers' settings.
 
@@ -68,9 +70,11 @@ Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md Â
 - Retention for `source_fetches` (one row per source per run, about eight a day each); prune once it matters.
 - Enrichment: reading the linked article when a feed gives only a title (today the model, and the fallback, see just the title, and the fallback uses it as the summary); retention for `enrichment_quarantine` (only failed model answers, so few rows); a check that the free-tier quota covers the 60 requests a day once the key exists.
 - A quarantine table for rejected feed entries; today they are counted on the fetch record and logged with the reason.
-- Alerting on ingestion: a run where every source fails exits non-zero, so GitHub's failed-workflow email is the alert for now.
+- Alerting on ingestion: a run where every source fails exits non-zero, so GitHub's failed-workflow email is the alert for now. The same holds for the batch build: a user whose batch fails makes the run exit non-zero.
+- Batch settings: the batch size, refresh time and time zone are stored per user (defaults 10 cards, 07:00, `UTC`), but no API changes them yet; Onboarding's batch size choice stays on the device until a settings endpoint exists.
+- Retention for `daily_batches`, `batch_items` and `interactions` (at most 30 cards a day, so small for years).
 - Coverage thresholds.
-- Rate limits on the public `/auth/*` routes (only one account can ever sign in; Auth.js' CSRF, state and PKCE checks already apply) and on the signed `/v1` routes (only the one allowed account reaches them; request bodies are capped at 16 KiB).
+- Rate limits on the public `/auth/*` routes (only one account can ever sign in; Auth.js' CSRF, state and PKCE checks already apply) and on the signed `/v1` routes (only the one allowed account reaches them; request bodies are capped at 16 KiB, 64 KiB for `POST /v1/interactions`).
 - Idempotency keys on creates: a topic's name is unique per user, so a retried `POST /v1/topics` is answered `409` instead of creating a second topic. Resources without a natural key will need an `Idempotency-Key`.
 - A pooled Neon connection string for the API on Vercel (the `-pooler` host), chosen with the deploy in LF-9.
 - CORS: none configured, because the web app and API are planned on one origin (LF-9). An explicit allow-list is needed if that changes.

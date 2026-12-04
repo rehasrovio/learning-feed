@@ -1,0 +1,216 @@
+import type { Database } from '@learning-feed/db';
+import { createTestDatabase, insertTestSource } from '@learning-feed/db/testing';
+import {
+  apiErrorResponseSchema,
+  todayResponseSchema,
+  type ApiErrorResponse,
+  type TodayResponse,
+} from '@learning-feed/shared';
+import type { Kysely } from 'kysely';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../app.js';
+import { ALLOWED_EMAIL, OTHER_EMAIL, createCapturingLogger, testConfig } from '../test-support.js';
+import { call, insertAction, seedBatch, userIdFor } from './testing/batch-test-data.js';
+
+/**
+ * Integration tests of `GET /v1/today` through the whole app (session, user resolution,
+ * validation, data access) on a real Postgres in-process (PGlite).
+ */
+
+/** 09:00 UTC on 4 December 2026: still 3 December in Honolulu (UTC−10). */
+const NOW = new Date('2026-12-04T09:00:00Z');
+
+let db: Kysely<Database>;
+
+beforeEach(async () => {
+  db = await createTestDatabase();
+});
+
+afterEach(async () => {
+  await db.destroy();
+});
+
+/** The app as `email` sees it (the API allows one email; see topics-api.test.ts). */
+function appFor(email: string = ALLOWED_EMAIL) {
+  return createApp({
+    config: { ...testConfig, auth: { ...testConfig.auth, allowedEmail: email } },
+    logger: createCapturingLogger(),
+    db,
+    now: () => NOW,
+  });
+}
+
+async function getToday(path = '/v1/today', email: string = ALLOWED_EMAIL): Promise<TodayResponse> {
+  const response = await call(appFor(email), 'GET', path, { email });
+  expect(response.status).toBe(200);
+  return todayResponseSchema.parse(await response.json());
+}
+
+async function errorOf(response: Response): Promise<ApiErrorResponse['error']> {
+  return apiErrorResponseSchema.parse(await response.json()).error;
+}
+
+function readyCards(today: TodayResponse) {
+  if (today.status !== 'ready') throw new Error(`Expected a ready batch, got ${today.status}`);
+  return today.cards;
+}
+
+describe('GET /v1/today', () => {
+  it('refuses a request without a session with 401', async () => {
+    const response = await call(appFor(), 'GET', '/v1/today', { email: null });
+
+    expect(response.status).toBe(401);
+    expect((await errorOf(response)).type).toBe('unauthenticated');
+  });
+
+  it('says there are no sources yet, for the user’s today', async () => {
+    expect(await getToday()).toEqual({
+      status: 'not_ready',
+      batchDate: '2026-12-04',
+      reason: 'no_sources',
+    });
+  });
+
+  it('says the batch is not built yet when the user has sources but no batch for the day', async () => {
+    await insertTestSource(db, { userId: await userIdFor(db, ALLOWED_EMAIL) });
+
+    expect(await getToday()).toEqual({
+      status: 'not_ready',
+      batchDate: '2026-12-04',
+      reason: 'not_built_yet',
+    });
+  });
+
+  it('serves the day’s batch: header and every card, in order, as the shared contract says', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    const seeded = await seedBatch(db, { userId, batchDate: '2026-12-04' });
+
+    const today = await getToday();
+
+    expect(today).toMatchObject({
+      status: 'ready',
+      batch: {
+        id: seeded.batchId,
+        batchDate: '2026-12-04',
+        size: 10,
+        generatedAt: '2026-12-04T06:05:00.000Z',
+      },
+    });
+    const cards = readyCards(today);
+    expect(cards.map((card) => card.item.id)).toEqual(seeded.itemIds);
+    expect(cards[0]).toEqual({
+      position: 1,
+      kind: 'article',
+      reason: { code: 'topic_match', label: 'About Distributed Systems, one of your topics' },
+      item: {
+        id: seeded.itemIds[0],
+        url: expect.stringMatching(/^https:\/\/blog\.example\.com\//) as unknown,
+        title: 'Post 1 of 2026-12-04',
+        author: null,
+        publishedAt: '2026-12-04T04:00:00.000Z',
+        durationSeconds: null,
+      },
+      source: { id: seeded.sourceId, name: 'Systems Blog', type: 'rss' },
+      topic: { id: seeded.topicId, name: 'Distributed Systems' },
+      summary: 'How consensus works.',
+      tags: ['consensus'],
+      decision: null,
+      opened: false,
+    });
+    expect(cards[1]).toMatchObject({ topic: null, summary: null, tags: [] });
+  });
+
+  it('serves the batch of the device’s day when `date` is given', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    await seedBatch(db, { userId, batchDate: '2026-12-04' });
+    const tomorrow = await seedBatch(db, {
+      userId,
+      batchDate: '2026-12-05',
+      topicName: 'Databases',
+    });
+
+    const today = await getToday('/v1/today?date=2026-12-05');
+
+    expect(today).toMatchObject({ status: 'ready', batch: { id: tomorrow.batchId } });
+  });
+
+  it('without `date`, reads today in the user’s own time zone', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    await db
+      .updateTable('users')
+      .set({ time_zone: 'Pacific/Honolulu' })
+      .where('id', '=', userId)
+      .execute();
+
+    expect(await getToday()).toMatchObject({ batchDate: '2026-12-03' });
+  });
+
+  it.each(['2026-12-02', '2026-12-06', '2025-12-04'])(
+    'refuses %s, more than a day from the user’s today, naming the field',
+    async (date) => {
+      const response = await call(appFor(), 'GET', `/v1/today?date=${date}`);
+
+      expect(response.status).toBe(400);
+      const error = await errorOf(response);
+      expect(error.type).toBe('validation_failed');
+      expect(Object.keys(error.fieldErrors ?? {})).toEqual(['date']);
+    },
+  );
+
+  it.each(['/v1/today?date=04-12-2026', '/v1/today?date=2026-02-30', '/v1/today?day=2026-12-04'])(
+    'refuses the malformed query %s with 400',
+    async (path) => {
+      const response = await call(appFor(), 'GET', path);
+
+      expect(response.status).toBe(400);
+      expect((await errorOf(response)).type).toBe('validation_failed');
+    },
+  );
+
+  it('shows each card’s latest save or skip and whether it was opened, from this batch only', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    const yesterday = await seedBatch(db, { userId, batchDate: '2026-12-03', topicName: 'Old' });
+    const { batchId, itemIds } = await seedBatch(db, { userId, batchDate: '2026-12-04' });
+    const [first = '', second = '', third = ''] = itemIds;
+    const act = (itemId: string, type: 'save' | 'skip' | 'open', occurredAt: string) =>
+      insertAction(db, { userId, itemId, batchId, type, occurredAt });
+    await act(first, 'save', '2026-12-04T07:00:00Z');
+    await act(first, 'skip', '2026-12-04T07:05:00Z');
+    await act(second, 'skip', '2026-12-04T07:00:00Z');
+    await act(second, 'save', '2026-12-04T07:01:00Z');
+    await act(second, 'open', '2026-12-04T07:02:00Z');
+    await insertAction(db, {
+      userId,
+      itemId: yesterday.itemIds[0] ?? '',
+      batchId: yesterday.batchId,
+      type: 'save',
+      occurredAt: '2026-12-03T08:00:00Z',
+    });
+    await insertAction(db, {
+      userId,
+      itemId: third,
+      batchId: null,
+      type: 'open',
+      occurredAt: '2026-12-04T07:00:00Z',
+    });
+
+    const cards = readyCards(await getToday());
+
+    expect(cards.map(({ decision, opened }) => ({ decision, opened }))).toEqual([
+      { decision: 'skip', opened: false },
+      { decision: 'save', opened: true },
+      { decision: null, opened: false },
+    ]);
+  });
+
+  it('never shows one user’s batch to another', async () => {
+    const ownerId = await userIdFor(db, ALLOWED_EMAIL);
+    await seedBatch(db, { userId: ownerId, batchDate: '2026-12-04' });
+
+    expect(await getToday('/v1/today', OTHER_EMAIL)).toEqual({
+      status: 'not_ready',
+      batchDate: '2026-12-04',
+      reason: 'no_sources',
+    });
+  });
+});

@@ -1,6 +1,6 @@
 # @learning-feed/ranking
 
-Decides what goes into a day's batch. Pure functions over the `@learning-feed/shared` types: no database, no network, no clock (the build time is passed in as `now`). The daily build job (LF-5, once LF-3 and LF-4 land) loads the candidates, calls `selectBatch` and stores the result.
+Decides what goes into a day's batch. Pure functions over the `@learning-feed/shared` types: no database, no network, no clock (the build time is passed in as `now`). The daily build job (`build-batch` in [apps/jobs](../../apps/jobs/README.md#daily-batch)) loads the candidates, calls `selectBatch` and stores the result; the enrichment job uses `scoreCandidate` to pick which items to summarise.
 
 ## Using it
 

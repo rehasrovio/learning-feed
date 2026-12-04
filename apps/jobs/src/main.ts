@@ -6,7 +6,7 @@ import { createFetchers } from './ingestion/fetchers/fetchers.js';
 import { stdoutLogger } from './observability/logger.js';
 
 /**
- * Entry point: `node apps/jobs/dist/main.js migrate | migrate:down | ingest | enrich`.
+ * Entry point: `node apps/jobs/dist/main.js <command>`, one of `COMMANDS` in cli.ts.
  * On SIGTERM or SIGINT (a cancelled Actions run) no new work starts, work in flight is
  * cancelled and recorded, and the database pool is closed before the process exits.
  */
