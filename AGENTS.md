@@ -22,13 +22,14 @@ If this section is missing, incomplete or wrong, fix it as part of your change. 
 
 **Layout.**
 
-| Path          | What                                                                                              | Nx tags                    |
-| ------------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
-| `apps/web`    | Vite + React PWA                                                                                  | `type:app`, `scope:web`    |
-| `apps/api`    | Hono HTTP API, deployed as Vercel functions                                                       | `type:app`, `scope:api`    |
-| `libs/shared` | zod schemas, the types derived from them, and example fixtures (`@learning-feed/shared/fixtures`) | `type:lib`, `scope:shared` |
+| Path           | What                                                                                              | Nx tags                     |
+| -------------- | ------------------------------------------------------------------------------------------------- | --------------------------- |
+| `apps/web`     | Vite + React PWA                                                                                  | `type:app`, `scope:web`     |
+| `apps/api`     | Hono HTTP API, deployed as Vercel functions                                                       | `type:app`, `scope:api`     |
+| `libs/shared`  | zod schemas, the types derived from them, and example fixtures (`@learning-feed/shared/fixtures`) | `type:lib`, `scope:shared`  |
+| `libs/ranking` | pure scoring and daily batch selection                                                            | `type:lib`, `scope:ranking` |
 
-Ingestion and batch jobs (`apps/jobs`) arrive with LF-3. Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:shared` depends on nothing else.
+Ingestion and batch jobs (`apps/jobs`) arrive with LF-3. Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:shared` depends on nothing else, `scope:ranking` only on `scope:shared`.
 
 **Commands** (run from the repository root).
 
