@@ -47,10 +47,9 @@ Google's OAuth client lists one authorised redirect URI: `https://<production do
 
 ```sh
 curl -sS https://<production domain>/api/health   # {"status":"ok"}: the function runs
-curl -sS https://<production domain>/api/ready    # {"status":"ready",...}: the database answers in 3 s
 ```
 
-`/api/ready` answers `503 {"status":"not_ready","checks":{"database":"failed"|"timed_out"}}` when Neon is unreachable or slow; the reason is in the function logs as `readiness.not_ready` with the request id. Each call wakes Neon from its 5-minute sleep, so do not point a frequent uptime check at `/api/ready` (it would spend the free plan's compute hours); use `/api/health` for that.
+Then, signed in to the app in the browser, open `https://<production domain>/api/ready`: `{"status":"ready",...}` means the database answers in 3 s. It needs the session cookie (without one it answers `401`), because each call wakes Neon and a public one would let anyone spend the free plan's compute hours. It answers `503 {"status":"not_ready","checks":{"database":"failed"|"timed_out"}}` when Neon is unreachable or slow; the reason is in the function logs as `readiness.not_ready` with the request id. Point any uptime check at `/api/health`, which never touches the database.
 
 Then open the app, sign in, and see Today load.
 

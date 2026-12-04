@@ -70,7 +70,7 @@ Production is one Vercel project on the free Hobby plan, built from `main`; ever
 - **Production** builds the web app against `/api`. Its environment variables, set in Vercel for Production only, are those the API needs: `DATABASE_URL` (Neon's pooled connection string), `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`. Google's OAuth client allows the redirect URI `https://<production domain>/api/auth/callback/google`.
 - **Previews** run the web app on the built-in example data, with no variables: one database means a preview must never read or write it, and Google sign-in cannot accept each preview's new address.
 - **Migrations** run from GitHub Actions on the same push (`migrate.yml`), not in the Vercel build; they must work with the code that is running (AGENTS.md ยง9).
-- **Health.** `GET /api/health` (liveness, no database) and `GET /api/ready` (readiness: the database answers within 3 seconds; 503 otherwise). Both are public.
+- **Health.** `GET /api/health` (liveness, no database) is public; `GET /api/ready` (readiness: the database answers within 3 seconds; 503 otherwise) needs the owner's session, because each call wakes Neon and a public one would let anyone spend the free plan's compute hours.
 - **Free plans only**, none with a card on file: Vercel Hobby, Neon Free, GitHub Actions (free on a public repository), Gemini API free tier, Google sign-in. Past a limit each pauses or refuses; none bills.
 
 Runbooks: [deploy and roll back](docs/runbooks/deploy.md), [restore the database](docs/runbooks/restore-database.md), [rotate keys](docs/runbooks/rotate-keys.md), [failed scheduled workflows](docs/runbooks/scheduled-workflows.md).
@@ -97,6 +97,7 @@ Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md ย
 - Rate limits on the public `/auth/*` routes (only one account can ever sign in; Auth.js' CSRF, state and PKCE checks already apply) and on the signed `/v1` routes (only the one allowed account reaches them; request bodies are capped at 16 KiB, 64 KiB for `POST /v1/interactions`).
 - Idempotency keys on creates: a topic's name is unique per user, so a retried `POST /v1/topics` is answered `409` instead of creating a second topic. Resources without a natural key will need an `Idempotency-Key`.
 - CORS: none configured, because the web app and API share one origin on Vercel. An explicit allow-list is needed if that changes.
+- Rate limits on the public `GET /api/health`: it answers from the function alone, never querying Neon, so the most a flood can spend is Vercel Hobby's function invocations, which pause the project rather than bill. `GET /api/ready` is not public, so no anonymous request reaches the database.
 - Rate limits on `POST /v1/sources`: it is behind sign-in for one account, and each call makes at most a few outbound requests with an 8-second deadline. Needs a shared store once there is more than one user.
 - Postgres connections from serverless functions: the API opens a small `pg` pool (at most 5) per function instance, through Neon's pooled connection string; Neon's serverless driver is the next step if connections still run out.
 - The batch size and the Done reflection stay on the device (no server setting or endpoint yet); actions the server refuses as invalid are kept on the device under `lf.outbox.rejected.v1` with no screen to review them.

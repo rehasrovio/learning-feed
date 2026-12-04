@@ -41,7 +41,7 @@ What happens: the branch's data and schema are replaced as they were at that mom
 
 ## 4. Check and resume
 
-1. `curl -sS https://<production domain>/api/ready` answers `ready`.
+1. Signed in to the app in the browser, `https://<production domain>/api/ready` answers `ready`.
 2. Open the app; Today loads and sources are there.
 3. If the restore point is before the latest migration, run GitHub > Actions > **Migrate** > direction `up` (only if the migration itself was not the problem).
 4. Re-enable the workflows disabled in step 1.

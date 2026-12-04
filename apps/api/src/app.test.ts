@@ -69,12 +69,55 @@ describe('GET /health', () => {
 });
 
 describe('GET /ready', () => {
+  const ownerCookie = () => sessionCookieFor({ email: ALLOWED_EMAIL });
+  const requestReady = async (app: ReturnType<typeof buildApp>['app']) =>
+    app.request('/ready', { headers: { cookie: await ownerCookie() } });
+
+  /**
+   * Wraps a probe so a test can wait until the request has passed the session check and
+   * the readiness deadline is running. The session check decrypts the cookie with Web
+   * Crypto, which fake timers do not advance, so moving the clock before this point
+   * would expire nothing.
+   */
+  function observedProbe(probe: DatabaseProbe) {
+    let markStarted: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve;
+    });
+    const probeDatabase: DatabaseProbe = () => {
+      markStarted();
+      return probe();
+    };
+    return { probeDatabase, started };
+  }
+
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  it('answers 200 ready without a session when the database answers', async () => {
-    const response = await buildApp().app.request('/ready');
+  it('refuses a caller without a session with 401, without querying the database', async () => {
+    const probeDatabase = vi.fn<DatabaseProbe>(() => Promise.resolve());
+
+    const response = await buildApp({ probeDatabase }).app.request('/ready');
+
+    expect(response.status).toBe(401);
+    expect((await errorBody(response)).type).toBe('unauthenticated');
+    expect(probeDatabase).not.toHaveBeenCalled();
+  });
+
+  it('refuses a session outside the allow-list with 403, without querying the database', async () => {
+    const probeDatabase = vi.fn<DatabaseProbe>(() => Promise.resolve());
+
+    const response = await buildApp({ probeDatabase }).app.request('/ready', {
+      headers: { cookie: await sessionCookieFor({ email: OTHER_EMAIL }) },
+    });
+
+    expect(response.status).toBe(403);
+    expect(probeDatabase).not.toHaveBeenCalled();
+  });
+
+  it('answers 200 ready to the allowed user when the database answers', async () => {
+    const response = await requestReady(buildApp().app);
 
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
@@ -89,7 +132,7 @@ describe('GET /ready', () => {
       probeDatabase: () => Promise.reject(new Error('connection refused')),
     });
 
-    const response = await app.request('/ready');
+    const response = await requestReady(app);
 
     expect(response.status).toBe(503);
     const body: unknown = await response.json();
@@ -109,9 +152,11 @@ describe('GET /ready', () => {
 
   it('answers 503 timed out when the database does not answer within the deadline', async () => {
     vi.useFakeTimers();
-    const { app } = buildApp({ probeDatabase: () => new Promise<void>(() => undefined) });
+    const { probeDatabase, started } = observedProbe(() => new Promise<void>(() => undefined));
+    const { app } = buildApp({ probeDatabase });
 
-    const pending = app.request('/ready');
+    const pending = requestReady(app);
+    await started;
     await vi.advanceTimersByTimeAsync(READINESS_TIMEOUT_MS);
     const response = await pending;
 
@@ -126,9 +171,11 @@ describe('GET /ready', () => {
     vi.useFakeTimers();
     const slowButInTime: DatabaseProbe = () =>
       new Promise<void>((resolve) => setTimeout(resolve, READINESS_TIMEOUT_MS - 1));
-    const { app } = buildApp({ probeDatabase: slowButInTime });
+    const { probeDatabase, started } = observedProbe(slowButInTime);
+    const { app } = buildApp({ probeDatabase });
 
-    const pending = app.request('/ready');
+    const pending = requestReady(app);
+    await started;
     await vi.advanceTimersByTimeAsync(READINESS_TIMEOUT_MS - 1);
     const response = await pending;
 
@@ -140,9 +187,16 @@ describe('the API mounted under /api (as on Vercel, sharing the web app origin)'
   const mounted = () => buildApp({ basePath: VERCEL_BASE_PATH }).app;
   const ownerCookie = () => sessionCookieFor({ email: ALLOWED_EMAIL });
 
-  it('serves liveness and readiness below the mount path, without a session', async () => {
+  it('serves liveness below the mount path without a session', async () => {
     expect((await mounted().request('/api/health')).status).toBe(200);
-    expect((await mounted().request('/api/ready')).status).toBe(200);
+  });
+
+  it('serves readiness below the mount path to the allowed user only', async () => {
+    expect((await mounted().request('/api/ready')).status).toBe(401);
+    const response = await mounted().request('/api/ready', {
+      headers: { cookie: await ownerCookie() },
+    });
+    expect(response.status).toBe(200);
   });
 
   it('serves Auth.js below the mount path', async () => {

@@ -10,7 +10,12 @@ import { meHandler } from './auth/me-route.js';
 import { requireSession } from './auth/require-session.js';
 import { loadConfig, type ApiConfig } from './config/config.js';
 import type { AppEnv, UserEnv } from './http/app-env.js';
-import { createDatabaseProbe, healthRoutes, type DatabaseProbe } from './health/health-routes.js';
+import {
+  createDatabaseProbe,
+  livenessRoutes,
+  readinessRoutes,
+  type DatabaseProbe,
+} from './health/health-routes.js';
 import { ApiError, createErrorHandler, notFoundHandler } from './http/errors.js';
 import { stdoutLogger, withFields, type Logger } from './observability/logger.js';
 import { topicsRoutes } from './topics/topics-routes.js';
@@ -89,8 +94,9 @@ export const VERCEL_BASE_PATH = '/api';
  * Builds the API. Kept as a factory so tests and each runtime adapter
  * (Vercel functions, a local Node server) get their own instance.
  *
- * Public: `/health`, `/ready` and the Auth.js routes under `/auth`. Every other path,
- * including unknown ones, needs the allowed user's session. The data routes live under
+ * Public: `/health` and the Auth.js routes under `/auth`, none of which query the
+ * database. Every other path, including `/ready` and unknown ones, needs the allowed
+ * user's session. The data routes live under
  * `/v1` and act on the signed-in user's own rows only. All of them sit below
  * `basePath` when one is given.
  */
@@ -101,13 +107,7 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   // An incoming X-Request-Id is reused only if it fits the shared error schema.
   app.use(requestId({ limitLength: REQUEST_ID_MAX_CHARS }));
 
-  app.route(
-    '/',
-    healthRoutes({
-      probeDatabase: dependencies.probeDatabase ?? createDatabaseProbe(dependencies.db),
-      logger: dependencies.logger,
-    }),
-  );
+  app.route('/', livenessRoutes());
 
   // The config is built per request so Auth.js' sign-in logs carry this request's id;
   // that is cheap (an object and the Google provider description, no I/O). Auth.js
@@ -133,6 +133,16 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   // order and the public ones answer without calling `next`, so this guard
   // covers everything below it and every unmatched path.
   app.use(requireSession(dependencies));
+
+  // Behind the session: readiness queries Neon, and a public route that wakes the
+  // database would let anyone spend the free plan's compute hours.
+  app.route(
+    '/',
+    readinessRoutes({
+      probeDatabase: dependencies.probeDatabase ?? createDatabaseProbe(dependencies.db),
+      logger: dependencies.logger,
+    }),
+  );
 
   app.get('/me', meHandler);
 

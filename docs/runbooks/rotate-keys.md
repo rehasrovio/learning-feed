@@ -47,6 +47,6 @@ The key is used only by the `enrich` job; the web app and the API never see it.
 2. Copy both forms from **Connect**: the pooled string (host with `-pooler`) and the direct one.
 3. Vercel > Settings > Environment Variables > `DATABASE_URL` > Edit, paste the pooled string, Save. Redeploy.
 4. GitHub > Settings > Secrets and variables > Actions > `DATABASE_URL` > Update with either string.
-5. Check: `curl -sS https://<production domain>/api/ready` answers `ready`; GitHub > Actions > **Migrate** > Run workflow (direction `up`) ends green.
+5. Check: signed in to the app in the browser, `https://<production domain>/api/ready` answers `ready`; GitHub > Actions > **Migrate** > Run workflow (direction `up`) ends green.
 
 Between step 1 and steps 3–4 the API and the jobs cannot reach the database; scheduled runs in that gap fail and the next ones catch up ([scheduled-workflows.md](scheduled-workflows.md)).

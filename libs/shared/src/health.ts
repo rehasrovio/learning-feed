@@ -16,7 +16,7 @@ export const databaseCheckSchema = z.enum(['ok', 'failed', 'timed_out']);
 /**
  * Body of the API's readiness check (`GET /ready`). `ready` means the API can serve data
  * routes right now: the database answered a trivial query in time. The answer names no
- * error detail, since the route is public.
+ * error detail; the reason is only logged.
  */
 export const readinessResponseSchema = z.object({
   status: z.enum(['ready', 'not_ready']),

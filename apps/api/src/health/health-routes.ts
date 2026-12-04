@@ -54,31 +54,44 @@ function checkDatabase(
   });
 }
 
-export interface HealthRoutesDependencies {
-  readonly probeDatabase: DatabaseProbe;
-  readonly logger: Logger;
-  readonly readinessTimeoutMs?: number;
-}
-
 /**
- * The two public probes (AGENTS.md §14).
- * - `GET /health`, liveness: the function runs. Never touches the database, so it stays
- *   free to call and does not wake Neon.
- * - `GET /ready`, readiness: the database answers within `READINESS_TIMEOUT_MS`. 200
- *   when ready, 503 when not, with only the check's outcome in the body; the reason is
- *   logged with the request id.
+ * Liveness, `GET /health` (AGENTS.md §14): the function runs. Public, and never touches
+ * the database, so it is free to call and does not wake Neon.
  */
-export function healthRoutes({
-  probeDatabase,
-  logger,
-  readinessTimeoutMs = READINESS_TIMEOUT_MS,
-}: HealthRoutesDependencies): Hono<AppEnv> {
+export function livenessRoutes(): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
 
   routes.get('/health', (context) => {
     const body: HealthResponse = { status: 'ok' };
     return context.json(body, 200, NO_STORE);
   });
+
+  return routes;
+}
+
+export interface ReadinessRoutesDependencies {
+  readonly probeDatabase: DatabaseProbe;
+  readonly logger: Logger;
+  readonly readinessTimeoutMs?: number;
+}
+
+/**
+ * Readiness, `GET /ready` (AGENTS.md §14): the database answers within
+ * `READINESS_TIMEOUT_MS`. 200 when ready, 503 when not, with only the check's outcome in
+ * the body; the reason is logged with the request id.
+ *
+ * Mount it behind `requireSession`. Each call runs a query on Neon and so keeps the free
+ * compute from suspending; a public route would let anyone who finds the address spend
+ * the plan's monthly compute hours by calling it every few minutes. The session check
+ * decrypts a cookie without touching the database, so a caller without one is refused
+ * before the probe runs.
+ */
+export function readinessRoutes({
+  probeDatabase,
+  logger,
+  readinessTimeoutMs = READINESS_TIMEOUT_MS,
+}: ReadinessRoutesDependencies): Hono<AppEnv> {
+  const routes = new Hono<AppEnv>();
 
   routes.get('/ready', async (context) => {
     const { result, error } = await checkDatabase(probeDatabase, readinessTimeoutMs);
