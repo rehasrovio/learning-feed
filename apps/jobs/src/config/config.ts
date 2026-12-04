@@ -33,3 +33,59 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
   }
   return { databaseUrl: result.data.DATABASE_URL };
 }
+
+/**
+ * Default Gemini model: the current stable Flash model on the free tier
+ * (https://aistudio.google.com/docs/models and /docs/pricing, read 2026-12-04; the
+ * Gemini 2.5 models are deprecated there). Override with `GEMINI_MODEL` when Google
+ * retires it, without a code change.
+ */
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+
+/** Shortest plausible API key. Google's keys are 39 characters; this only stops blanks. */
+const GEMINI_API_KEY_MIN_CHARS = 20;
+
+const enrichmentConfigSchema = z.object({
+  GEMINI_API_KEY: z
+    .string()
+    .regex(
+      new RegExp(`^\\S{${String(GEMINI_API_KEY_MIN_CHARS)},}$`),
+      `must be an API key of at least ${String(GEMINI_API_KEY_MIN_CHARS)} characters without spaces`,
+    ),
+  GEMINI_MODEL: z
+    .string()
+    .regex(
+      /^gemini-[a-z0-9][a-z0-9.-]{0,90}$/,
+      'must be a Gemini model code, such as gemini-3.8-flash',
+    )
+    .default(DEFAULT_GEMINI_MODEL),
+});
+
+/** Configuration the `enrich` command needs on top of `JobsConfig`. */
+export interface EnrichmentConfig {
+  /** Gemini API key from Google AI Studio. Never logged. */
+  readonly geminiApiKey: string;
+  /** Gemini model code, for example `gemini-3.8-flash`. */
+  readonly geminiModel: string;
+}
+
+/**
+ * Reads and validates the enrichment configuration. Throws `ConfigError` naming every
+ * missing or malformed variable, never their values. An empty `GEMINI_MODEL` counts as
+ * unset, since GitHub Actions passes an unset repository variable as an empty string.
+ */
+export function loadEnrichmentConfig(
+  environment: Readonly<Record<string, string | undefined>>,
+): EnrichmentConfig {
+  const model = environment['GEMINI_MODEL'];
+  const result = enrichmentConfigSchema.safeParse({
+    GEMINI_API_KEY: environment['GEMINI_API_KEY'],
+    GEMINI_MODEL: model === '' ? undefined : model,
+  });
+  if (!result.success) {
+    throw new ConfigError(
+      result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`),
+    );
+  }
+  return { geminiApiKey: result.data.GEMINI_API_KEY, geminiModel: result.data.GEMINI_MODEL };
+}

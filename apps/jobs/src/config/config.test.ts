@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig } from './config.js';
+import { ConfigError, DEFAULT_GEMINI_MODEL, loadConfig, loadEnrichmentConfig } from './config.js';
 
 /**
  * Built at runtime: a literal connection string with a password trips the repository's
@@ -30,6 +30,44 @@ describe('loadConfig', () => {
       expect(error).toBeInstanceOf(ConfigError);
       expect((error as ConfigError).message).toContain('DATABASE_URL');
       expect((error as ConfigError).message).not.toContain('do-not-log-me');
+    }
+  });
+});
+
+describe('loadEnrichmentConfig', () => {
+  /** A made-up key, built at runtime so the secret scanner does not flag a literal. */
+  const apiKey = ['test', 'key', 'x'.repeat(30)].join('-');
+
+  it('reads the key and uses the default model when none is set', () => {
+    expect(loadEnrichmentConfig({ GEMINI_API_KEY: apiKey })).toEqual({
+      geminiApiKey: apiKey,
+      geminiModel: DEFAULT_GEMINI_MODEL,
+    });
+    expect(loadEnrichmentConfig({ GEMINI_API_KEY: apiKey, GEMINI_MODEL: '' }).geminiModel).toBe(
+      DEFAULT_GEMINI_MODEL,
+    );
+  });
+
+  it('reads a model override', () => {
+    expect(
+      loadEnrichmentConfig({ GEMINI_API_KEY: apiKey, GEMINI_MODEL: 'gemini-3.5-flash-lite' })
+        .geminiModel,
+    ).toBe('gemini-3.5-flash-lite');
+  });
+
+  it('refuses to start without a key, or with a blank one', () => {
+    expect(() => loadEnrichmentConfig({})).toThrow(ConfigError);
+    expect(() => loadEnrichmentConfig({ GEMINI_API_KEY: '   ' })).toThrow(/GEMINI_API_KEY/);
+  });
+
+  it('refuses a model name that is not a Gemini model code, and does not echo the key', () => {
+    try {
+      loadEnrichmentConfig({ GEMINI_API_KEY: apiKey, GEMINI_MODEL: 'gpt-5; rm -rf /' });
+      expect.unreachable('loadEnrichmentConfig should have thrown');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      expect((error as ConfigError).message).toContain('GEMINI_MODEL');
+      expect((error as ConfigError).message).not.toContain(apiKey);
     }
   });
 });

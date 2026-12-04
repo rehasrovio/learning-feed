@@ -6,13 +6,20 @@ import {
   type MigrationStep,
 } from '@learning-feed/db';
 import type { Kysely } from 'kysely';
-import { ConfigError, loadConfig } from './config/config.js';
+import {
+  ConfigError,
+  loadConfig,
+  loadEnrichmentConfig,
+  type EnrichmentConfig,
+} from './config/config.js';
+import { runEnrichment } from './enrichment/run-enrichment.js';
+import type { Summarizer } from './enrichment/summarizer.js';
 import type { Fetchers } from './ingestion/fetchers/fetcher.js';
 import { runIngestion } from './ingestion/run-ingestion.js';
 import type { Logger } from './observability/logger.js';
 
 /** What the jobs CLI can do: `node apps/jobs/dist/main.js <command>`. */
-export const COMMANDS = ['migrate', 'migrate:down', 'ingest'] as const;
+export const COMMANDS = ['migrate', 'migrate:down', 'ingest', 'enrich'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** Process exit codes. A failed run turns the GitHub Actions job red. */
@@ -25,6 +32,8 @@ export interface CliDependencies {
   /** Opens the database; production connects to Neon, tests to PGlite. */
   readonly openDatabase: (databaseUrl: string) => Kysely<Database>;
   readonly createFetchers: () => Fetchers;
+  /** Builds the summarizer for `enrich`; production talks to Gemini, tests use a fake. */
+  readonly createSummarizer: (config: EnrichmentConfig) => Summarizer;
   /** Aborted when the process is asked to stop (SIGTERM, SIGINT). */
   readonly signal: AbortSignal;
 }
@@ -44,6 +53,7 @@ async function runCommand(
   command: Command,
   db: Kysely<Database>,
   dependencies: CliDependencies,
+  enrichmentConfig: EnrichmentConfig | null,
 ): Promise<ExitCode> {
   switch (command) {
     case 'migrate':
@@ -64,7 +74,48 @@ async function runCommand(
       const everySourceFailed = summary.sourcesFailed > 0 && summary.sourcesSucceeded === 0;
       return summary.cancelled || everySourceFailed ? EXIT_CODES.failure : EXIT_CODES.success;
     }
+    case 'enrich': {
+      if (enrichmentConfig === null) {
+        // runCli loads it for `enrich` before opening the database; this guards a refactor.
+        throw new ConfigError(['GEMINI_API_KEY: not loaded']);
+      }
+      // A used-up quota or an unavailable model degrades the run but is not a failure;
+      // a refused request (bad key, unknown model) throws and fails it.
+      const summary = await runEnrichment({
+        db,
+        summarizer: dependencies.createSummarizer(enrichmentConfig),
+        logger: dependencies.logger,
+        signal: dependencies.signal,
+      });
+      return summary.cancelled ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
   }
+}
+
+/** Loads the configuration a command needs; `enrichment` is `null` unless it is `enrich`. */
+function loadCommandConfig(
+  command: Command,
+  environment: CliDependencies['environment'],
+): { databaseUrl: string; enrichment: EnrichmentConfig | null } {
+  const issues: string[] = [];
+  let databaseUrl = '';
+  let enrichment: EnrichmentConfig | null = null;
+  try {
+    databaseUrl = loadConfig(environment).databaseUrl;
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    issues.push(...error.issues);
+  }
+  if (command === 'enrich') {
+    try {
+      enrichment = loadEnrichmentConfig(environment);
+    } catch (error) {
+      if (!(error instanceof ConfigError)) throw error;
+      issues.push(...error.issues);
+    }
+  }
+  if (issues.length > 0) throw new ConfigError(issues);
+  return { databaseUrl, enrichment };
 }
 
 /**
@@ -82,19 +133,19 @@ export async function runCli(
     return EXIT_CODES.usage;
   }
 
-  let databaseUrl: string;
+  let config: ReturnType<typeof loadCommandConfig>;
   try {
-    databaseUrl = loadConfig(dependencies.environment).databaseUrl;
+    config = loadCommandConfig(command, dependencies.environment);
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     logger.log('error', 'jobs.config_invalid', { issues: error.issues.join('; ') });
     return EXIT_CODES.usage;
   }
 
-  const db = dependencies.openDatabase(databaseUrl);
+  const db = dependencies.openDatabase(config.databaseUrl);
   try {
     logger.log('info', 'jobs.started', { command });
-    return await runCommand(command, db, dependencies);
+    return await runCommand(command, db, dependencies, config.enrichment);
   } catch (error) {
     logger.log('error', 'jobs.failed', {
       command,

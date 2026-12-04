@@ -1,5 +1,7 @@
 import {
   ITEM_KINDS,
+  SUMMARY_MAX_CHARS,
+  TAGS_MAX,
   SOURCE_TYPES,
   SOURCE_WEIGHT_MAX,
   SOURCE_WEIGHT_MIN,
@@ -7,7 +9,13 @@ import {
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { newId } from './ids.js';
-import { FETCH_FAILURE_REASONS, type Database, type NewItemRow } from './schema.js';
+import {
+  FETCH_FAILURE_REASONS,
+  QUARANTINE_REASONS,
+  type Database,
+  type NewItemEnrichmentRow,
+  type NewItemRow,
+} from './schema.js';
 import { createTestDatabase, insertTestSource, insertTestUser } from './testing/index.js';
 
 const SHA256_OF_A = 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb';
@@ -247,6 +255,125 @@ describe('database schema', () => {
           .values({ ...base, id: newId(), status: 'succeeded', failure_reason: 'timeout' })
           .execute(),
       ).rejects.toThrow(/source_fetches_failure_has_reason/);
+    });
+  });
+
+  describe('item enrichments', () => {
+    let itemId: string;
+
+    beforeEach(async () => {
+      itemId = (
+        await db
+          .insertInto('items')
+          .values(itemValues({ userId, sourceId }))
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id;
+    });
+
+    function enrichment(overrides: Partial<NewItemEnrichmentRow> = {}): NewItemEnrichmentRow {
+      return {
+        item_id: itemId,
+        user_id: userId,
+        summary: 'Backpressure beat bigger queues.',
+        tags: ['queues', 'backpressure'],
+        method: 'ai',
+        model: 'gemini-3.8-flash',
+        ...overrides,
+      };
+    }
+
+    it('stores the tags as a list', async () => {
+      await db.insertInto('item_enrichments').values(enrichment()).execute();
+
+      const row = await db.selectFrom('item_enrichments').selectAll().executeTakeFirstOrThrow();
+      expect(row.tags).toEqual(['queues', 'backpressure']);
+      expect(row.created_at).toBeInstanceOf(Date);
+    });
+
+    it('refuses a second enrichment of the same item', async () => {
+      await db.insertInto('item_enrichments').values(enrichment()).execute();
+
+      await expect(
+        db
+          .insertInto('item_enrichments')
+          .values(enrichment({ method: 'extractive', model: null }))
+          .execute(),
+      ).rejects.toThrow(/item_enrichments_pkey/);
+    });
+
+    it.each([
+      ['an AI summary without a model', { model: null }, /item_enrichments_ai_names_model/],
+      [
+        'an extractive summary that names a model',
+        { method: 'extractive' as const },
+        /item_enrichments_ai_names_model/,
+      ],
+      [
+        'a summary longer than the shared limit',
+        { summary: 'a'.repeat(SUMMARY_MAX_CHARS + 1) },
+        /item_enrichments_summary_length/,
+      ],
+      [
+        'more tags than the shared limit',
+        { tags: Array.from({ length: TAGS_MAX + 1 }, (_, index) => `tag${String(index)}`) },
+        /item_enrichments_tags_count/,
+      ],
+    ])('refuses %s', async (_case, overrides, constraint) => {
+      await expect(
+        db.insertInto('item_enrichments').values(enrichment(overrides)).execute(),
+      ).rejects.toThrow(constraint);
+    });
+
+    it("refuses an enrichment that points at another user's item", async () => {
+      const otherUser = await insertTestUser(db);
+
+      await expect(
+        db
+          .insertInto('item_enrichments')
+          .values(enrichment({ user_id: otherUser.id }))
+          .execute(),
+      ).rejects.toThrow(/item_enrichments_item_fk/);
+    });
+
+    it('accepts every quarantine reason, and both tables go with their user', async () => {
+      for (const reason of QUARANTINE_REASONS) {
+        await db
+          .insertInto('enrichment_quarantine')
+          .values({
+            id: newId(),
+            user_id: userId,
+            item_id: itemId,
+            model: 'gemini-3.8-flash',
+            reason,
+            detail: 'why',
+            raw_output: '{"summary":',
+          })
+          .execute();
+      }
+      await db.insertInto('item_enrichments').values(enrichment()).execute();
+
+      await db.deleteFrom('users').where('id', '=', userId).execute();
+
+      expect(await db.selectFrom('enrichment_quarantine').selectAll().execute()).toEqual([]);
+      expect(await db.selectFrom('item_enrichments').selectAll().execute()).toEqual([]);
+    });
+
+    it('refuses an unknown quarantine reason', async () => {
+      await expect(
+        db
+          .insertInto('enrichment_quarantine')
+          .values({
+            id: newId(),
+            user_id: userId,
+            item_id: itemId,
+            model: 'gemini-3.8-flash',
+            reason: 'bad_vibes' as 'not_json',
+            detail: 'why',
+            raw_output: '',
+          })
+          .execute(),
+      ).rejects.toThrow(/enrichment_quarantine_reason_known/);
     });
   });
 });

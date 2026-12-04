@@ -46,7 +46,7 @@ export default tseslint.config(
             { sourceTag: 'scope:api', onlyDependOnLibsWithTags: ['scope:api', 'scope:shared'] },
             {
               sourceTag: 'scope:jobs',
-              onlyDependOnLibsWithTags: ['scope:jobs', 'scope:db', 'scope:shared'],
+              onlyDependOnLibsWithTags: ['scope:jobs', 'scope:db', 'scope:ranking', 'scope:shared'],
             },
             { sourceTag: 'scope:db', onlyDependOnLibsWithTags: ['scope:db', 'scope:shared'] },
           ],
