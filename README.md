@@ -33,11 +33,11 @@ Nx caches results, so a second run of an unchanged project is instant.
 
 ## Layout
 
-| Path          | What                                          |
-| ------------- | --------------------------------------------- |
-| `apps/web`    | Installable web app (Vite + React)            |
-| `apps/api`    | HTTP API (Hono), deployed as Vercel functions |
-| `libs/shared` | zod schemas and types shared by the apps      |
+| Path          | What                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| `apps/web`    | Installable web app (Vite + React)                                                                    |
+| `apps/api`    | HTTP API (Hono), deployed as Vercel functions; sign-in and routes in [its readme](apps/api/README.md) |
+| `libs/shared` | zod schemas and types shared by the apps                                                              |
 
 Apps may depend on libraries, never on each other; `libs/shared` depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
@@ -59,3 +59,6 @@ Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md Â
 - Container image build and image scanning (the app deploys to Vercel, not containers).
 - Migration upgrade/downgrade checks and API compatibility checks in CI (once there is a schema and a public API).
 - Coverage thresholds.
+- Rate limits on the public `/auth/*` routes (only one account can ever sign in; Auth.js' CSRF, state and PKCE checks already apply).
+- CORS: none configured, because the web app and API are planned on one origin (LF-9). An explicit allow-list is needed if that changes.
+- Resolving the session email to a `user_id` (LF-3 adds the users table); until then handlers get the email as the identity.

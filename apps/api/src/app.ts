@@ -1,12 +1,34 @@
-import { Hono } from 'hono';
+import { Auth } from '@auth/core';
 import type { HealthResponse } from '@learning-feed/shared';
+import { Hono } from 'hono';
+import { requestId } from 'hono/request-id';
+import { AUTH_BASE_PATH, buildAuthConfig } from './auth/auth-config.js';
+import { meHandler } from './auth/me-route.js';
+import { requireSession } from './auth/require-session.js';
+import { loadConfig, type ApiConfig } from './config/config.js';
+import type { AppEnv } from './http/app-env.js';
+import { createErrorHandler, notFoundHandler } from './http/errors.js';
+import { stdoutLogger, type Logger } from './observability/logger.js';
+
+export interface AppDependencies {
+  readonly config: ApiConfig;
+  readonly logger: Logger;
+  /** Replaces the network for calls to Google; only tests set it. */
+  readonly googleFetch?: typeof fetch;
+}
 
 /**
  * Builds the API. Kept as a factory so tests and each runtime adapter
  * (Vercel functions, a local Node server) get their own instance.
+ *
+ * Public: `/health` and the Auth.js routes under `/auth`. Every other path,
+ * including unknown ones, needs the allowed user's session.
  */
-export function createApp(): Hono {
-  const app = new Hono();
+export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+  const authConfig = buildAuthConfig(dependencies);
+
+  app.use(requestId());
 
   // Liveness only: answers without touching the database, so it stays cheap.
   app.get('/health', (context) => {
@@ -14,5 +36,27 @@ export function createApp(): Hono {
     return context.json(body);
   });
 
+  app.on(['GET', 'POST'], `${AUTH_BASE_PATH}/*`, (context) => Auth(context.req.raw, authConfig));
+
+  // Registered after the public routes: Hono runs handlers in registration
+  // order and the public ones answer without calling `next`, so this guard
+  // covers everything below it and every unmatched path.
+  app.use(requireSession(dependencies));
+
+  app.get('/me', meHandler);
+
+  app.notFound(notFoundHandler);
+  app.onError(createErrorHandler(dependencies.logger));
+
   return app;
+}
+
+/**
+ * Builds the API from environment variables, refusing to start (by throwing
+ * `ConfigError`) when they are missing or invalid.
+ */
+export function createAppFromEnvironment(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): Hono<AppEnv> {
+  return createApp({ config: loadConfig(environment), logger: stdoutLogger });
 }
