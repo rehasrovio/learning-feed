@@ -8,7 +8,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - Nx workspace on npm workspaces with `apps/web`, `apps/api` and `libs/shared`, strict TypeScript, ESLint with module boundaries, Prettier and Vitest.
 - API liveness endpoint `GET /health`, with its response schema shared through `libs/shared`.
-- Local Postgres via Docker Compose and an `.env.example` template.
+- An `.env.example` template.
 - Pre-commit hook (format, lint, secret scan) and GitHub Actions CI (format, lint, typecheck, test, build, dependency audit, secret scan).
 - Shared domain contracts in `libs/shared` (LF-10): zod schemas and derived types for Topic, Source, Item, Enrichment, Batch and BatchCard, and Interaction; request and response bodies for `GET /today`, `GET/POST/PATCH /sources` and `POST /interactions`; the shared pagination convention and error response shape; and named example fixtures under `@learning-feed/shared/fixtures`.
 - Single-user Google sign-in for the API through Auth.js (`/auth/*`): only `ALLOWED_EMAIL`, verified by Google, can sign in; the session is a stateless encrypted JWT in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie that lasts 90 days.
@@ -16,7 +16,20 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The API answers every error in the shared error format from one central handler, with an `X-Request-Id` header on every response; `meResponseSchema` added to `libs/shared`.
 - API configuration (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) validated at startup; listed in `.env.example`.
 - Ranking library `libs/ranking` (LF-5, first part): a pure score (source weight × topic match × exponential freshness decay with the topic's half-life) and `selectBatch`, which picks a batch of 10, 20 or 30 cards best first with a fair per-source cap, deterministic tie-breaks, the chip topic and a "why it is here" reason on every card. Covered by property-based tests (fast-check). The daily build job and its tables follow once ingestion and enrichment land.
+- Database layer `libs/db` (LF-3): Kysely table types; the first migration `20261204120000_initial_schema` creating `users`, `topics`, `sources`, `source_topics`, `items`, `item_topics` and `source_fetches` (every table with `user_id`, UUIDv7 ids, UTC timestamps); a migrator with up and down; a Neon connection; and PGlite helpers so database tests run on real Postgres in-process.
+- Scheduled ingestion `apps/jobs` (LF-3): fetchers for RSS/Atom feeds, YouTube channel feeds and the Hacker News front page (stories with 100 points or more), each request with a timeout and bounded retries with backoff and jitter. Items are stored once per user, with the raw entry kept as received; duplicates by entry id (scoped to its source, since feeds reuse short guids), canonical URL or content hash are skipped. Entries the database could not store (a canonical URL over 2,048 characters, a NUL character) are rejected and logged with a reason. Every fetch is recorded, a broken source with its reason (including data the database refuses), and never stops the others.
+- GitHub Actions workflow `ingest.yml`: every three hours, migrates Neon and runs ingestion; skips with a notice until the `DATABASE_URL` secret is set.
+- `npm run db:migrate`, `npm run db:migrate:down` and `npm run ingest`.
+- Decision record `docs/decisions/0001-one-environment.md`.
 - Web app screens on the LF-10 fixtures (LF-7): first-run Onboarding (3 to 5 topics, starter sources, batch size 10/20/30, add to home screen), Today (one card at a time with source, topic, age and why it is here; Save, Skip, More like this, Open; swipe and keyboard controls; a progress bar that turns into Finish on the last card) and Done (read and saved counts, one optional reflection, two exits). Library and Sources tabs are labelled placeholders.
 - Installable PWA: web manifest, icons, and a Workbox service worker that precaches the app shell. Today's batch, progress through it, and every action are kept on the device, so the app opens instantly and works offline; actions wait in a bounded outbox with idempotency keys until the API can receive them.
 - A data-layer interface (`FeedSource`, TanStack Query hooks) with the fixtures as its only implementation, and a `SessionClient` interface for sliding the session later.
 - Playwright end-to-end journeys (open, swipe through, Done; offline; keyboard; dark mode) with axe accessibility checks, run in CI.
+
+### Changed
+
+- Auth.js sign-in logs carry the request id, and `/auth/*` responses now carry the `X-Request-Id` header like every other response.
+
+### Removed
+
+- `docker-compose.yml` and the `db:up` / `db:down` scripts: Neon is the only database and tests run on PGlite (decision 0001).

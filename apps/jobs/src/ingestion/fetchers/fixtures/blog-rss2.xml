@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Example Engineering Blog</title>
+    <link>https://engineering.example.com/</link>
+    <atom:link href="https://engineering.example.com/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Notes from the people who build Example.</description>
+    <lastBuildDate>Thu, 03 Dec 2026 15:05:00 +0000</lastBuildDate>
+    <item>
+      <title>What we learned running queues at scale</title>
+      <link>https://engineering.example.com/posts/queues-at-scale?utm_source=rss&amp;utm_medium=feed</link>
+      <guid isPermaLink="false">https://engineering.example.com/?p=1042</guid>
+      <dc:creator><![CDATA[Sam Example]]></dc:creator>
+      <pubDate>Thu, 03 Dec 2026 15:00:00 +0000</pubDate>
+      <description><![CDATA[<p>Backpressure beat bigger queues. Here is how we bounded ours &amp; what broke.</p>]]></description>
+    </item>
+    <item>
+      <title>Idempotency keys, explained with receipts</title>
+      <link>/posts/idempotency-keys</link>
+      <guid isPermaLink="false">https://engineering.example.com/?p=1037</guid>
+      <dc:creator><![CDATA[Ana Example]]></dc:creator>
+      <pubDate>Fri, 20 Nov 2026 12:00:00 GMT</pubDate>
+      <description>A retried request should change nothing. Receipts show why.</description>
+    </item>
+    <item>
+      <link>https://engineering.example.com/posts/untitled-draft</link>
+      <guid isPermaLink="false">https://engineering.example.com/?p=1036</guid>
+      <pubDate>not a date</pubDate>
+    </item>
+  </channel>
+</rss>

@@ -26,6 +26,6 @@ npx nx build @learning-feed/api
 - The session is a stateless JWT, encrypted with `AUTH_SECRET`, in the cookie `__Secure-authjs.session-token`: `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, 90 days. Reading `/auth/session` re-issues it with a fresh expiry. There are no session tables.
 - Every route below the public ones goes through `requireSession`: no valid, unexpired session gives `401 unauthenticated`; a valid session for another email (say, after `ALLOWED_EMAIL` changed) gives `403 forbidden`. Handlers read the caller from `context.var.identity`, and data access must scope every query by it (by `user_id` once LF-3 adds the users table).
 - Errors have one shape: `{ "error": { "type", "message", "requestId" } }`, with `requestId` equal to the `X-Request-Id` response header. The schema is in `libs/shared`.
-- Refused sign-ins and requests are logged as JSON on standard output with the email masked (`o***@example.com`).
+- Refused sign-ins and requests are logged as JSON on standard output with the email masked (`o***@example.com`). Sign-in logs carry the `requestId` of the request that caused them, matching the `X-Request-Id` response header (set on `/auth/*` responses too).
 
 Rotating `AUTH_SECRET` signs everyone out, which for one user is the way to revoke a session.

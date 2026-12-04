@@ -8,13 +8,13 @@ Status: **experiment**, being built towards an MVP. Product and UX spec, screen 
 
 - Node.js 24 LTS (`.nvmrc`; 22 or later works). With nvm: `nvm use`.
 - npm 10 or later.
-- Docker, only for the local database (`npm run db:up`) and, from LF-3, integration tests.
+- Nothing else: there is no local database and no Docker. Tests run on PGlite (Postgres inside the test process); the one database is Neon ([decision](docs/decisions/0001-one-environment.md)).
 
 ## Setup
 
 ```sh
 npm ci                 # installs dependencies and the pre-commit hook
-cp .env.example .env.local
+cp .env.example .env.local   # only needed to run the API or a job by hand
 npm run check          # lint, typecheck, test and build every project
 ```
 
@@ -28,7 +28,8 @@ npm run check          # lint, typecheck, test and build every project
 | Only what a branch changed                 | `npm run affected`                                                  |
 | Format / check formatting                  | `npm run format` · `npm run format:check`                           |
 | Scan for secrets                           | `npm run secrets:check`                                             |
-| Start / stop local Postgres                | `npm run db:up` · `npm run db:down`                                 |
+| Apply / revert the latest migration (Neon) | `npm run db:migrate` · `npm run db:migrate:down`                    |
+| Fetch every active source once (Neon)      | `npm run ingest`                                                    |
 
 Nx caches results, so a second run of an unchanged project is instant.
 
@@ -38,15 +39,18 @@ Nx caches results, so a second run of an unchanged project is instant.
 | -------------- | ------------------------------------------------------------------------------------------- |
 | `apps/web`     | Installable web app (Vite + React PWA) ([screens, offline, data layer](apps/web/README.md)) |
 | `apps/api`     | HTTP API (Hono), deployed as Vercel functions ([sign-in and routes](apps/api/README.md))    |
+| `apps/jobs`    | Migrations and scheduled ingestion, run by GitHub Actions ([jobs](apps/jobs/README.md))     |
+| `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md))   |
 | `libs/shared`  | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))               |
 | `libs/ranking` | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))        |
 
-Apps may depend on libraries, never on each other; `libs/shared` depends on nothing in the repo, and `libs/ranking` only on `libs/shared`. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
+Apps may depend on libraries, never on each other; `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
 ## Checks
 
 - **Pre-commit** (husky + lint-staged): Prettier, ESLint on staged TypeScript, secretlint on staged files.
-- **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): format check; lint, typecheck, test and build for affected projects; Playwright end-to-end journeys (with axe accessibility checks) for affected projects; `npm audit` at high severity; gitleaks secret scan over the full history.
+- **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): format check; lint, typecheck, test and build for affected projects (database tests, migrations up and down included, run on PGlite); Playwright end-to-end journeys (with axe accessibility checks) for affected projects; `npm audit` at high severity; gitleaks secret scan over the full history.
+- **Ingestion** (`.github/workflows/ingest.yml`, every three hours and on demand): migrates Neon to the latest schema, then fetches every active source. It needs the `DATABASE_URL` repository secret; without it each run ends green with a notice and does nothing. GitHub pauses schedules in a repository with no activity for 60 days; re-enable the workflow from the Actions tab if that happens.
 
 This repository is public. Secrets live only in `.env.local` (git-ignored) and in the hosting providers' settings.
 
@@ -54,15 +58,17 @@ This repository is public. Secrets live only in `.env.local` (git-ignored) and i
 
 Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md §2):
 
-- Deployment, environments and scheduled jobs (LF-9).
-- Database migrations and integration tests against Postgres (LF-3).
+- Deploying the web app and API (LF-9). One environment only, Neon ([decision](docs/decisions/0001-one-environment.md)); a Neon branch is the next step when a safe place to try changes is needed.
 - Structured logging, metrics, tracing and alerts.
 - Performance budgets for page load and API latency.
 - Container image build and image scanning (the app deploys to Vercel, not containers).
-- Migration upgrade/downgrade checks and API compatibility checks in CI (once there is a schema and a public API).
+- API compatibility checks in CI (once there is a public API). Migrations already run up and down on PGlite in every CI run.
+- Retention for `source_fetches` (one row per source per run, about eight a day each); prune once it matters.
+- A quarantine table for rejected feed entries; today they are counted on the fetch record and logged with the reason.
+- Alerting on ingestion: a run where every source fails exits non-zero, so GitHub's failed-workflow email is the alert for now.
 - Coverage thresholds.
 - Rate limits on the public `/auth/*` routes (only one account can ever sign in; Auth.js' CSRF, state and PKCE checks already apply).
 - CORS: none configured, because the web app and API are planned on one origin (LF-9). An explicit allow-list is needed if that changes.
-- Resolving the session email to a `user_id` (LF-3 adds the users table); until then handlers get the email as the identity.
+- Resolving the session email to a `user_id`: the `users` table exists (LF-3); the API resolves it once its first route reads the database. Until then handlers get the email as the identity.
 - The web app reads only the LF-10 fixtures: the API-backed data source (LF-5 `GET /today`, LF-11 topics), sending queued actions to `POST /interactions`, refreshing the session through `/auth/session`, and saving onboarding choices and the Done reflection on the server all arrive with the API wiring. Until then those stay on the device.
 - Web performance budget and code splitting by route (the bundle is about 115 kB gzipped).

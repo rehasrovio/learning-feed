@@ -1,0 +1,13 @@
+import type { Migration } from 'kysely/migration';
+import { initialSchema } from './20261204120000_initial_schema.js';
+
+/**
+ * Every migration, keyed by its name: the UTC time it was written (`YYYYMMDDHHMMSS`) and
+ * what it does. Kysely runs them in name order and records each one it has applied.
+ *
+ * Listed by hand rather than read from the folder so the jobs bundle carries them.
+ * Never edit or rename a migration once it has run against Neon; add a new one.
+ */
+export const migrations: Readonly<Record<string, Migration>> = {
+  '20261204120000_initial_schema': initialSchema,
+};

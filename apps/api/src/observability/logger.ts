@@ -17,6 +17,15 @@ export const stdoutLogger: Logger = {
   },
 };
 
+/** A logger that adds `fields`, such as the request id, to every entry it writes. */
+export function withFields(logger: Logger, fields: LogFields): Logger {
+  return {
+    log(level, event, entryFields = {}) {
+      logger.log(level, event, { ...fields, ...entryFields });
+    },
+  };
+}
+
 /**
  * Masks an email address for logs: keeps the first character of the local part
  * and the domain, so refusals can be told apart without logging the address.
