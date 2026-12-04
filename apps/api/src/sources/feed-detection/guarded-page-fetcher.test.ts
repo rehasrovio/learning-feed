@@ -199,17 +199,13 @@ describe('createGuardedPageFetcher', () => {
       expect(await failureOf(small.get(local('/streamed'), signal()))).toBe('too_large');
     });
 
-    it('times out a server that never answers', async () => {
+    it('reports a server that never answers before the caller’s deadline as a timeout', async () => {
       handlers.set('/hang', () => {
-        // Never responds; the fetcher's deadline has to end the request.
+        // Never responds; the deadline on the caller's signal has to end the request.
       });
-      const impatient = createGuardedPageFetcher({
-        policy: loopbackPolicy,
-        resolveHost: resolveToLoopback,
-        timeoutMs: 50,
-      });
+      const deadline = AbortSignal.timeout(50);
 
-      expect(await failureOf(impatient.get(local('/hang'), signal()))).toBe('timeout');
+      expect(await failureOf(fetcher().get(local('/hang'), deadline))).toBe('timeout');
     });
 
     it('reports cancellation by the caller', async () => {

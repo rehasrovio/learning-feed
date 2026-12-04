@@ -14,7 +14,8 @@ export interface FetchedPage {
 export interface PageFetcher {
   /**
    * GETs `url`, following redirects, and returns the body of a 2xx answer. Throws
-   * `PageFetchError` for anything else. Aborting `signal` stops the request.
+   * `PageFetchError` for anything else. `signal` carries the deadline (an
+   * `AbortSignal.timeout`, reported as `timeout`); any other abort is `cancelled`.
    */
   get(url: string, signal: AbortSignal): Promise<FetchedPage>;
 }

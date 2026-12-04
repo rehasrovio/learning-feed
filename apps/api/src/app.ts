@@ -20,6 +20,8 @@ import { createUsersStore } from './users/users-store.js';
 import { createGuardedPageFetcher } from './sources/feed-detection/guarded-page-fetcher.js';
 import type { PageFetcher } from './sources/feed-detection/page-fetcher.js';
 import { sourcesRoutes } from './sources/sources-routes.js';
+import { createSourcesService } from './sources/sources-service.js';
+import { createSourcesStore } from './sources/sources-store.js';
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
 
@@ -133,9 +135,11 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
   v1.route(
     '/sources',
     sourcesRoutes({
-      db,
-      pageFetcher: pageFetcher ?? createGuardedPageFetcher(),
-      now: now ?? (() => new Date()),
+      sources: createSourcesService({
+        store: createSourcesStore(db),
+        pageFetcher: pageFetcher ?? createGuardedPageFetcher(),
+        now: now ?? (() => new Date()),
+      }),
       logger,
     }),
   );

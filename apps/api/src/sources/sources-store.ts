@@ -1,17 +1,36 @@
-import { isUniqueViolation, newId, type Database, type SourceRow } from '@learning-feed/db';
-import { FETCH_ERROR_MAX_CHARS, type SourceType, type SourceView } from '@learning-feed/shared';
+import { isUniqueViolation, type Database, type SourceRow } from '@learning-feed/db';
 import type { Kysely, Transaction, Updateable } from 'kysely';
 import { ConflictError, InvalidInputError } from '../common/domain-errors.js';
-
-/**
- * Database access for the Sources feature, and nothing else: every query takes the
- * owner's `userId` and filters by it, so one user can never read or change another's
- * sources. Business rules live in `sources-service.ts`.
- */
+import type { LatestFetch, Source, SourceActivity, SourcesStore } from './sources-service.js';
 
 /** Postgres SQLSTATE for a foreign key violation (https://www.postgresql.org/docs/current/errcodes-appendix.html). */
 const FOREIGN_KEY_VIOLATION = '23503';
+/** The constraint that keeps a source's URL unique per user (LF-3 migration). */
 const SOURCE_URL_UNIQUE = 'sources_user_url_unique';
+
+const SOURCE_COLUMNS = [
+  'id',
+  'type',
+  'name',
+  'url',
+  'weight',
+  'muted',
+  'created_at',
+  'updated_at',
+] as const;
+
+function toSource(row: Pick<SourceRow, (typeof SOURCE_COLUMNS)[number]>): Source {
+  return {
+    id: row.id,
+    type: row.type,
+    name: row.name,
+    url: row.url,
+    weight: row.weight,
+    muted: row.muted,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
 
 function isForeignKeyViolation(error: unknown): boolean {
   return (
@@ -27,26 +46,9 @@ function unknownTopic(): InvalidInputError {
   return new InvalidInputError(message, { topicIds: [message] });
 }
 
-export interface SourcePageQuery {
-  readonly userId: string;
-  /** Only sources with a smaller (older) id; `null` for the first page. */
-  readonly beforeId: string | null;
-  readonly limit: number;
-}
-
-/** Up to `limit` of the user's sources, newest first. */
-export async function selectSourcePage(
-  db: Kysely<Database>,
-  { userId, beforeId, limit }: SourcePageQuery,
-): Promise<SourceRow[]> {
-  let query = db
-    .selectFrom('sources')
-    .selectAll()
-    .where('user_id', '=', userId)
-    .orderBy('id', 'desc')
-    .limit(limit);
-  if (beforeId !== null) query = query.where('id', '<', beforeId);
-  return query.execute();
+function alreadyFollowed(): ConflictError {
+  const message = 'You already follow this source.';
+  return new ConflictError(message, { url: [message] });
 }
 
 async function replaceTopics(
@@ -73,180 +75,137 @@ async function replaceTopics(
   }
 }
 
-export interface NewSource {
-  readonly userId: string;
-  readonly type: SourceType;
-  readonly name: string;
-  readonly url: string;
-  readonly weight: number;
-  readonly topicIds: readonly string[];
-  readonly now: Date;
-}
-
 /**
- * Inserts a source and its topics in one transaction. Throws `ConflictError` when the user
- * already has a source with this URL, `InvalidInputError` for a topic that is not theirs.
+ * `SourcesStore` on Postgres. Every query takes the owner's `userId` and filters by it, so
+ * one user can never read or change another's sources.
  */
-export async function insertSource(db: Kysely<Database>, source: NewSource): Promise<SourceRow> {
-  try {
-    return await db.transaction().execute(async (trx) => {
-      const row = await trx
-        .insertInto('sources')
-        .values({
-          id: newId(),
-          user_id: source.userId,
-          type: source.type,
-          name: source.name,
-          url: source.url,
-          weight: source.weight,
-          muted: false,
-          created_at: source.now,
-          updated_at: source.now,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-      await replaceTopics(trx, {
-        userId: source.userId,
-        sourceId: row.id,
-        topicIds: source.topicIds,
+export function createSourcesStore(db: Kysely<Database>): SourcesStore {
+  return {
+    async listPage(userId, { before, limit }) {
+      let query = db
+        .selectFrom('sources')
+        .select(SOURCE_COLUMNS)
+        .where('user_id', '=', userId)
+        .orderBy('id', 'desc')
+        .limit(limit);
+      if (before !== undefined) query = query.where('id', '<', before);
+      const rows = await query.execute();
+      return rows.map(toSource);
+    },
+
+    async insert(userId, source) {
+      try {
+        return await db.transaction().execute(async (trx) => {
+          const row = await trx
+            .insertInto('sources')
+            .values({
+              id: source.id,
+              user_id: userId,
+              type: source.type,
+              name: source.name,
+              url: source.url,
+              weight: source.weight,
+              muted: false,
+              created_at: source.createdAt,
+              updated_at: source.createdAt,
+            })
+            .returning(SOURCE_COLUMNS)
+            .executeTakeFirstOrThrow();
+          await replaceTopics(trx, { userId, sourceId: row.id, topicIds: source.topicIds });
+          return toSource(row);
+        });
+      } catch (error) {
+        if (isUniqueViolation(error, SOURCE_URL_UNIQUE)) throw alreadyFollowed();
+        throw error;
+      }
+    },
+
+    // A single UPDATE … WHERE id AND user_id (no read first), so concurrent edits cannot
+    // interleave a check and a write.
+    async update(userId, sourceId, { changes, updatedAt }) {
+      const values: Updateable<Database['sources']> = { updated_at: updatedAt };
+      if (changes.name !== undefined) values.name = changes.name;
+      if (changes.weight !== undefined) values.weight = changes.weight;
+      if (changes.muted !== undefined) values.muted = changes.muted;
+      const { topicIds } = changes;
+
+      return db.transaction().execute(async (trx) => {
+        const row = await trx
+          .updateTable('sources')
+          .set(values)
+          .where('id', '=', sourceId)
+          .where('user_id', '=', userId)
+          .returning(SOURCE_COLUMNS)
+          .executeTakeFirst();
+        if (row === undefined) return undefined;
+        if (topicIds !== undefined) await replaceTopics(trx, { userId, sourceId, topicIds });
+        return toSource(row);
       });
-      return row;
-    });
-  } catch (error) {
-    if (isUniqueViolation(error, SOURCE_URL_UNIQUE)) {
-      const message = 'You already follow this source.';
-      throw new ConflictError(message, { url: [message] });
-    }
-    throw error;
-  }
-}
+    },
 
-export interface SourceChanges {
-  readonly name?: string | undefined;
-  readonly weight?: number | undefined;
-  readonly muted?: boolean | undefined;
-  readonly topicIds?: readonly string[] | undefined;
-}
+    // Three queries for the whole page: topics, recent item counts and latest fetches.
+    async loadActivity(userId, { sourceIds, itemsSince }) {
+      if (sourceIds.length === 0) return new Map();
 
-/**
- * Applies `changes` to one of the user's sources in a single statement (no read first),
- * so concurrent edits cannot interleave a check and a write. Returns `null` when the user
- * has no source with that id, which includes another user's source.
- */
-export async function updateSource(
-  db: Kysely<Database>,
-  {
-    userId,
-    sourceId,
-    changes,
-    now,
-  }: { userId: string; sourceId: string; changes: SourceChanges; now: Date },
-): Promise<SourceRow | null> {
-  const values: Updateable<Database['sources']> = { updated_at: now };
-  if (changes.name !== undefined) values.name = changes.name;
-  if (changes.weight !== undefined) values.weight = changes.weight;
-  if (changes.muted !== undefined) values.muted = changes.muted;
-  const { topicIds } = changes;
+      const [topicRows, countRows, fetchRows] = await Promise.all([
+        db
+          .selectFrom('source_topics')
+          .select(['source_id', 'topic_id'])
+          .where('user_id', '=', userId)
+          .where('source_id', 'in', sourceIds)
+          .orderBy('topic_id')
+          .execute(),
+        db
+          .selectFrom('items')
+          .select((eb) => ['source_id', eb.fn.countAll().as('item_count')])
+          .where('user_id', '=', userId)
+          .where('source_id', 'in', sourceIds)
+          .where('fetched_at', '>=', itemsSince)
+          .groupBy('source_id')
+          .execute(),
+        db
+          .selectFrom('source_fetches')
+          .distinctOn('source_id')
+          .select(['source_id', 'finished_at', 'status', 'failure_reason', 'failure_message'])
+          .where('user_id', '=', userId)
+          .where('source_id', 'in', sourceIds)
+          .orderBy('source_id')
+          .orderBy('started_at', 'desc')
+          .execute(),
+      ]);
 
-  return db.transaction().execute(async (trx) => {
-    const row = await trx
-      .updateTable('sources')
-      .set(values)
-      .where('id', '=', sourceId)
-      .where('user_id', '=', userId)
-      .returningAll()
-      .executeTakeFirst();
-    if (row === undefined) return null;
-    if (topicIds !== undefined) await replaceTopics(trx, { userId, sourceId, topicIds });
-    return row;
-  });
-}
+      const topicIdsBySource = new Map<string, string[]>();
+      for (const { source_id, topic_id } of topicRows) {
+        topicIdsBySource.set(source_id, [...(topicIdsBySource.get(source_id) ?? []), topic_id]);
+      }
+      const itemCountBySource = new Map(
+        countRows.map((row) => [row.source_id, Number(row.item_count)]),
+      );
+      const latestFetchBySource = new Map(
+        fetchRows.map((row): [string, LatestFetch] => [
+          row.source_id,
+          {
+            finishedAt: row.finished_at,
+            // The check constraint `source_fetches_failure_has_reason` gives every failed
+            // fetch a reason, so the second test only narrows the type.
+            failure:
+              row.status === 'failed' && row.failure_reason !== null
+                ? { reason: row.failure_reason, message: row.failure_message }
+                : null,
+          },
+        ]),
+      );
 
-/** Text shown for a failed fetch that recorded no message of its own. */
-const FAILURE_REASON_TEXT: Readonly<Record<string, string>> = {
-  timeout: 'Timed out',
-  network: 'Could not connect',
-  http_status: 'The site answered with an error',
-  too_large: 'The feed was too large',
-  invalid_feed: 'The feed could not be read',
-  cancelled: 'The fetch was cancelled',
-  unexpected: 'Something went wrong',
-};
-
-function fetchErrorText(reason: string | null, message: string | null): string {
-  const text = message ?? (reason === null ? null : FAILURE_REASON_TEXT[reason]) ?? 'Fetch failed';
-  return text.length > FETCH_ERROR_MAX_CHARS ? text.slice(0, FETCH_ERROR_MAX_CHARS) : text;
-}
-
-/**
- * The API view of `rows`, in the same order: topics, items fetched since `itemsSince`, and
- * the latest fetch of each. Three queries for the whole page, never one per source.
- */
-export async function loadSourceViews(
-  db: Kysely<Database>,
-  { userId, rows, itemsSince }: { userId: string; rows: readonly SourceRow[]; itemsSince: Date },
-): Promise<SourceView[]> {
-  const ids = rows.map((row) => row.id);
-  if (ids.length === 0) return [];
-
-  const [topicRows, countRows, fetchRows] = await Promise.all([
-    db
-      .selectFrom('source_topics')
-      .select(['source_id', 'topic_id'])
-      .where('user_id', '=', userId)
-      .where('source_id', 'in', ids)
-      .orderBy('topic_id')
-      .execute(),
-    db
-      .selectFrom('items')
-      .select((eb) => ['source_id', eb.fn.countAll().as('item_count')])
-      .where('user_id', '=', userId)
-      .where('source_id', 'in', ids)
-      .where('fetched_at', '>=', itemsSince)
-      .groupBy('source_id')
-      .execute(),
-    db
-      .selectFrom('source_fetches')
-      .distinctOn('source_id')
-      .select(['source_id', 'finished_at', 'status', 'failure_reason', 'failure_message'])
-      .where('user_id', '=', userId)
-      .where('source_id', 'in', ids)
-      .orderBy('source_id')
-      .orderBy('started_at', 'desc')
-      .execute(),
-  ]);
-
-  const topicIdsBySource = new Map<string, string[]>();
-  for (const { source_id, topic_id } of topicRows) {
-    topicIdsBySource.set(source_id, [...(topicIdsBySource.get(source_id) ?? []), topic_id]);
-  }
-  const itemCountBySource = new Map(
-    countRows.map((row) => [row.source_id, Number(row.item_count)]),
-  );
-  const latestFetchBySource = new Map(fetchRows.map((row) => [row.source_id, row]));
-
-  return rows.map((row) => {
-    const latestFetch = latestFetchBySource.get(row.id);
-    return {
-      id: row.id,
-      type: row.type,
-      name: row.name,
-      url: row.url,
-      weight: row.weight,
-      muted: row.muted,
-      topicIds: topicIdsBySource.get(row.id) ?? [],
-      createdAt: row.created_at.toISOString(),
-      updatedAt: row.updated_at.toISOString(),
-      stats: {
-        itemsLast30Days: itemCountBySource.get(row.id) ?? 0,
-        // Interactions are not stored yet (LF-5), so saves cannot be counted.
-        savedLast30Days: null,
-        lastFetchedAt: latestFetch?.finished_at.toISOString() ?? null,
-        lastFetchError:
-          latestFetch?.status === 'failed'
-            ? fetchErrorText(latestFetch.failure_reason, latestFetch.failure_message)
-            : null,
-      },
-    };
-  });
+      return new Map(
+        sourceIds.map((sourceId): [string, SourceActivity] => [
+          sourceId,
+          {
+            topicIds: topicIdsBySource.get(sourceId) ?? [],
+            recentItemCount: itemCountBySource.get(sourceId) ?? 0,
+            latestFetch: latestFetchBySource.get(sourceId) ?? null,
+          },
+        ]),
+      );
+    },
+  };
 }

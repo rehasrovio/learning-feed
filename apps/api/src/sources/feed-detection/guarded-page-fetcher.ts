@@ -21,15 +21,11 @@ export interface GuardedPageFetcherOptions {
   readonly policy?: AddressPolicy;
   /** Replaces the system resolver; tests pass one that answers from a table. */
   readonly resolveHost?: ResolveHost;
-  /** Deadline for the whole read, redirects included. */
-  readonly timeoutMs?: number;
   /** Largest body read, after decompression. */
   readonly maxBodyBytes?: number;
   readonly maxRedirects?: number;
 }
 
-/** The user is waiting on the form: a site that has not answered in this long will not. */
-export const DETECTION_TIMEOUT_MS = 8_000;
 /**
  * Largest page read. Feeds are usually well under 1 MB, but a YouTube channel page runs to
  * about 1 MB before its feed link, so 3 MB leaves room without holding much in memory.
@@ -187,48 +183,42 @@ function mediaType(header: string | undefined): string | null {
   return type === undefined || type === '' ? null : type;
 }
 
-interface FailureContext {
-  readonly host: string;
-  readonly timeout: AbortSignal;
-  readonly caller: AbortSignal;
-  readonly timeoutMs: number;
+/** `AbortSignal.timeout` aborts with this reason, and `AbortSignal.any` passes it on. */
+function isTimeout(reason: unknown): boolean {
+  return reason instanceof DOMException && reason.name === 'TimeoutError';
 }
 
-function toPageFetchError(error: unknown, context: FailureContext): PageFetchError {
+function toPageFetchError(error: unknown, host: string, signal: AbortSignal): PageFetchError {
   if (error instanceof PageFetchError) return error;
-  if (context.timeout.aborted) {
-    return new PageFetchError(
-      'timeout',
-      `${context.host} did not answer within ${String(context.timeoutMs / 1000)} seconds.`,
-    );
+  if (signal.aborted) {
+    return isTimeout(signal.reason)
+      ? new PageFetchError('timeout', `${host} did not answer in time.`)
+      : new PageFetchError('cancelled', 'The request was cancelled.');
   }
-  if (context.caller.aborted) return new PageFetchError('cancelled', 'The request was cancelled.');
   if (error instanceof BlockedAddressError) {
     return new PageFetchError(
       'blocked_address',
       'That address is on a private network, which cannot be added.',
     );
   }
-  return new PageFetchError('network', `Could not connect to ${context.host}.`);
+  return new PageFetchError('network', `Could not connect to ${host}.`);
 }
 
 /**
  * The production `PageFetcher`: Node's HTTP client with the address policy applied at
- * every hop (each redirect target is checked again), one deadline for the whole read and
- * a cap on the body size (AGENTS.md §15). A GET is not retried: the user is waiting and
- * can paste again.
+ * every hop (each redirect target is checked again) and a cap on the body size. It sets no
+ * deadline of its own: the caller's signal carries one, so that several reads in a row
+ * (a page, then its feed) share it (AGENTS.md §15; `detectFeed` sets
+ * `DETECTION_DEADLINE_MS`). A GET is not retried: the user is waiting and can paste again.
  */
 export function createGuardedPageFetcher(options: GuardedPageFetcherOptions = {}): PageFetcher {
   const policy = options.policy ?? publicWebPolicy;
   const lookup = guardedLookup(options.resolveHost ?? systemResolveHost, policy);
-  const timeoutMs = options.timeoutMs ?? DETECTION_TIMEOUT_MS;
   const maxBodyBytes = options.maxBodyBytes ?? DETECTION_MAX_BODY_BYTES;
   const maxRedirects = options.maxRedirects ?? DETECTION_MAX_REDIRECTS;
 
   return {
-    async get(url, caller) {
-      const timeout = AbortSignal.timeout(timeoutMs);
-      const signal = AbortSignal.any([caller, timeout]);
+    async get(url, signal) {
       let current = new URL(url);
       try {
         for (let redirects = 0; ; redirects += 1) {
@@ -273,7 +263,7 @@ export function createGuardedPageFetcher(options: GuardedPageFetcherOptions = {}
           };
         }
       } catch (error) {
-        throw toPageFetchError(error, { host: current.host, timeout, caller, timeoutMs });
+        throw toPageFetchError(error, current.host, signal);
       }
     },
   };

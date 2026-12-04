@@ -5,7 +5,7 @@ import {
   detectFeed,
   type FeedDetectionFailure,
 } from './detect-feed.js';
-import { PageFetchError } from './page-fetcher.js';
+import { PageFetchError, type PageFetcher } from './page-fetcher.js';
 import { recordedPageFetcher, type RecordedRoute } from './recorded-page-fetcher.js';
 
 const RSS = 'application/rss+xml';
@@ -36,8 +36,13 @@ const routes: Readonly<Record<string, RecordedRoute>> = {
   },
   'https://www.youtube.com/@nochannel': { fixture: 'no-feed.html', contentType: HTML },
   'https://slow.example.com/': {
-    fail: new PageFetchError('timeout', 'slow.example.com did not answer within 8 seconds.'),
+    fail: new PageFetchError('timeout', 'slow.example.com did not answer in time.'),
   },
+  // Three announced feeds, none of them a feed: every one is tried in turn.
+  'https://digest.example.com/': { fixture: 'three-feed-links.html', contentType: HTML },
+  'https://digest.example.com/posts.xml': { fixture: 'no-feed.html', contentType: HTML },
+  'https://digest.example.com/links.xml': { fixture: 'no-feed.html', contentType: HTML },
+  'https://digest.example.com/notes.xml': { fixture: 'no-feed.html', contentType: HTML },
   'https://internal.example.com/': {
     fail: new PageFetchError(
       'blocked_address',
@@ -48,7 +53,7 @@ const routes: Readonly<Record<string, RecordedRoute>> = {
 
 function detect(url: string) {
   const web = recordedPageFetcher(routes);
-  return { result: detectFeed(url, web.fetcher, new AbortController().signal), web };
+  return { result: detectFeed(url, web.fetcher, { signal: new AbortController().signal }), web };
 }
 
 async function failureOf(url: string): Promise<FeedDetectionError> {
@@ -147,8 +152,8 @@ describe('detectFeed', () => {
     expect(failure.message.length).toBeGreaterThan(0);
   });
 
-  it('says how long it waited when a site times out', async () => {
-    expect((await failureOf('https://slow.example.com/')).message).toContain('8 seconds');
+  it('reports a site that times out as unreachable', async () => {
+    expect((await failureOf('https://slow.example.com/')).message).toContain('did not answer');
   });
 
   it('suggests pasting the feed address when a page links to none', async () => {
@@ -161,8 +166,75 @@ describe('detectFeed', () => {
     const web = recordedPageFetcher(routes);
 
     await expect(
-      detectFeed('https://engineering.example.com/', web.fetcher, controller.signal),
+      detectFeed('https://engineering.example.com/', web.fetcher, { signal: controller.signal }),
     ).rejects.toThrow();
     expect(web.requests).toEqual([]);
+  });
+
+  describe('one deadline for the whole detection', () => {
+    /** Each request below takes this long; the deadline is shorter than three of them. */
+    const RESPONSE_DELAY_MS = 200;
+    const DEADLINE_MS = 500;
+
+    /**
+     * The recorded web, but every answer takes `RESPONSE_DELAY_MS` unless the request's
+     * signal ends the wait first, the way a slow site behind the guarded fetcher behaves.
+     */
+    function slowWeb() {
+      const recorded = recordedPageFetcher(routes);
+      const fetcher: PageFetcher = {
+        get(url, signal) {
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+              recorded.fetcher.get(url, signal).then(resolve, reject);
+            }, RESPONSE_DELAY_MS);
+            signal.addEventListener(
+              'abort',
+              () => {
+                clearTimeout(timer);
+                reject(
+                  new PageFetchError('timeout', `${new URL(url).host} did not answer in time.`),
+                );
+              },
+              { once: true },
+            );
+          });
+        },
+      };
+      return { fetcher, requests: recorded.requests };
+    }
+
+    it('gives up at the deadline when the page and its feed links are each slow', async () => {
+      const web = slowWeb();
+
+      // Page (200 ms) + first link (200 ms) fit in 500 ms; the second link does not, and
+      // the third is never asked for. Each request alone is well inside the deadline.
+      const failure = await detectFeed('https://digest.example.com/', web.fetcher, {
+        signal: new AbortController().signal,
+        deadlineMs: DEADLINE_MS,
+      }).catch((error: unknown) => error);
+
+      expect(failure).toBeInstanceOf(FeedDetectionError);
+      expect(failure).toMatchObject({
+        reason: 'unreachable',
+        message: expect.stringContaining('did not answer within 0.5 seconds') as unknown,
+      });
+      expect(web.requests).toEqual([
+        'https://digest.example.com/',
+        'https://digest.example.com/posts.xml',
+      ]);
+    });
+
+    it('still tries every announced link when they fit in the deadline', async () => {
+      const web = recordedPageFetcher(routes);
+
+      const failure = await detectFeed('https://digest.example.com/', web.fetcher, {
+        signal: new AbortController().signal,
+        deadlineMs: DEADLINE_MS,
+      }).catch((error: unknown) => error);
+
+      expect(failure).toMatchObject({ reason: 'not_a_feed' });
+      expect(web.requests).toHaveLength(4);
+    });
   });
 });

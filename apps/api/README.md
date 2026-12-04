@@ -63,18 +63,18 @@ Rotating `AUTH_SECRET` signs everyone out, which for one user is the way to revo
 
 ## Sources (`src/sources`)
 
-| File                                     | What                                                                                       |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `sources-routes.ts`                      | Thin handlers: validate, call the service, shape the response                              |
-| `sources-service.ts`                     | Add (detect, then store), change, list with stats                                          |
-| `sources-store.ts`                       | The only database access, every query scoped by `user_id`                                  |
-| `feed-detection/detect-feed.ts`          | Pasted URL → `{ type, url, name }`, or a reason the user can act on                        |
-| `feed-detection/guarded-page-fetcher.ts` | The outbound HTTP client: timeout, size cap, redirects, and the address policy at each hop |
-| `feed-detection/address-policy.ts`       | Which addresses and ports may be fetched                                                   |
+| File                                     | What                                                                                          |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `sources-routes.ts`                      | Thin handlers: validate, call the service, shape the response (the view and fetch-error text) |
+| `sources-service.ts`                     | Add (detect, then store), change, list with activity; defines the `SourcesStore` interface    |
+| `sources-store.ts`                       | `SourcesStore` on Postgres: the only database access, every query scoped by `user_id`         |
+| `feed-detection/detect-feed.ts`          | Pasted URL → `{ type, url, name }`, or a reason the user can act on; owns the deadline        |
+| `feed-detection/guarded-page-fetcher.ts` | The outbound HTTP client: size cap, redirects, and the address policy at each hop             |
+| `feed-detection/address-policy.ts`       | Which addresses and ports may be fetched                                                      |
 
 **Feed detection.** Any `news.ycombinator.com` link becomes the Hacker News front page source (no request). A YouTube channel (`/channel/UC…`, `/@handle`, `/c/…`, `/user/…` or its feed URL) becomes `https://www.youtube.com/feeds/videos.xml?channel_id=…`; for handles the id is read from the channel page. A URL whose content type or first tag says RSS/Atom is taken as is. An HTML page is searched for `<link rel="alternate" type="application/rss+xml|application/atom+xml">`, and the first of up to three that parses wins. The feed is always read once, to prove it parses and to take its title as the default name. Failures are `validation_failed` with the reason on the `url` field: private address, unreachable (timeout, error status, too large), no feed linked, not a feed, a YouTube link that is not a channel, or a channel page without an id. A feed already followed answers `409 conflict`.
 
-**Outbound requests (SSRF guard).** Pasting a URL makes the server send a request, so `createGuardedPageFetcher` only reaches public addresses on ports 80 and 443. IP literals are checked before connecting; host names are resolved by a `lookup` given to Node's socket, which refuses the connection if any address is private, loopback, link-local (cloud metadata), carrier-grade NAT, multicast, reserved, documentation, unique-local or NAT64. Because the check runs on the very addresses the socket connects to, DNS rebinding cannot slip past it, and every redirect hop is checked again. Each detection has one 8-second deadline, at most 5 redirects and a 3 MB body cap (after decompression). Logs carry the host, never the full pasted URL.
+**Outbound requests (SSRF guard).** Pasting a URL makes the server send a request, so `createGuardedPageFetcher` only reaches public addresses on ports 80 and 443. IP literals are checked before connecting; host names are resolved by a `lookup` given to Node's socket, which refuses the connection if any address is private, loopback, link-local (cloud metadata), carrier-grade NAT, multicast, reserved, documentation, unique-local or NAT64. Because the check runs on the very addresses the socket connects to, DNS rebinding cannot slip past it, and every redirect hop is checked again. Each detection has one 8-second deadline, started by `detectFeed` before its first request and shared by every page, feed link and redirect it reads (an HTML page and up to three announced feeds, or a channel page and its feed), so one `POST /v1/sources` waits at most 8 seconds for other sites. Each read has at most 5 redirects and a 3 MB body cap (after decompression). Logs carry the host, never the full pasted URL.
 
 **Stats.** `itemsLast30Days` counts the source's items by `fetched_at`; `lastFetchedAt` and `lastFetchError` come from its latest `source_fetches` row. `savedLast30Days` is `null` until interactions are stored (LF-5). Three queries per page, never one per source.
 

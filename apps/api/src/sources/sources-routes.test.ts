@@ -346,6 +346,27 @@ describe('GET /v1/sources', () => {
       lastFetchError: 'Timed out after 10 seconds',
     });
   });
+
+  it('describes a failed fetch by its reason when the job recorded no message', async () => {
+    const { id } = await addBlog();
+    await db
+      .insertInto('source_fetches')
+      .values({
+        id: newId(),
+        user_id: await ownerId(),
+        source_id: id,
+        started_at: new Date('2026-12-04T05:00:00Z'),
+        finished_at: new Date('2026-12-04T05:00:02Z'),
+        status: 'failed',
+        failure_reason: 'network',
+        failure_message: null,
+      })
+      .execute();
+
+    const page = listSourcesResponseSchema.parse(await (await call('/v1/sources')).json());
+
+    expect(page.items[0]?.stats.lastFetchError).toBe('Could not connect');
+  });
 });
 
 describe('PATCH /v1/sources/:id', () => {

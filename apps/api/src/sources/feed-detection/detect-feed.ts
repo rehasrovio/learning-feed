@@ -63,6 +63,13 @@ const YOUTUBE_FEED_URL = 'https://www.youtube.com/feeds/videos.xml';
 /** Channel page paths whose id has to be read from the page. */
 const YOUTUBE_CHANNEL_PAGE_PATTERN = /^\/(?:@[^/]+|c\/[^/]+|user\/[^/]+)/;
 
+/**
+ * Deadline for one whole detection: every page, feed and redirect it reads, together.
+ * The user is waiting on the form, and a site that has not answered in this long will not.
+ */
+export const DETECTION_DEADLINE_MS = 8_000;
+const MS_PER_SECOND = 1000;
+
 /** Feed links tried from one HTML page before giving up; sites list one or two. */
 const MAX_FEED_LINKS_TRIED = 3;
 
@@ -86,6 +93,32 @@ function sourceName(feed: FeedSummary, pastedUrl: URL): string {
   return title.length > SOURCE_NAME_MAX_CHARS ? title.slice(0, SOURCE_NAME_MAX_CHARS) : title;
 }
 
+export interface DetectFeedOptions {
+  /** Aborted when the caller gives up, such as a client that went away. */
+  readonly signal: AbortSignal;
+  /** Overrides `DETECTION_DEADLINE_MS`; tests use a short one. */
+  readonly deadlineMs?: number;
+}
+
+/** What every step of one detection shares: the fetcher and the one deadline. */
+interface Detection {
+  readonly fetcher: PageFetcher;
+  /** The caller's signal combined with the deadline; every request gets this one. */
+  readonly signal: AbortSignal;
+  readonly deadline: AbortSignal;
+  readonly deadlineMs: number;
+}
+
+/** Throws the "took too long" reason once the deadline has passed, whatever was in flight. */
+function assertBeforeDeadline(detection: Detection, url: string): void {
+  if (!detection.deadline.aborted) return;
+  const seconds = String(detection.deadlineMs / MS_PER_SECOND);
+  throw new FeedDetectionError(
+    'unreachable',
+    `Could not read that page: ${new URL(url).host} did not answer within ${seconds} seconds.`,
+  );
+}
+
 function unreachable(error: PageFetchError): FeedDetectionError {
   if (error.reason === 'blocked_address') {
     return new FeedDetectionError('blocked_address', error.message);
@@ -93,26 +126,20 @@ function unreachable(error: PageFetchError): FeedDetectionError {
   return new FeedDetectionError('unreachable', `Could not read that page: ${error.message}`);
 }
 
-async function fetchPage(
-  fetcher: PageFetcher,
-  url: string,
-  signal: AbortSignal,
-): Promise<FetchedPage> {
+async function fetchPage(detection: Detection, url: string): Promise<FetchedPage> {
+  assertBeforeDeadline(detection, url);
   try {
-    return await fetcher.get(url, signal);
+    return await detection.fetcher.get(url, detection.signal);
   } catch (error) {
+    assertBeforeDeadline(detection, url);
     if (error instanceof PageFetchError) throw unreachable(error);
     throw error;
   }
 }
 
 /** Reads `url` and returns its feed summary, or throws `not_a_feed`. */
-async function fetchFeed(
-  fetcher: PageFetcher,
-  url: string,
-  signal: AbortSignal,
-): Promise<FeedSummary> {
-  const page = await fetchPage(fetcher, url, signal);
+async function fetchFeed(detection: Detection, url: string): Promise<FeedSummary> {
+  const page = await fetchPage(detection, url);
   const feed = readFeed(page.body);
   if (feed === null) {
     throw new FeedDetectionError(
@@ -123,22 +150,14 @@ async function fetchFeed(
   return feed;
 }
 
-async function detectYouTube(
-  pasted: URL,
-  fetcher: PageFetcher,
-  signal: AbortSignal,
-): Promise<DetectedFeed> {
-  const channelId = await youtubeChannelId(pasted, fetcher, signal);
+async function detectYouTube(pasted: URL, detection: Detection): Promise<DetectedFeed> {
+  const channelId = await youtubeChannelId(pasted, detection);
   const url = youtubeFeedUrl(channelId);
-  const feed = await fetchFeed(fetcher, url, signal);
+  const feed = await fetchFeed(detection, url);
   return { type: 'youtube', url, name: sourceName(feed, pasted) };
 }
 
-async function youtubeChannelId(
-  pasted: URL,
-  fetcher: PageFetcher,
-  signal: AbortSignal,
-): Promise<string> {
+async function youtubeChannelId(pasted: URL, detection: Detection): Promise<string> {
   const fromFeedUrl = pasted.searchParams.get('channel_id');
   if (pasted.pathname === '/feeds/videos.xml' && fromFeedUrl !== null) {
     if (isYouTubeChannelId(fromFeedUrl)) return fromFeedUrl;
@@ -153,7 +172,7 @@ async function youtubeChannelId(
       'This YouTube link is not a channel. Paste the channel’s address, like youtube.com/@name.',
     );
   }
-  const page = await fetchPage(fetcher, pasted.href, signal);
+  const page = await fetchPage(detection, pasted.href);
   const channelId = findYouTubeChannelId(page.body);
   if (channelId === null) {
     throw new FeedDetectionError(
@@ -169,12 +188,8 @@ function looksLikeFeed(page: FetchedPage): boolean {
   return /^\s*(?:<\?xml|<rss|<feed|<rdf:RDF)/.test(page.body);
 }
 
-async function detectFromPage(
-  pasted: URL,
-  fetcher: PageFetcher,
-  signal: AbortSignal,
-): Promise<DetectedFeed> {
-  const page = await fetchPage(fetcher, pasted.href, signal);
+async function detectFromPage(pasted: URL, detection: Detection): Promise<DetectedFeed> {
+  const page = await fetchPage(detection, pasted.href);
 
   if (looksLikeFeed(page)) {
     const feed = readFeed(page.body);
@@ -200,11 +215,13 @@ async function detectFromPage(
   for (const link of links) {
     try {
       const linkUrl = new URL(link);
-      if (YOUTUBE_HOSTS.has(linkUrl.hostname)) return await detectYouTube(linkUrl, fetcher, signal);
-      const feed = await fetchFeed(fetcher, link, signal);
+      if (YOUTUBE_HOSTS.has(linkUrl.hostname)) return await detectYouTube(linkUrl, detection);
+      const feed = await fetchFeed(detection, link);
       return { type: 'rss', url: link, name: sourceName(feed, pasted) };
     } catch (error) {
       if (!(error instanceof FeedDetectionError)) throw error;
+      // Out of time: the remaining links cannot be read either, and the deadline is the reason.
+      if (detection.deadline.aborted) throw error;
       firstFailure ??= error;
     }
   }
@@ -220,17 +237,26 @@ async function detectFromPage(
  * - an HTML page → the first working feed among those it announces with
  *   `<link rel="alternate">`.
  * The feed is read once, to prove it parses and to take its title as the default name.
+ * All of it, however many pages that takes, shares one deadline (`DETECTION_DEADLINE_MS`).
  * Throws `FeedDetectionError` with a reason the user can act on when there is no feed.
  */
 export async function detectFeed(
   pastedUrl: string,
   fetcher: PageFetcher,
-  signal: AbortSignal,
+  { signal, deadlineMs = DETECTION_DEADLINE_MS }: DetectFeedOptions,
 ): Promise<DetectedFeed> {
   const pasted = new URL(pastedUrl);
   if (HACKER_NEWS_HOSTS.has(pasted.hostname)) {
     return { type: 'hn', url: HACKER_NEWS_FRONT_PAGE_URL, name: HACKER_NEWS_SOURCE_NAME };
   }
-  if (YOUTUBE_HOSTS.has(pasted.hostname)) return detectYouTube(pasted, fetcher, signal);
-  return detectFromPage(pasted, fetcher, signal);
+  // Started before the first request, so the pages read one after another share it.
+  const deadline = AbortSignal.timeout(deadlineMs);
+  const detection: Detection = {
+    fetcher,
+    signal: AbortSignal.any([signal, deadline]),
+    deadline,
+    deadlineMs,
+  };
+  if (YOUTUBE_HOSTS.has(pasted.hostname)) return detectYouTube(pasted, detection);
+  return detectFromPage(pasted, detection);
 }
