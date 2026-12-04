@@ -1,8 +1,7 @@
-import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { fixtureId, topicFixtures } from '@learning-feed/shared/fixtures';
 import { App } from './app/App.js';
-import { AppProviders } from './app/AppProviders.js';
+import { AppProviders, createQueryClient } from './app/AppProviders.js';
 import { createServices } from './app/create-services.js';
 import type { AppServices } from './app/services.js';
 import type { FeedSource } from './data/feed-source.js';
@@ -55,7 +54,12 @@ export function renderApp({
     },
     installPrompt: fakeInstallPrompt(),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The app's own query defaults (staleTime included), so caching behaviour under test is
+  // the shipped behaviour; only retries are off, so failures show without waiting.
+  const queryClient = createQueryClient();
+  queryClient.setDefaultOptions({
+    queries: { ...queryClient.getDefaultOptions().queries, retry: false },
+  });
   const { unmount } = render(
     <AppProviders services={services} queryClient={queryClient}>
       <App />

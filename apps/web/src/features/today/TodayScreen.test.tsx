@@ -82,6 +82,19 @@ describe('Today: states', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('asks the source again on open when a batch is cached, so a newer answer replaces it', async () => {
+    const store = onboardedStore();
+    createTodayCache(store).write('2026-12-04', todayResponseFixtures.notBuiltYet);
+    const getToday = vi.fn<FeedSource['getToday']>().mockResolvedValue(todayResponseFixtures.ready);
+    renderApp({ store, feedSource: sourceWith(getToday) });
+
+    expect(
+      await screen.findByRole('heading', { name: "Today's batch isn't ready yet" }),
+    ).toBeDefined();
+    expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+    expect(getToday).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [todayResponseFixtures.noSources, 'No sources yet'],
     [todayResponseFixtures.notBuiltYet, "Today's batch isn't ready yet"],
