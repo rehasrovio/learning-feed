@@ -6,6 +6,9 @@ import { createServices } from './app/create-services.js';
 import type { AppServices } from './app/services.js';
 import type { FeedSource } from './data/feed-source.js';
 import { createFixtureFeedSource } from './data/fixture-feed-source.js';
+import { fixtureSessionClient, type SessionClient } from './data/session.js';
+import { NetworkError } from './data/request-errors.js';
+import type { InteractionSender } from './features/actions/outbox.js';
 import { saveOnboarding } from './features/onboarding/onboarding-store.js';
 import { fixedClock } from './platform/clock.js';
 import type { InstallPrompt, InstallState } from './platform/install-prompt.js';
@@ -27,25 +30,47 @@ export function onboardedStore(): KeyValueStore {
   const store = createMemoryStore();
   saveOnboarding(store, {
     topicIds: [topicFixtures.systemsDesign.id, topicFixtures.aiResearch.id, fixtureId('topic', 3)],
-    sourceIds: [fixtureId('source', 1)],
     batchSize: 10,
     completedAt: '2026-12-01T09:00:00Z',
   });
   return store;
 }
 
+/**
+ * A server that cannot be reached, so queued actions stay on the device where tests can
+ * look at them (`services.outbox.pending()`). Tests about sending pass their own sender.
+ */
+export const unreachableInteractionSender: InteractionSender = {
+  send: () => Promise.reject(new NetworkError('Could not reach the server.')),
+};
+
 export interface RenderAppOptions {
   feedSource?: FeedSource;
+  interactionSender?: InteractionSender;
+  sessionClient?: SessionClient;
   store?: KeyValueStore;
+}
+
+export interface RenderedApp {
+  services: AppServices;
+  /** Stands in for `window`: dispatch `online` on it to simulate reconnecting. */
+  connectivity: EventTarget;
+  unmount: () => void;
 }
 
 export function renderApp({
   feedSource = createFixtureFeedSource(),
+  interactionSender = unreachableInteractionSender,
+  sessionClient = fixtureSessionClient,
   store = onboardedStore(),
-}: RenderAppOptions = {}): { services: AppServices; unmount: () => void } {
+}: RenderAppOptions = {}): RenderedApp {
   let nextId = 0;
+  const connectivity = new EventTarget();
   const services = createServices({
     feedSource,
+    interactionSender,
+    sessionClient,
+    connectivity,
     store,
     clock: fixedClock(testNow),
     newId: () => {
@@ -56,7 +81,11 @@ export function renderApp({
   });
   // The app's own query defaults (staleTime included), so caching behaviour under test is
   // the shipped behaviour; only retries are off, so failures show without waiting.
-  const queryClient = createQueryClient();
+  const queryClient = createQueryClient({
+    onUnauthenticated: () => {
+      services.session.set('signed_out');
+    },
+  });
   queryClient.setDefaultOptions({
     queries: { ...queryClient.getDefaultOptions().queries, retry: false },
   });
@@ -65,5 +94,5 @@ export function renderApp({
       <App />
     </AppProviders>,
   );
-  return { services, unmount };
+  return { services, connectivity, unmount };
 }

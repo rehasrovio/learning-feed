@@ -8,7 +8,8 @@ import {
 } from '@learning-feed/shared';
 import { fixtureId, fixtureNow, sourcesApiFixtures } from '@learning-feed/shared/fixtures';
 import type { z } from 'zod';
-import { RejectedRequestError, type FeedSource } from './feed-source.js';
+import type { FeedSource } from './feed-source.js';
+import { RejectedRequestError } from './request-errors.js';
 
 type SourcesPart = Pick<FeedSource, 'listSources' | 'addSource' | 'updateSource'>;
 
@@ -72,7 +73,7 @@ export function createFixtureSources(): SourcesPart {
       const request = parsed.data;
       if (sources.some((source) => source.url === request.url)) {
         const message = 'You already follow this source.';
-        return Promise.reject(new RejectedRequestError(message, { url: [message] }));
+        return Promise.reject(new RejectedRequestError(message, { url: [message] }, 'conflict'));
       }
       added += 1;
       const url = new URL(request.url);
@@ -106,7 +107,7 @@ export function createFixtureSources(): SourcesPart {
       }
       const current = sources.find((source) => source.id === id);
       if (current === undefined) {
-        return Promise.reject(new RejectedRequestError('No such source.'));
+        return Promise.reject(new RejectedRequestError('No such source.', {}, 'not_found'));
       }
       const { name, weight, muted, topicIds } = parsed.data;
       const updated = sourceViewSchema.parse({

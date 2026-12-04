@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 import { readJson, writeJson, type KeyValueStore } from '../platform/storage.js';
 import type { FeedSource } from './feed-source.js';
+import { UnauthenticatedError } from './request-errors.js';
 
 /**
  * Today's batch kept on the device, so the first card shows before any network answer
@@ -40,14 +41,13 @@ export function createTodayCache(store: KeyValueStore): TodayCache {
 /**
  * Wraps a source so each successful answer for today is cached, and a failed request
  * (offline, server down) falls back to the cached batch for the same day. With nothing
- * cached the original error propagates, so the screen can show its error state.
+ * cached the original error propagates, so the screen can show its error state. A lost
+ * session is never hidden behind the cache: it propagates so the app can ask the user to
+ * sign in again.
  */
 export function withTodayCache(source: FeedSource, cache: TodayCache): FeedSource {
   return {
-    getOnboardingOptions: (signal) => source.getOnboardingOptions(signal),
-    listSources: (query, signal) => source.listSources(query, signal),
-    addSource: (request) => source.addSource(request),
-    updateSource: (id, changes) => source.updateSource(id, changes),
+    ...source,
     getToday: async (date, signal) => {
       try {
         const response = await source.getToday(date, signal);
@@ -55,7 +55,7 @@ export function withTodayCache(source: FeedSource, cache: TodayCache): FeedSourc
         return response;
       } catch (error) {
         const cached = cache.read(date);
-        if (cached === null) {
+        if (cached === null || error instanceof UnauthenticatedError) {
           throw error;
         }
         console.warn("Showing today's batch from this device; the source did not answer.", error);

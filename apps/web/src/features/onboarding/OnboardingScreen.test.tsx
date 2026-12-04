@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFixtureFeedSource } from '../../data/fixture-feed-source.js';
+import { NetworkError } from '../../data/request-errors.js';
 import { createMemoryStore } from '../../platform/storage.js';
 import { renderApp } from '../../test-support.js';
 import { loadOnboarding } from './onboarding-store.js';
@@ -42,9 +43,11 @@ describe('Onboarding', () => {
     );
   });
 
-  it('keeps the starter sources the user approves, and needs at least one', async () => {
+  it('adds only the starter sources the user approves, and needs at least one', async () => {
     const store = createMemoryStore();
-    renderApp({ store });
+    const feedSource = createFixtureFeedSource();
+    const addSource = vi.spyOn(feedSource, 'addSource');
+    renderApp({ store, feedSource });
     await pickTopics(['Systems design', 'AI research', 'Databases']);
     fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
 
@@ -59,9 +62,52 @@ describe('Onboarding', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
 
-    const choices = loadOnboarding(store);
-    expect(choices?.sourceIds).toHaveLength(1);
-    expect(choices?.batchSize).toBe(10);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
+    expect(addSource).toHaveBeenCalledOnce();
+    expect(addSource.mock.calls[0]?.[0].url).toContain('youtube.com');
+    expect(loadOnboarding(store)?.batchSize).toBe(10);
+  });
+
+  it('creates the picked topics on the server and keeps their ids', async () => {
+    const store = createMemoryStore();
+    const feedSource = createFixtureFeedSource();
+    renderApp({ store, feedSource });
+    await pickTopics(['Systems design', 'Databases', 'Security']);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
+    const topics = await feedSource.listTopics({ limit: 100 }, new AbortController().signal);
+    const byName = new Map(topics.items.map((topic) => [topic.name, topic.id]));
+    expect(loadOnboarding(store)?.topicIds).toEqual([
+      byName.get('Systems design'),
+      byName.get('Databases'),
+      byName.get('Security'),
+    ]);
+  });
+
+  it('says why the choices could not be saved and finishes on a second try', async () => {
+    const working = createFixtureFeedSource();
+    const createTopic = vi
+      .fn<typeof working.createTopic>()
+      .mockRejectedValueOnce(new NetworkError('Could not reach the server.'))
+      .mockImplementation((request) => working.createTopic(request));
+    const store = createMemoryStore();
+    renderApp({ store, feedSource: { ...working, createTopic } });
+    await pickTopics(['Databases', 'Security', 'Developer tools']);
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Could not save your choices. Check your connection and try again.',
+    );
+    expect(loadOnboarding(store)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
+    expect(loadOnboarding(store)?.topicIds).toHaveLength(3);
   });
 
   it('offers to add the app to the home screen', async () => {

@@ -14,7 +14,7 @@ Status: **experiment**, being built towards an MVP. Product and UX spec, screen 
 
 ```sh
 npm ci                 # installs dependencies and the pre-commit hook
-cp .env.example .env.local   # only needed to run the API or a job by hand
+cp .env.example .env.local   # only needed to run the API or a job by hand (the web app reads apps/web/.env.local)
 npm run check          # lint, typecheck, test and build every project
 ```
 
@@ -76,5 +76,5 @@ Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md Â
 - CORS: none configured, because the web app and API are planned on one origin (LF-9). An explicit allow-list is needed if that changes.
 - Rate limits on `POST /v1/sources`: it is behind sign-in for one account, and each call makes at most a few outbound requests with an 8-second deadline. Needs a shared store once there is more than one user.
 - Postgres connections from serverless functions: the API opens a small `pg` pool per instance; Neon's pooled connection string (or its serverless driver) is the fix if connections run out once deployed (LF-9).
-- The web app reads only the LF-10 fixtures: the API-backed data source (LF-5 `GET /today`, LF-11 topics, LF-8 `/v1/sources`), sending queued actions to `POST /interactions`, refreshing the session through `/auth/session`, and saving onboarding choices and the Done reflection on the server all arrive with the API wiring. Until then those stay on the device.
+- The web app talks to the API only when built with `VITE_API_BASE_URL` ([web app](apps/web/README.md)); until the deploy (LF-9) sets it, builds run on the LF-10 fixtures. The batch size and the Done reflection stay on the device (no server setting or endpoint yet); actions the server refuses as invalid are kept on the device under `lf.outbox.rejected.v1` with no screen to review them.
 - Web performance budget and code splitting by route (the bundle is about 115 kB gzipped).

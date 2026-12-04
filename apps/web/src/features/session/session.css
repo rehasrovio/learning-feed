@@ -1,0 +1,9 @@
+.signed-out {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100dvh;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 0 var(--space-gutter);
+}

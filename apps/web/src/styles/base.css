@@ -101,6 +101,12 @@ h1[tabindex='-1']:focus {
   font-weight: 500;
 }
 
+/* A problem shown next to the field or button it is about. */
+.field-error {
+  color: var(--color-error);
+  font-size: 0.875rem;
+}
+
 /* Loading, empty and error states share one calm panel. */
 .status-panel {
   display: flex;

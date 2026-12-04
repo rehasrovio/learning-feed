@@ -13,6 +13,7 @@ import {
   type InfiniteData,
 } from '@tanstack/react-query';
 import { useServices } from '../app/services.js';
+import { listAllTopics } from './feed-source.js';
 
 /**
  * TanStack Query hooks: the only way screens read server state. Query functions call the
@@ -22,6 +23,7 @@ import { useServices } from '../app/services.js';
 export const queryKeys = {
   today: (date: LocalDate) => ['today', date] as const,
   onboardingOptions: ['onboarding-options'] as const,
+  topics: ['topics'] as const,
   sources: ['sources'] as const,
 };
 
@@ -58,6 +60,15 @@ export function useOnboardingOptionsQuery() {
     queryKey: queryKeys.onboardingOptions,
     queryFn: ({ signal }) => feedSource.getOnboardingOptions(signal),
     networkMode: 'always',
+  });
+}
+
+/** All of the user's topics, in name order (a handful; see `listAllTopics`). */
+export function useTopicsQuery() {
+  const { feedSource } = useServices();
+  return useQuery({
+    queryKey: queryKeys.topics,
+    queryFn: ({ signal }) => listAllTopics(feedSource, signal),
   });
 }
 

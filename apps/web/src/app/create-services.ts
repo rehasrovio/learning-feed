@@ -1,6 +1,8 @@
 import type { FeedSource } from '../data/feed-source.js';
+import { createSessionState, type SessionClient } from '../data/session.js';
 import { createTodayCache, withTodayCache } from '../data/today-cache.js';
-import { createOutbox } from '../features/actions/outbox.js';
+import { createOutboxSync, withSyncOnEnqueue } from '../features/actions/outbox-sync.js';
+import { createOutbox, type InteractionSender } from '../features/actions/outbox.js';
 import type { Clock } from '../platform/clock.js';
 import type { InstallPrompt } from '../platform/install-prompt.js';
 import type { KeyValueStore } from '../platform/storage.js';
@@ -9,26 +11,47 @@ import type { AppServices } from './services.js';
 export interface ServiceInputs {
   /** The raw data source; today's answers are cached on the device on top of it. */
   feedSource: FeedSource;
+  /** Where queued actions are sent. */
+  interactionSender: InteractionSender;
+  sessionClient: SessionClient;
   store: KeyValueStore;
   clock: Clock;
   newId: () => string;
   installPrompt: InstallPrompt;
+  /** Fires `online` when the device reconnects (`window` in the browser). */
+  connectivity: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
 }
 
 export function createServices({
   feedSource,
+  interactionSender,
+  sessionClient,
   store,
   clock,
   newId,
   installPrompt,
+  connectivity,
 }: ServiceInputs): AppServices {
+  const session = createSessionState();
   const todayCache = createTodayCache(store);
+  const outbox = createOutbox({ store, clock, newId });
+  const outboxSync = createOutboxSync({
+    outbox,
+    sender: interactionSender,
+    connectivity,
+    onUnauthenticated: () => {
+      session.set('signed_out');
+    },
+  });
   return {
     feedSource: withTodayCache(feedSource, todayCache),
+    sessionClient,
+    session,
     todayCache,
     store,
     clock,
-    outbox: createOutbox({ store, clock, newId }),
+    outbox: withSyncOnEnqueue(outbox, outboxSync),
+    outboxSync,
     installPrompt,
   };
 }

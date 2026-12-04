@@ -1,58 +1,38 @@
 import { todayResponseSchema } from '@learning-feed/shared';
-import {
-  fixtureId,
-  sourceFixtures,
-  todayResponseFixtures,
-  topicFixtures,
-} from '@learning-feed/shared/fixtures';
-import { onboardingOptionsSchema, type FeedSource } from './feed-source.js';
+import { sourceFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
+import { listAllTopics, onboardingOptionsSchema, type FeedSource } from './feed-source.js';
 import { createFixtureSources } from './fixture-sources.js';
+import { createFixtureTopics } from './fixture-topics.js';
+import { offeredTopics } from './onboarding-catalogue.js';
 
 /**
- * Topic names offered on first run beyond the two the fixtures define. Numbered after the
- * fixture topics so their ids never collide.
- */
-const EXTRA_TOPIC_NAMES = [
-  'Databases',
-  'Security',
-  'Programming languages',
-  'Web performance',
-  'Product thinking',
-  'Developer tools',
-] as const;
-const FIRST_EXTRA_TOPIC_NUMBER = 3;
-
-/**
- * The only `FeedSource` until the app is wired to the API (LF-5, LF-11, and LF-8's
- * `/v1/sources`): the shared LF-10 fixtures, parsed through the same schemas the API
- * implementation will use. It answers the fixture day's batch whatever date is asked for;
- * sources live in memory (see `createFixtureSources`).
+ * The `FeedSource` for tests, the Playwright journeys and any build without an API address
+ * (`VITE_API_BASE_URL` unset): the shared LF-10 fixtures, parsed through the same schemas
+ * the HTTP implementation uses. It answers the fixture day's batch whatever date is asked
+ * for; topics and sources live in memory (see `createFixtureTopics`, `createFixtureSources`)
+ * and nothing leaves the device. The starter sources are the fixture sources, which are
+ * already followed, so finishing onboarding adds none.
  */
 export function createFixtureFeedSource(): FeedSource {
+  const topics = createFixtureTopics();
   return {
+    ...topics,
     ...createFixtureSources(),
     getToday: (_date, signal) => {
       signal.throwIfAborted();
       return Promise.resolve(todayResponseSchema.parse(todayResponseFixtures.ready));
     },
-    getOnboardingOptions: (signal) => {
-      signal.throwIfAborted();
-      const fixtureTopics = Object.values(topicFixtures).map(({ id, name }) => ({ id, name }));
-      const extraTopics = EXTRA_TOPIC_NAMES.map((name, index) => ({
-        id: fixtureId('topic', FIRST_EXTRA_TOPIC_NUMBER + index),
-        name,
-      }));
-      const starterSources = Object.values(sourceFixtures).map(({ id, name, type }) => ({
-        id,
+    getOnboardingOptions: async (signal) => {
+      const existing = await listAllTopics(topics, signal);
+      const starterSources = Object.values(sourceFixtures).map(({ url, name, type }) => ({
+        url,
         name,
         type,
       }));
-      return Promise.resolve(
-        onboardingOptionsSchema.parse({
-          topics: [...fixtureTopics, ...extraTopics],
-          starterSources,
-        }),
-      );
+      return onboardingOptionsSchema.parse({
+        topics: offeredTopics(existing),
+        starterSources,
+      });
     },
   };
 }
