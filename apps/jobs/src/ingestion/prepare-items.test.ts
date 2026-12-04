@@ -36,7 +36,7 @@ describe('prepareItems', () => {
         id: fixedId(),
         user_id: source.userId,
         source_id: source.id,
-        dedupe_key: 'rss:post-1',
+        dedupe_key: `${source.id}:post-1`,
         canonical_url: 'https://engineering.example.com/posts/1',
         content_hash: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown,
         kind: 'article',
@@ -55,7 +55,71 @@ describe('prepareItems', () => {
   it('falls back to the canonical URL for the dedupe key when the entry has no id', () => {
     const { items } = prepareItems([entry({ entryId: null })], source, fetchedAt, fixedId);
 
-    expect(items[0]?.dedupe_key).toBe('rss:https://engineering.example.com/posts/1');
+    expect(items[0]?.dedupe_key).toBe('url:https://engineering.example.com/posts/1');
+  });
+
+  it('scopes the dedupe key to the source, so two feeds that reuse a guid do not collide', () => {
+    const otherSource: SourceToFetch = {
+      ...source,
+      id: '20000000-0000-4000-8000-000000000002',
+      url: 'https://other.example.com/feed.xml',
+    };
+
+    const [first] = prepareItems([entry({ entryId: '1' })], source, fetchedAt, fixedId).items;
+    const [second] = prepareItems(
+      [entry({ entryId: '1', url: 'https://other.example.com/posts/1' })],
+      otherSource,
+      fetchedAt,
+      fixedId,
+    ).items;
+
+    expect(first?.dedupe_key).toBe(`${source.id}:1`);
+    expect(second?.dedupe_key).toBe(`${otherSource.id}:1`);
+  });
+
+  it('rejects a URL whose canonical form grows past the stored limit, and says why', () => {
+    // 400 characters of 'é' fit as-is but become 2,400 once percent-encoded.
+    const longUrl = `https://example.com/${'é'.repeat(400)}`;
+
+    const { items, rejected } = prepareItems([entry({ url: longUrl })], source, fetchedAt, fixedId);
+
+    expect(items).toEqual([]);
+    expect(rejected).toEqual([
+      { entryId: 'post-1', reason: 'url: canonical form is longer than 2048 characters' },
+    ]);
+  });
+
+  it('keeps a URL whose canonical form is exactly at the stored limit', () => {
+    const base = 'https://example.com/';
+    const atLimit = `${base}${'a'.repeat(2048 - base.length)}`;
+
+    const { items, rejected } = prepareItems([entry({ url: atLimit })], source, fetchedAt, fixedId);
+
+    expect(rejected).toEqual([]);
+    expect(items[0]?.canonical_url).toHaveLength(2048);
+  });
+
+  it.each([
+    ['title', { title: 'Queues\u0000 at scale' }],
+    ['rawPayload', { rawPayload: { format: 'xml' as const, body: '<item>\u0000</item>' } }],
+    ['dedupeKey', { entryId: 'post\u00001' }],
+  ])(
+    'rejects an entry with a NUL character in its %s, which cannot be stored',
+    (field, overrides) => {
+      const { items, rejected } = prepareItems([entry(overrides)], source, fetchedAt, fixedId);
+
+      expect(items).toEqual([]);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]?.reason).toBe(
+        `${field}: contains a NUL character, which cannot be stored`,
+      );
+    },
+  );
+
+  it('keeps an entry whose body text has a NUL character, since the text is only hashed', () => {
+    const { items } = prepareItems([entry({ text: 'a\u0000b' })], source, fetchedAt, fixedId);
+
+    expect(items).toHaveLength(1);
   });
 
   it.each([
@@ -80,13 +144,17 @@ describe('prepareItems', () => {
 
   it('keeps an entry whose author is unusable, without the author', () => {
     const { items } = prepareItems(
-      [entry({ author: '   ' }), entry({ entryId: 'post-2', author: 'a'.repeat(201) })],
+      [
+        entry({ author: '   ' }),
+        entry({ entryId: 'post-2', author: 'a'.repeat(201) }),
+        entry({ entryId: 'post-3', author: 'Sam\u0000Example' }),
+      ],
       source,
       fetchedAt,
       fixedId,
     );
 
-    expect(items.map((item) => item.author)).toEqual([null, null]);
+    expect(items.map((item) => item.author)).toEqual([null, null, null]);
   });
 
   it('keeps valid entries when others in the same feed are rejected', () => {
@@ -97,7 +165,7 @@ describe('prepareItems', () => {
       fixedId,
     );
 
-    expect(items.map((item) => item.dedupe_key)).toEqual(['rss:post-2']);
+    expect(items.map((item) => item.dedupe_key)).toEqual([`${source.id}:post-2`]);
     expect(rejected).toHaveLength(1);
   });
 });

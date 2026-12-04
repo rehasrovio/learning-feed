@@ -101,13 +101,18 @@ describe('ingestion run', () => {
       cancelled: false,
     });
     const items = await storedItems();
-    expect(items.map((item) => item.dedupe_key)).toEqual([
-      'rss:https://engineering.example.com/?p=1037',
-      'rss:https://engineering.example.com/?p=1042',
-      'youtube:yt:video:exampleVid01',
-      'youtube:yt:video:exampleVid02',
-    ]);
-    expect(items[1]?.canonical_url).toBe('https://engineering.example.com/posts/queues-at-scale');
+    expect(items.map((item) => item.dedupe_key).sort()).toEqual(
+      [
+        `${blog.id}:https://engineering.example.com/?p=1037`,
+        `${blog.id}:https://engineering.example.com/?p=1042`,
+        `${channel.id}:yt:video:exampleVid01`,
+        `${channel.id}:yt:video:exampleVid02`,
+      ].sort(),
+    );
+    expect(
+      items.find((item) => item.dedupe_key === `${blog.id}:https://engineering.example.com/?p=1042`)
+        ?.canonical_url,
+    ).toBe('https://engineering.example.com/posts/queues-at-scale');
     const records = await fetchRecords();
     expect(
       records
@@ -163,17 +168,21 @@ describe('ingestion run', () => {
   });
 
   it('keeps the raw payload exactly as the source sent it', async () => {
-    await insertTestSource(db, { userId, type: 'rss', url: BLOG_FEED_URL });
-    await insertTestSource(db, { userId, type: 'hn', url: 'https://news.ycombinator.com/' });
+    const blog = await insertTestSource(db, { userId, type: 'rss', url: BLOG_FEED_URL });
+    const hackerNews = await insertTestSource(db, {
+      userId,
+      type: 'hn',
+      url: 'https://news.ycombinator.com/',
+    });
 
     await ingest();
 
     const feed = await readFixture('blog-rss2.xml');
     const items = await storedItems();
-    for (const item of items.filter((stored) => stored.dedupe_key.startsWith('rss:'))) {
+    for (const item of items.filter((stored) => stored.source_id === blog.id)) {
       expect(feed).toContain(item.raw_payload_body);
     }
-    const askHn = items.find((item) => item.dedupe_key === 'hn:40000001');
+    const askHn = items.find((item) => item.dedupe_key === `${hackerNews.id}:40000001`);
     expect(askHn?.raw_payload_body).toBe(await readFixture('hn-item-40000001.json'));
   });
 
@@ -253,6 +262,120 @@ describe('ingestion run', () => {
 
     expect(summary.itemsStored).toBe(1);
     expect(await storedItems()).toHaveLength(1);
+  });
+
+  /** An RSS entry with the given guid; everything else differs per feed. */
+  function feedEntry(entryId: string | null, url: string, title: string): FeedEntry {
+    return {
+      entryId,
+      url,
+      title,
+      author: null,
+      publishedAt: null,
+      text: `${title}, in full.`,
+      kind: 'article',
+      durationSeconds: null,
+      rawPayload: { format: 'xml', body: `<item><guid>${String(entryId)}</guid></item>` },
+    };
+  }
+
+  it('stores both items when two feeds use the same short guid for different posts', async () => {
+    await insertTestSource(db, { userId, type: 'rss', url: 'https://a.example.com/feed' });
+    await insertTestSource(db, { userId, type: 'rss', url: 'https://b.example.com/feed' });
+    const fetchers: Fetchers = {
+      rss: (source) => {
+        const origin = new URL(source.url).origin;
+        return Promise.resolve([feedEntry('1', `${origin}/first-post`, `First post on ${origin}`)]);
+      },
+      youtube: () => Promise.resolve([]),
+      hn: () => Promise.resolve([]),
+    };
+
+    const { summary } = await ingest({ fetchers });
+
+    expect(summary).toMatchObject({ sourcesSucceeded: 2, itemsStored: 2 });
+    expect((await storedItems()).map((item) => item.canonical_url).sort()).toEqual([
+      'https://a.example.com/first-post',
+      'https://b.example.com/first-post',
+    ]);
+  });
+
+  it('rejects an entry whose canonical URL is too long and still stores the rest', async () => {
+    const hackerNews = await insertTestSource(db, {
+      userId,
+      type: 'hn',
+      url: 'https://news.ycombinator.com/',
+    });
+    await insertTestSource(db, { userId, type: 'rss', url: BLOG_FEED_URL });
+    const recorded = createFetchers(
+      createHttpClient({ fetch: recordedFetch(routes).fetch, sleep: () => Promise.resolve() }),
+    );
+    const fetchers: Fetchers = {
+      ...recorded,
+      hn: () =>
+        Promise.resolve([
+          feedEntry('40000099', `https://example.com/${'é'.repeat(400)}`, 'Long link'),
+          feedEntry('40000098', 'https://example.com/short', 'Short link'),
+        ]),
+    };
+
+    const { summary, logs } = await ingest({ fetchers });
+
+    expect(summary).toMatchObject({ sourcesSucceeded: 2, sourcesFailed: 0, itemsRejected: 2 });
+    const record = (await fetchRecords()).find((fetch) => fetch.source_id === hackerNews.id);
+    expect(record).toMatchObject({ status: 'succeeded', items_stored: 1, items_rejected: 1 });
+    expect(
+      logs.find(
+        (entry) =>
+          entry.event === 'ingestion.entry_rejected' && entry.fields['entryId'] === '40000099',
+      )?.fields['reason'],
+    ).toBe('url: canonical form is longer than 2048 characters');
+  });
+
+  it('records a source whose items the database refuses as failed, and stores the others', async () => {
+    const refused = await insertTestSource(db, {
+      userId,
+      type: 'rss',
+      url: 'https://a.example.com/feed',
+    });
+    const accepted = await insertTestSource(db, {
+      userId,
+      type: 'rss',
+      url: 'https://b.example.com/feed',
+    });
+    // Stands in for any constraint validation missed: the database refuses one title.
+    await sql`
+      CREATE FUNCTION refuse_poison() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.title = 'Poison' THEN RAISE EXCEPTION 'poison item refused'; END IF;
+        RETURN NEW;
+      END $$`.execute(db);
+    await sql`CREATE TRIGGER refuse_poison BEFORE INSERT ON items
+      FOR EACH ROW EXECUTE FUNCTION refuse_poison()`.execute(db);
+    const fetchers: Fetchers = {
+      rss: (source) => {
+        const origin = new URL(source.url).origin;
+        const title = source.id === refused.id ? 'Poison' : 'Fine';
+        return Promise.resolve([feedEntry('1', `${origin}/post`, title)]);
+      },
+      youtube: () => Promise.resolve([]),
+      hn: () => Promise.resolve([]),
+    };
+
+    const { summary, logs } = await ingest({ fetchers });
+
+    expect(summary).toMatchObject({ sourcesSucceeded: 1, sourcesFailed: 1, itemsStored: 1 });
+    const records = new Map((await fetchRecords()).map((record) => [record.source_id, record]));
+    expect(records.get(refused.id)).toMatchObject({
+      status: 'failed',
+      failure_reason: 'unexpected',
+    });
+    expect(records.get(refused.id)?.failure_message).toContain('poison item refused');
+    expect(records.get(accepted.id)).toMatchObject({ status: 'succeeded', items_stored: 1 });
+    expect(logs.map((entry) => [entry.level, entry.event])).toContainEqual([
+      'error',
+      'ingestion.source_store_failed',
+    ]);
   });
 
   it("gives each user their own copy and never mixes one user's items with another's", async () => {

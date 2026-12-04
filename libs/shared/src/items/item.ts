@@ -31,8 +31,9 @@ export type RawPayload = z.infer<typeof rawPayloadSchema>;
 
 /**
  * One thing fetched from a source. `dedupeKey` is unique per user: the ingestion job
- * derives it from the source's own entry identifier, or the canonical URL when there is
- * none, so refetching a feed never creates a second copy.
+ * derives it from the source's own entry identifier scoped to that source (feeds only
+ * promise unique ids within themselves), or the canonical URL when there is none, so
+ * refetching a feed never creates a second copy.
  * `durationSeconds` is set for videos when the source reports it.
  */
 export const itemSchema = z.object({

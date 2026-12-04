@@ -1,4 +1,4 @@
-import type { Database } from '@learning-feed/db';
+import type { Database, NewItemRow } from '@learning-feed/db';
 import type { Kysely } from 'kysely';
 import { mapWithConcurrency } from '../common/map-with-concurrency.js';
 import { SourceFetchError } from '../http/source-fetch-error.js';
@@ -82,9 +82,37 @@ async function fetchEntries(
 }
 
 /**
+ * Stores one source's prepared items. Validation should stop anything the database would
+ * refuse, so a failure here is a defect or an outage: it is logged as an error and
+ * recorded against this source, so one source's data cannot stop the others. If the
+ * database itself is down, recording the fetch fails too and the run still fails.
+ */
+async function storeSourceItems(
+  source: SourceToFetch,
+  items: readonly NewItemRow[],
+  context: RunContext,
+): Promise<number | Extract<FetchOutcome, { status: 'failed' }>> {
+  try {
+    return await storeNewItems(context.db, items);
+  } catch (error) {
+    context.logger.log('error', 'ingestion.source_store_failed', {
+      sourceId: source.id,
+      userId: source.userId,
+      error: error instanceof Error ? error.name : typeof error,
+      message: describeError(error),
+    });
+    return {
+      status: 'failed',
+      failureReason: 'unexpected',
+      failureMessage: `Storing items failed: ${describeError(error)}`,
+    };
+  }
+}
+
+/**
  * Fetches, validates and stores one source, then records the fetch. Problems with the
- * source (unreachable, slow, malformed) are recorded and do not stop other sources;
- * database errors are not about the source, so they propagate and fail the run.
+ * source (unreachable, slow, malformed, or data the database refuses) are recorded and do
+ * not stop other sources; a database that cannot record the fetch fails the run.
  */
 async function ingestSource(source: SourceToFetch, context: RunContext): Promise<SourceResult> {
   if (context.signal.aborted) return { status: 'skipped' };
@@ -102,13 +130,16 @@ async function ingestSource(source: SourceToFetch, context: RunContext): Promise
         reason: entry.reason,
       });
     }
-    const itemsStored = await storeNewItems(context.db, items);
-    outcome = {
-      status: 'succeeded',
-      itemsSeen: fetched.length,
-      itemsStored,
-      itemsRejected: rejected.length,
-    };
+    const stored = await storeSourceItems(source, items, context);
+    outcome =
+      typeof stored === 'number'
+        ? {
+            status: 'succeeded',
+            itemsSeen: fetched.length,
+            itemsStored: stored,
+            itemsRejected: rejected.length,
+          }
+        : stored;
   } else {
     outcome = fetched;
   }

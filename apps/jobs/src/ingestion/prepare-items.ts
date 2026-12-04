@@ -1,5 +1,5 @@
 import { newId, type NewItemRow } from '@learning-feed/db';
-import { ITEM_AUTHOR_MAX_CHARS, itemSchema } from '@learning-feed/shared';
+import { ITEM_AUTHOR_MAX_CHARS, URL_MAX_CHARS, itemSchema } from '@learning-feed/shared';
 import { canonicalUrl } from './canonical-url.js';
 import { contentHash } from './content-hash.js';
 import type { FeedEntry, SourceToFetch } from './fetchers/fetcher.js';
@@ -26,13 +26,44 @@ const storableEntrySchema = itemSchema.pick({
   rawPayload: true,
 });
 
+/** Postgres `text` cannot hold U+0000, so a value containing it can never be stored. */
+const NUL_CHARACTER = '\u0000';
+
+function containsNul(value: string): boolean {
+  return value.includes(NUL_CHARACTER);
+}
+
 /**
- * An author is optional: a blank or over-long one is dropped rather than costing the
- * whole entry. The raw payload still holds what the source sent.
+ * An author is optional: a blank, over-long or unstorable one is dropped rather than
+ * costing the whole entry. The raw payload still holds what the source sent.
  */
 function usableAuthor(author: string | null): string | null {
   const trimmed = author?.trim() ?? '';
-  return trimmed === '' || trimmed.length > ITEM_AUTHOR_MAX_CHARS ? null : trimmed;
+  return trimmed === '' || trimmed.length > ITEM_AUTHOR_MAX_CHARS || containsNul(trimmed)
+    ? null
+    : trimmed;
+}
+
+/**
+ * The key that stops a refetch from storing an entry twice. A source's own entry id is
+ * only unique within that source (many RSS feeds use guids such as "1" or "?p=123"), so it
+ * is scoped to the source; without one, the canonical URL stands in. The same story
+ * arriving through two sources is caught by the canonical URL and content hash instead.
+ */
+function dedupeKey(entryId: string | null, source: SourceToFetch, canonical: string): string {
+  return entryId === null ? `url:${canonical}` : `${source.id}:${entryId}`;
+}
+
+/** The first stored text field that Postgres would refuse, if any. */
+function fieldWithNul(row: NewItemRow): string | null {
+  const textFields = {
+    dedupeKey: row.dedupe_key,
+    url: row.url,
+    title: row.title,
+    rawPayload: row.raw_payload_body,
+  };
+  const found = Object.entries(textFields).find(([, value]) => containsNul(value));
+  return found === undefined ? null : found[0];
 }
 
 function prepareOne(
@@ -50,10 +81,14 @@ function prepareOne(
   } catch {
     return reject('url: not an absolute URL');
   }
+  // Re-serialising percent-encodes non-ASCII and some query characters, so a URL that
+  // fits can grow past the limit the database enforces on the canonical form.
+  if (canonical.length > URL_MAX_CHARS) {
+    return reject(`url: canonical form is longer than ${String(URL_MAX_CHARS)} characters`);
+  }
 
   const parsed = storableEntrySchema.safeParse({
-    // The source's own id identifies an entry best; the canonical URL stands in without one.
-    dedupeKey: `${source.type}:${entry.entryId ?? canonical}`,
+    dedupeKey: dedupeKey(entry.entryId, source, canonical),
     kind: entry.kind,
     url: entry.url,
     title: entry.title ?? '',
@@ -68,7 +103,7 @@ function prepareOne(
   }
 
   const valid = parsed.data;
-  return {
+  const row: NewItemRow = {
     id: makeId(),
     user_id: source.userId,
     source_id: source.id,
@@ -85,6 +120,10 @@ function prepareOne(
     raw_payload_format: valid.rawPayload.format,
     raw_payload_body: valid.rawPayload.body,
   };
+  const unstorableField = fieldWithNul(row);
+  return unstorableField === null
+    ? row
+    : reject(`${unstorableField}: contains a NUL character, which cannot be stored`);
 }
 
 /**
