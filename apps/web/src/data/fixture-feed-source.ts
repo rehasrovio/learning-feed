@@ -6,6 +6,7 @@ import {
   topicFixtures,
 } from '@learning-feed/shared/fixtures';
 import { onboardingOptionsSchema, type FeedSource } from './feed-source.js';
+import { createFixtureSources } from './fixture-sources.js';
 
 /**
  * Topic names offered on first run beyond the two the fixtures define. Numbered after the
@@ -22,12 +23,14 @@ const EXTRA_TOPIC_NAMES = [
 const FIRST_EXTRA_TOPIC_NUMBER = 3;
 
 /**
- * The only `FeedSource` until the API endpoints exist (LF-5, LF-11): the shared LF-10
- * fixtures, parsed through the same schemas the API implementation will use. It answers
- * the fixture day's batch whatever date is asked for.
+ * The only `FeedSource` until the app is wired to the API (LF-5, LF-11, and LF-8's
+ * `/v1/sources`): the shared LF-10 fixtures, parsed through the same schemas the API
+ * implementation will use. It answers the fixture day's batch whatever date is asked for;
+ * sources live in memory (see `createFixtureSources`).
  */
 export function createFixtureFeedSource(): FeedSource {
   return {
+    ...createFixtureSources(),
     getToday: (_date, signal) => {
       signal.throwIfAborted();
       return Promise.resolve(todayResponseSchema.parse(todayResponseFixtures.ready));

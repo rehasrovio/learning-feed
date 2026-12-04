@@ -31,12 +31,18 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Topics API bodies in `libs/shared` (`topicViewSchema`, `listTopicsQuerySchema`, `listTopicsResponseSchema`, `createTopicRequestSchema`, `updateTopicRequestSchema` and their responses) with fixtures.
 - The API resolves the signed-in email to its `users` row, creating it on the first authorised request to a data route, and scopes every query by that user's id.
 - `isUniqueViolation` in `libs/db`, so data access turns a unique-constraint race into a domain error.
+- Sources API (LF-8): `GET /v1/sources` (newest first, cursor-paginated, with items in the last 30 days, the last fetch and its error per source), `POST /v1/sources` (add from a pasted URL) and `PATCH /v1/sources/:id` (weight 1–5, muted, name, topics). Authorised and scoped by `user_id`; another user's source answers 404; no feed answers 400 with the reason on `fieldErrors.url`; a feed already followed answers 409.
+- Feed detection for pasted URLs: RSS/Atom by content type or first tag, `<link rel="alternate">` on HTML pages, YouTube channels (`/channel/UC…`, `/@handle`, `/c/…`, `/user/…`) resolved to their `/feeds/videos.xml?channel_id=` feed, and Hacker News links to the front page source. Clear reasons when there is no feed.
+- An outbound HTTP client for detection that only reaches public addresses on ports 80 and 443, checked on the resolved addresses at connect time and at every redirect (SSRF guard), with one 8-second deadline for the whole detection (the pasted page and every feed it tries), at most 5 redirects and a 3 MB body cap.
+- Sources screen in the web app, replacing the placeholder: each source's type, host, weight, mute switch, item count, last fetch and fetch error; add by URL with errors next to the field; loading, empty and error states; "Show more sources" pages. Runs on the fixtures until the app is wired to the API.
 
 ### Changed
 
 - The API needs `DATABASE_URL` and refuses to start without it.
 - Validation failures from the API carry `fieldErrors` naming each refused field.
 - Auth.js sign-in logs carry the request id, and `/auth/*` responses now carry the `X-Request-Id` header like every other response.
+- `sourceStatsSchema.savedLast30Days` may be `null`, meaning saves are not counted yet (until interactions are stored), instead of forcing a made-up zero.
+- The web app's screens scroll inside the shell above the tab bar, so the bar never covers content.
 
 ### Removed
 

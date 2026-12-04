@@ -1,5 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expectNoAccessibilityViolations, finishOnboarding } from './journeys.js';
 
 /**
  * The critical journey on the LF-10 fixtures: first run, open on Today, swipe through
@@ -11,19 +11,6 @@ const FIXTURE_CARDS_LEFT = 3;
 
 /** Swipe distance in CSS pixels; well past the 48 px swipe threshold. */
 const SWIPE_PX = 160;
-
-async function finishOnboarding(page: Page) {
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'What do you want to get good at?' }),
-  ).toBeVisible();
-  for (const topic of ['Systems design', 'AI research', 'Databases']) {
-    await page.getByRole('button', { name: topic }).click();
-  }
-  await page.getByRole('button', { name: 'Continue to sources' }).click();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('radio', { name: '20 cards' }).check();
-  await page.getByRole('button', { name: 'Start reading' }).click();
-}
 
 /** Drags across the card with the pointer, the way a finger swipes. */
 async function swipe(page: Page, card: Locator, direction: 'up' | 'right' | 'left') {
@@ -41,13 +28,6 @@ async function swipe(page: Page, card: Locator, direction: 'up' | 'right' | 'lef
   await page.mouse.down();
   await page.mouse.move(endX, endY, { steps: 5 });
   await page.mouse.up();
-}
-
-async function expectNoAccessibilityViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(results.violations).toEqual([]);
 }
 
 test('first run, then open -> swipe through -> Done', async ({ page }) => {

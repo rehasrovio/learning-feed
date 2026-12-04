@@ -74,5 +74,7 @@ Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md Â
 - Idempotency keys on creates: a topic's name is unique per user, so a retried `POST /v1/topics` is answered `409` instead of creating a second topic. Resources without a natural key will need an `Idempotency-Key`.
 - A pooled Neon connection string for the API on Vercel (the `-pooler` host), chosen with the deploy in LF-9.
 - CORS: none configured, because the web app and API are planned on one origin (LF-9). An explicit allow-list is needed if that changes.
-- The web app reads only the LF-10 fixtures: the API-backed data source (LF-5 `GET /today`, LF-11 topics), sending queued actions to `POST /interactions`, refreshing the session through `/auth/session`, and saving onboarding choices and the Done reflection on the server all arrive with the API wiring. Until then those stay on the device.
+- Rate limits on `POST /v1/sources`: it is behind sign-in for one account, and each call makes at most a few outbound requests with an 8-second deadline. Needs a shared store once there is more than one user.
+- Postgres connections from serverless functions: the API opens a small `pg` pool per instance; Neon's pooled connection string (or its serverless driver) is the fix if connections run out once deployed (LF-9).
+- The web app reads only the LF-10 fixtures: the API-backed data source (LF-5 `GET /today`, LF-11 topics, LF-8 `/v1/sources`), sending queued actions to `POST /interactions`, refreshing the session through `/auth/session`, and saving onboarding choices and the Done reflection on the server all arrive with the API wiring. Until then those stay on the device.
 - Web performance budget and code splitting by route (the bundle is about 115 kB gzipped).

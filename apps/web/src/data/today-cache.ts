@@ -45,6 +45,9 @@ export function createTodayCache(store: KeyValueStore): TodayCache {
 export function withTodayCache(source: FeedSource, cache: TodayCache): FeedSource {
   return {
     getOnboardingOptions: (signal) => source.getOnboardingOptions(signal),
+    listSources: (query, signal) => source.listSources(query, signal),
+    addSource: (request) => source.addSource(request),
+    updateSource: (id, changes) => source.updateSource(id, changes),
     getToday: async (date, signal) => {
       try {
         const response = await source.getToday(date, signal);
