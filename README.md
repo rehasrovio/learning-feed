@@ -33,11 +33,11 @@ Nx caches results, so a second run of an unchanged project is instant.
 
 ## Layout
 
-| Path          | What                                          |
-| ------------- | --------------------------------------------- |
-| `apps/web`    | Installable web app (Vite + React)            |
-| `apps/api`    | HTTP API (Hono), deployed as Vercel functions |
-| `libs/shared` | zod schemas and types shared by the apps      |
+| Path          | What                                                                          |
+| ------------- | ----------------------------------------------------------------------------- |
+| `apps/web`    | Installable web app (Vite + React)                                            |
+| `apps/api`    | HTTP API (Hono), deployed as Vercel functions                                 |
+| `libs/shared` | zod schemas and types shared by the apps ([contracts](libs/shared/README.md)) |
 
 Apps may depend on libraries, never on each other; `libs/shared` depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
