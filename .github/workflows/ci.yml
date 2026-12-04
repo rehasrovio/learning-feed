@@ -33,6 +33,24 @@ jobs:
       - name: Dependency audit
         run: npm audit --audit-level=high
 
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: nrwl/nx-set-shas@v5
+      # Chromium only: the engine that installs PWAs on Android and desktop.
+      - run: npx playwright install --with-deps chromium
+      - run: npx nx affected -t e2e --outputStyle=static
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

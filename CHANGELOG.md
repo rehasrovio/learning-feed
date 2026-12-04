@@ -21,6 +21,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - GitHub Actions workflow `ingest.yml`: every three hours, migrates Neon and runs ingestion; skips with a notice until the `DATABASE_URL` secret is set.
 - `npm run db:migrate`, `npm run db:migrate:down` and `npm run ingest`.
 - Decision record `docs/decisions/0001-one-environment.md`.
+- Web app screens on the LF-10 fixtures (LF-7): first-run Onboarding (3 to 5 topics, starter sources, batch size 10/20/30, add to home screen), Today (one card at a time with source, topic, age and why it is here; Save, Skip, More like this, Open; swipe and keyboard controls; a progress bar that turns into Finish on the last card) and Done (read and saved counts, one optional reflection, two exits). Library and Sources tabs are labelled placeholders.
+- Installable PWA: web manifest, icons, and a Workbox service worker that precaches the app shell. Today's batch, progress through it, and every action are kept on the device, so the app opens instantly and works offline; actions wait in a bounded outbox with idempotency keys until the API can receive them.
+- A data-layer interface (`FeedSource`, TanStack Query hooks) with the fixtures as its only implementation, and a `SessionClient` interface for sliding the session later.
+- Playwright end-to-end journeys (open, swipe through, Done; offline; keyboard; dark mode) with axe accessibility checks, run in CI.
 
 ### Changed
 

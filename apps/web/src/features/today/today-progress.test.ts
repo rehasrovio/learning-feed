@@ -1,0 +1,130 @@
+import type { TodayCard } from '@learning-feed/shared';
+import { batchFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
+import { describe, expect, it } from 'vitest';
+import { createMemoryStore } from '../../platform/storage.js';
+import {
+  applyCommand,
+  isFinished,
+  loadProgress,
+  saveProgress,
+  startProgress,
+  summarise,
+  type TodayProgress,
+} from './today-progress.js';
+
+const batchId = batchFixtures.today.id;
+/** Five cards; the first is saved and the second skipped on the server. */
+const cards = todayResponseFixtures.ready.cards;
+const undecided: TodayCard[] = cards.map((card) => ({ ...card, decision: null }));
+
+function idOf(index: number): string {
+  const card = cards[index];
+  if (card === undefined) {
+    throw new Error(`No fixture card at index ${String(index)}`);
+  }
+  return card.item.id;
+}
+
+describe('startProgress', () => {
+  it('starts on the first card the user has not decided on', () => {
+    expect(startProgress(batchId, cards, null).cursor).toBe(2);
+  });
+
+  it('starts finished when every card is already decided', () => {
+    const decided: TodayCard[] = cards.map((card) => ({ ...card, decision: 'skip' }));
+
+    expect(isFinished(startProgress(batchId, decided, null), decided)).toBe(true);
+  });
+
+  it("continues from this device's stored progress for the same batch", () => {
+    const stored: TodayProgress = { batchId, cursor: 4, decisions: {}, seenItemIds: [] };
+
+    expect(startProgress(batchId, cards, stored).cursor).toBe(4);
+  });
+
+  it('ignores stored progress from another batch', () => {
+    const stored: TodayProgress = {
+      batchId: batchFixtures.fullTen.id,
+      cursor: 4,
+      decisions: {},
+      seenItemIds: [],
+    };
+
+    expect(startProgress(batchId, undecided, stored).cursor).toBe(0);
+  });
+});
+
+describe('applyCommand', () => {
+  const start = startProgress(batchId, undecided, null);
+
+  it('moves to the next card and counts the current one as read', () => {
+    const next = applyCommand(start, undecided, { type: 'next' });
+
+    expect(next.cursor).toBe(1);
+    expect(next.seenItemIds).toEqual([idOf(0)]);
+  });
+
+  it('moves back but never before the first card', () => {
+    const moved = applyCommand(start, undecided, { type: 'next' });
+
+    expect(applyCommand(moved, undecided, { type: 'previous' }).cursor).toBe(0);
+    expect(applyCommand(start, undecided, { type: 'previous' }).cursor).toBe(0);
+  });
+
+  it('records a decision on the current card and moves on', () => {
+    const saved = applyCommand(start, undecided, { type: 'decide', decision: 'save' });
+
+    expect(saved.decisions).toEqual({ [idOf(0)]: 'save' });
+    expect(saved.cursor).toBe(1);
+  });
+
+  it('finishes after the last card, and nothing moves past the end', () => {
+    const progress = undecided.reduce(
+      (reached) => applyCommand(reached, undecided, { type: 'next' }),
+      start,
+    );
+
+    expect(isFinished(progress, undecided)).toBe(true);
+    expect(applyCommand(progress, undecided, { type: 'next' })).toBe(progress);
+  });
+
+  it('finishes early on request', () => {
+    expect(isFinished(applyCommand(start, undecided, { type: 'finish' }), undecided)).toBe(true);
+  });
+});
+
+describe('summarise', () => {
+  it("counts cards read and saved, including the server's earlier decisions", () => {
+    let progress = startProgress(batchId, cards, null);
+    progress = applyCommand(progress, cards, { type: 'decide', decision: 'save' });
+    progress = applyCommand(progress, cards, { type: 'next' });
+
+    // Card 1 saved and card 2 skipped on the server; card 3 saved here; card 4 read.
+    expect(summarise(progress, cards)).toEqual({ read: 4, saved: 2 });
+  });
+
+  it('lets a decision made here replace the server one', () => {
+    const progress: TodayProgress = {
+      batchId,
+      cursor: 0,
+      decisions: { [idOf(0)]: 'skip' },
+      seenItemIds: [],
+    };
+
+    expect(summarise(progress, cards).saved).toBe(0);
+  });
+});
+
+describe('stored progress', () => {
+  it('survives a restart', () => {
+    const store = createMemoryStore();
+    const progress = applyCommand(startProgress(batchId, undecided, null), undecided, {
+      type: 'decide',
+      decision: 'skip',
+    });
+
+    saveProgress(store, progress);
+
+    expect(loadProgress(store)).toEqual(progress);
+  });
+});

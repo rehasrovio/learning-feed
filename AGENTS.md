@@ -24,7 +24,7 @@ If this section is missing, incomplete or wrong, fix it as part of your change. 
 
 | Path           | What                                                                                              | Nx tags                     |
 | -------------- | ------------------------------------------------------------------------------------------------- | --------------------------- |
-| `apps/web`     | Vite + React PWA                                                                                  | `type:app`, `scope:web`     |
+| `apps/web`     | Vite + React PWA (vite-plugin-pwa, TanStack Query); Playwright journeys in `apps/web/e2e`         | `type:app`, `scope:web`     |
 | `apps/api`     | Hono HTTP API, deployed as Vercel functions                                                       | `type:app`, `scope:api`     |
 | `apps/jobs`    | CLI for migrations and scheduled ingestion, run by GitHub Actions                                 | `type:app`, `scope:jobs`    |
 | `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers (`@learning-feed/db/testing`)     | `type:lib`, `scope:db`      |
@@ -37,19 +37,20 @@ Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`
 
 **Commands** (run from the repository root).
 
-| Task                                     | Command                                          |
-| ---------------------------------------- | ------------------------------------------------ |
-| Setup                                    | `npm ci` (also installs the pre-commit hook)     |
-| Develop the web app                      | `npx nx dev @learning-feed/web`                  |
-| Lint                                     | `npm run lint`                                   |
-| Format / check formatting                | `npm run format` / `npm run format:check`        |
-| Type check                               | `npm run typecheck`                              |
-| Test                                     | `npm test`                                       |
-| Build                                    | `npm run build`                                  |
-| Everything CI runs, for changed projects | `npm run affected`                               |
-| Secret scan                              | `npm run secrets:check`                          |
-| Migrations up / one step down (Neon)     | `npm run db:migrate` / `npm run db:migrate:down` |
-| Run ingestion once (Neon)                | `npm run ingest`                                 |
+| Task                                     | Command                                                 |
+| ---------------------------------------- | ------------------------------------------------------- |
+| Setup                                    | `npm ci` (also installs the pre-commit hook)            |
+| Develop the web app                      | `npx nx dev @learning-feed/web`                         |
+| Lint                                     | `npm run lint`                                          |
+| Format / check formatting                | `npm run format` / `npm run format:check`               |
+| Type check                               | `npm run typecheck`                                     |
+| Test                                     | `npm test`                                              |
+| Build                                    | `npm run build`                                         |
+| End-to-end (Playwright, builds first)    | `npm run e2e` (once: `npx playwright install chromium`) |
+| Everything CI runs, for changed projects | `npm run affected`                                      |
+| Secret scan                              | `npm run secrets:check`                                 |
+| Migrations up / one step down (Neon)     | `npm run db:migrate` / `npm run db:migrate:down`        |
+| Run ingestion once (Neon)                | `npm run ingest`                                        |
 
 **Configuration.** Every variable is listed with placeholders in `.env.example`. The jobs validate `DATABASE_URL` at startup and refuse to run without it. The API validates its own (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) with zod at startup and refuses to start without them. Every API route except `/health` and `/auth/*` requires the allowed user's session; handlers read the caller from `context.var.identity` and scope every query by it.
 

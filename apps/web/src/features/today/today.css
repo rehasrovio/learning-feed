@@ -1,0 +1,293 @@
+.today {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: var(--content-max-width);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 20px var(--space-gutter) 12px;
+}
+
+.today-header {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.today-header__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.today-header__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.today-header__date {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.today-header__title {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.today-header__focus {
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+.today-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+}
+
+.today-progress__track {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-track);
+  overflow: hidden;
+}
+
+.today-progress__fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-accent);
+  transition: width 0.3s ease;
+}
+
+.today-progress__label {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.today-progress__finish {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-strong);
+  color: var(--color-on-strong);
+  font: 600 0.875rem var(--font-ui);
+  cursor: pointer;
+}
+
+.today__stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.today__nav {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+  z-index: 1;
+}
+
+.today__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.today__step svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.today__step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.today-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 24rem;
+  padding: 22px 22px 18px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow:
+    0 1px 2px rgb(23 25 28 / 6%),
+    0 8px 24px rgb(23 25 28 / 6%);
+  overflow: auto;
+  /* Swipes are read by the card itself; the page must not scroll or refresh under them. */
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.today-card__kind {
+  padding-right: 96px;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 44px;
+}
+
+.today-card__thumbnail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 168px;
+  border-radius: 12px;
+  background: var(--color-thumb);
+}
+
+.today-card__duration {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--color-strong);
+  color: var(--color-on-strong);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.today-card__title {
+  font-family: var(--font-reading);
+  font-size: 1.5625rem;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.today-card__title a {
+  text-decoration: none;
+}
+
+.today-card__title a:hover {
+  text-decoration: underline;
+}
+
+.today-card__author {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.today-card__summary {
+  font-family: var(--font-reading);
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+
+.today-card__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-divider);
+  font-size: 0.8125rem;
+}
+
+.today-card__origin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.today-card__source {
+  font-weight: 600;
+}
+
+.today-card__age,
+.today-card__why {
+  color: var(--color-text-muted);
+}
+
+.today__actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.today__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 500 0.8125rem / 1.2 var(--font-ui);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.today__action--save {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 600;
+}
+
+.today__hint {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* Keyboard hints are noise on touch-only devices. */
+@media (hover: none) and (pointer: coarse) {
+  .today__hint {
+    display: none;
+  }
+}
+
+.today__hint kbd {
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+
+.today__notice {
+  min-height: 1.5em;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}

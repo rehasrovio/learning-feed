@@ -1,6 +1,8 @@
 node_modules
 dist
 coverage
+test-results
+playwright-report
 .nx
 package-lock.json
 # Recorded source responses: kept byte-for-byte as the sources serve them.

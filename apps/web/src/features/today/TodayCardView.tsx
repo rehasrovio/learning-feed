@@ -1,0 +1,110 @@
+import type { TodayCard } from '@learning-feed/shared';
+import { useRef, type PointerEvent } from 'react';
+import {
+  formatAge,
+  formatCardKind,
+  formatDuration,
+  formatDurationInWords,
+} from '../../platform/format.js';
+import { intentFromGesture, type CardIntent } from './card-input.js';
+
+interface TodayCardViewProps {
+  card: TodayCard;
+  now: Date;
+  onIntent: (intent: CardIntent) => void;
+  /** Called when the title link is followed, so the open is recorded once. */
+  onOpenLink: () => void;
+}
+
+interface PointerStart {
+  pointerId: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * One full-width card. Swipes and taps on it become intents; the title is also a real
+ * link so keyboard and screen-reader users open it the usual way.
+ */
+export function TodayCardView({ card, now, onIntent, onOpenLink }: TodayCardViewProps) {
+  const start = useRef<PointerStart | null>(null);
+  const titleId = `card-title-${card.item.id}`;
+  const age = formatAge(card.item.publishedAt, now);
+
+  function handlePointerDown(event: PointerEvent<HTMLElement>) {
+    start.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function handlePointerUp(event: PointerEvent<HTMLElement>) {
+    const begin = start.current;
+    start.current = null;
+    if (begin?.pointerId !== event.pointerId) {
+      return;
+    }
+    const intent = intentFromGesture(event.clientX - begin.x, event.clientY - begin.y);
+    // A tap on the title link or a control is handled by that element itself.
+    const onControl = event.target instanceof Element && event.target.closest('a, button');
+    if (intent === null || (intent === 'open' && onControl !== null)) {
+      return;
+    }
+    onIntent(intent);
+  }
+
+  return (
+    <article
+      className="today-card"
+      aria-labelledby={titleId}
+      onPointerDown={handlePointerDown}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={() => {
+        start.current = null;
+      }}
+    >
+      <p className="today-card__kind">{formatCardKind(card.kind)}</p>
+
+      {card.kind === 'video' ? (
+        <VideoThumbnail durationSeconds={card.item.durationSeconds} />
+      ) : null}
+
+      <h2 className="today-card__title" id={titleId}>
+        <a href={card.item.url} target="_blank" rel="noopener noreferrer" onClick={onOpenLink}>
+          {card.item.title}
+        </a>
+      </h2>
+      {card.item.author === null ? null : <p className="today-card__author">{card.item.author}</p>}
+      {card.summary === null ? null : <p className="today-card__summary">{card.summary}</p>}
+
+      <footer className="today-card__footer">
+        <div className="today-card__origin">
+          <span className="today-card__source">{card.source.name}</span>
+          {card.topic === null ? null : <span className="chip">{card.topic.name}</span>}
+          {age === null || card.item.publishedAt === null ? null : (
+            <time className="today-card__age" dateTime={card.item.publishedAt}>
+              {age}
+            </time>
+          )}
+        </div>
+        <p className="today-card__why">Why it&apos;s here: {card.reason.label}</p>
+      </footer>
+    </article>
+  );
+}
+
+function VideoThumbnail({ durationSeconds }: { durationSeconds: number | null }) {
+  return (
+    <div className="today-card__thumbnail">
+      <svg aria-hidden="true" width="48" height="48" viewBox="0 0 48 48">
+        <circle cx="24" cy="24" r="22" fill="var(--color-surface)" />
+        <path d="M20 16l12 8-12 8z" fill="var(--color-text)" />
+      </svg>
+      {durationSeconds === null ? (
+        <span className="visually-hidden">Video</span>
+      ) : (
+        <span className="today-card__duration">
+          <span aria-hidden="true">{formatDuration(durationSeconds)}</span>
+          <span className="visually-hidden">Video, {formatDurationInWords(durationSeconds)}</span>
+        </span>
+      )}
+    </div>
+  );
+}

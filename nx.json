@@ -7,7 +7,8 @@
     "production": [
       "default",
       "!{projectRoot}/**/*.test.{ts,tsx}",
-      "!{projectRoot}/vitest.config.ts"
+      "!{projectRoot}/vitest.config.ts",
+      "!{projectRoot}/e2e/**/*"
     ],
     "sharedGlobals": [
       "{workspaceRoot}/tsconfig.base.json",
@@ -28,6 +29,11 @@
       "dependsOn": ["^build"],
       "inputs": ["production", "^production"],
       "outputs": ["{projectRoot}/dist"]
+    },
+    "e2e": {
+      "cache": true,
+      "dependsOn": ["build"],
+      "inputs": ["default", "^production"]
     }
   }
 }
