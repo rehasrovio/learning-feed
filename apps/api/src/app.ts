@@ -1,20 +1,37 @@
 import { Auth } from '@auth/core';
+import { createPostgresDatabase, type Database } from '@learning-feed/db';
 import { REQUEST_ID_MAX_CHARS, type HealthResponse } from '@learning-feed/shared';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { requestId } from 'hono/request-id';
+import type { Kysely } from 'kysely';
 import { AUTH_BASE_PATH, buildAuthConfig } from './auth/auth-config.js';
 import { meHandler } from './auth/me-route.js';
 import { requireSession } from './auth/require-session.js';
 import { loadConfig, type ApiConfig } from './config/config.js';
-import type { AppEnv } from './http/app-env.js';
-import { createErrorHandler, notFoundHandler } from './http/errors.js';
+import type { AppEnv, UserEnv } from './http/app-env.js';
+import { ApiError, createErrorHandler, notFoundHandler } from './http/errors.js';
 import { stdoutLogger, withFields, type Logger } from './observability/logger.js';
+import { topicsRoutes } from './topics/topics-routes.js';
+import { createTopicsService } from './topics/topics-service.js';
+import { createTopicsStore } from './topics/topics-store.js';
+import { requireUser } from './users/require-user.js';
+import { createUsersStore } from './users/users-store.js';
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
+
+/**
+ * Largest request body the data routes accept. Their JSON bodies are a few hundred bytes
+ * (a topic name is at most 60 characters); 16 KiB leaves room for later resources while
+ * refusing anything that is clearly not a real request (AGENTS.md §10).
+ */
+export const REQUEST_BODY_MAX_BYTES = 16 * 1024;
 
 export interface AppDependencies {
   readonly config: ApiConfig;
   readonly logger: Logger;
+  /** The database (Neon in production, PGlite in tests). */
+  readonly db: Kysely<Database>;
   /** Replaces the network for calls to Google; only tests set it. */
   readonly googleFetch?: typeof fetch;
 }
@@ -24,7 +41,8 @@ export interface AppDependencies {
  * (Vercel functions, a local Node server) get their own instance.
  *
  * Public: `/health` and the Auth.js routes under `/auth`. Every other path,
- * including unknown ones, needs the allowed user's session.
+ * including unknown ones, needs the allowed user's session. The data routes live under
+ * `/v1` and act on the signed-in user's own rows only.
  */
 export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -62,6 +80,8 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
 
   app.get('/me', meHandler);
 
+  app.route('/v1', dataRoutes(dependencies));
+
   app.notFound(notFoundHandler);
   app.onError(createErrorHandler(dependencies.logger));
 
@@ -75,5 +95,33 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
 export function createAppFromEnvironment(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): Hono<AppEnv> {
-  return createApp({ config: loadConfig(environment), logger: stdoutLogger });
+  const config = loadConfig(environment);
+  return createApp({
+    config,
+    logger: stdoutLogger,
+    db: createPostgresDatabase(config.databaseUrl),
+  });
+}
+
+/**
+ * The versioned data routes. Each request has a size limit, and its session is resolved
+ * to the caller's `users` row, whose id scopes every query below.
+ */
+function dataRoutes({ db, logger }: AppDependencies): Hono<UserEnv> {
+  const v1 = new Hono<UserEnv>();
+  v1.use(
+    bodyLimit({
+      maxSize: REQUEST_BODY_MAX_BYTES,
+      onError: () => {
+        throw new ApiError(
+          'payload_too_large',
+          `The request body is larger than ${String(REQUEST_BODY_MAX_BYTES)} bytes.`,
+        );
+      },
+    }),
+  );
+  v1.use(requireUser(createUsersStore(db)));
+
+  v1.route('/topics', topicsRoutes({ topics: createTopicsService(createTopicsStore(db)), logger }));
+  return v1;
 }

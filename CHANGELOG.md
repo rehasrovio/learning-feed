@@ -27,9 +27,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Enrichment (LF-4): migration `20261204160000_item_enrichments` adds `item_enrichments` (one summary and up to 8 tags per item, `ai` or `extractive`, the model named for `ai`) and `enrichment_quarantine` (model answers that failed validation, with a reason). The `enrich` jobs command pre-ranks each user's unenriched items from the last 72 hours with the batch score from `libs/ranking`, takes up to 15 per run and 60 per day, and asks Gemini (`GEMINI_MODEL`, default `gemini-3.8-flash`, through the Interactions API with a timeout, bounded retries on 429/5xx with backoff, and paced requests) for a two-sentence summary and tags, preferring the user's topic names. Answers are validated against the shared Enrichment schema; an invalid one is quarantined and the item gets the extractive fallback (the feed's first sentences and its categories). A used-up quota switches the rest of the run to the fallback without failing it; an unavailable model leaves the rest for the next run; a refused key or model fails the run. Each item is enriched once.
 - GitHub Actions workflow `enrich.yml`: every three hours, migrates Neon and runs enrichment; skips with a notice until both the `DATABASE_URL` and `GEMINI_API_KEY` secrets are set. `npm run enrich`; `GEMINI_API_KEY` and `GEMINI_MODEL` in `.env.example`.
 - Playwright end-to-end journeys (open, swipe through, Done; offline; keyboard; dark mode) with axe accessibility checks, run in CI.
+- Topics API (LF-11), the first data routes, under the versioned prefix `/v1`: `GET /v1/topics` (paginated with an opaque keyset cursor, name order ignoring case), `POST /v1/topics` (name and optional `freshnessHalfLifeHours`, default 48) and `PATCH /v1/topics/:id` (rename). Names are unique per user ignoring case; a taken name is answered `409 conflict`, an unknown or another user's topic `404`. Bodies over 16 KiB are refused with `413`.
+- Topics API bodies in `libs/shared` (`topicViewSchema`, `listTopicsQuerySchema`, `listTopicsResponseSchema`, `createTopicRequestSchema`, `updateTopicRequestSchema` and their responses) with fixtures.
+- The API resolves the signed-in email to its `users` row, creating it on the first authorised request to a data route, and scopes every query by that user's id.
+- `isUniqueViolation` in `libs/db`, so data access turns a unique-constraint race into a domain error.
 
 ### Changed
 
+- The API needs `DATABASE_URL` and refuses to start without it.
+- Validation failures from the API carry `fieldErrors` naming each refused field.
 - Auth.js sign-in logs carry the request id, and `/auth/*` responses now carry the `X-Request-Id` header like every other response.
 
 ### Removed

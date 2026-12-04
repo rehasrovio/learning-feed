@@ -18,7 +18,7 @@ Fixtures live behind their own entry point so they stay out of production bundle
 | `src/common`       | ids (UUID), UTC timestamps, local dates, http(s) URLs, the pagination convention           |
 | `src/auth`         | `GET /me` body: the signed-in email                                                        |
 | `src/api`          | the one error response shape (`type`, `message`, `requestId`, optional `fieldErrors`)      |
-| `src/topics`       | `Topic`, with `freshnessHalfLifeHours` for ranking                                         |
+| `src/topics`       | `Topic`, with `freshnessHalfLifeHours` for ranking, and the Topics API bodies              |
 | `src/sources`      | `Source` (`rss` / `youtube` / `hn`, weight, muted) and the Sources API bodies              |
 | `src/items`        | `Item`, with its `dedupeKey` and the raw payload kept as received                          |
 | `src/enrichment`   | `Enrichment`: summary, tags, and whether the AI or the extractive fallback wrote it        |

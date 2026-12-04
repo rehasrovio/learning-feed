@@ -1,5 +1,8 @@
+import type { Database } from '@learning-feed/db';
+import { createTestDatabase } from '@learning-feed/db/testing';
 import { meResponseSchema } from '@learning-feed/shared';
-import { describe, expect, it } from 'vitest';
+import type { Kysely } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import {
   ALLOWED_EMAIL,
@@ -12,6 +15,16 @@ import {
 import { SESSION_COOKIE_NAME, SESSION_MAX_AGE_SECONDS } from './auth-config.js';
 import { createFakeGoogle, type FakeGoogleProfile } from './fake-google.js';
 
+let db: Kysely<Database>;
+
+beforeAll(async () => {
+  db = await createTestDatabase();
+});
+
+afterAll(async () => {
+  await db.destroy();
+});
+
 /**
  * Runs Google sign-in end to end against a fake Google: CSRF token, sign-in
  * redirect, then the OAuth callback. Returns the callback response and the
@@ -20,7 +33,7 @@ import { createFakeGoogle, type FakeGoogleProfile } from './fake-google.js';
 async function signInWithGoogle(profile: FakeGoogleProfile) {
   const google = createFakeGoogle(profile);
   const logger = createCapturingLogger();
-  const app = createApp({ config: testConfig, logger, googleFetch: google.fetch });
+  const app = createApp({ config: testConfig, logger, db, googleFetch: google.fetch });
   const jar = new CookieJar();
 
   const csrfResponse = await app.request(`${API_ORIGIN}/auth/csrf`);

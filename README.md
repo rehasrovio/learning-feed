@@ -70,8 +70,9 @@ Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md Â
 - A quarantine table for rejected feed entries; today they are counted on the fetch record and logged with the reason.
 - Alerting on ingestion: a run where every source fails exits non-zero, so GitHub's failed-workflow email is the alert for now.
 - Coverage thresholds.
-- Rate limits on the public `/auth/*` routes (only one account can ever sign in; Auth.js' CSRF, state and PKCE checks already apply).
+- Rate limits on the public `/auth/*` routes (only one account can ever sign in; Auth.js' CSRF, state and PKCE checks already apply) and on the signed `/v1` routes (only the one allowed account reaches them; request bodies are capped at 16 KiB).
+- Idempotency keys on creates: a topic's name is unique per user, so a retried `POST /v1/topics` is answered `409` instead of creating a second topic. Resources without a natural key will need an `Idempotency-Key`.
+- A pooled Neon connection string for the API on Vercel (the `-pooler` host), chosen with the deploy in LF-9.
 - CORS: none configured, because the web app and API are planned on one origin (LF-9). An explicit allow-list is needed if that changes.
-- Resolving the session email to a `user_id`: the `users` table exists (LF-3); the API resolves it once its first route reads the database. Until then handlers get the email as the identity.
 - The web app reads only the LF-10 fixtures: the API-backed data source (LF-5 `GET /today`, LF-11 topics), sending queued actions to `POST /interactions`, refreshing the session through `/auth/session`, and saving onboarding choices and the Done reflection on the server all arrive with the API wiring. Until then those stay on the device.
 - Web performance budget and code splitting by route (the bundle is about 115 kB gzipped).

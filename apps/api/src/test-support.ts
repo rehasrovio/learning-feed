@@ -18,6 +18,8 @@ export const testConfig: ApiConfig = {
     googleClientSecret: 'test-google-client-secret',
     allowedEmail: ALLOWED_EMAIL,
   },
+  // Never connected to: tests pass a PGlite database to `createApp` instead.
+  databaseUrl: 'postgresql://localhost/learning_feed_test',
 };
 
 export interface LogEntry {

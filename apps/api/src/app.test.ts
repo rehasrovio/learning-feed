@@ -3,7 +3,10 @@ import {
   apiErrorResponseSchema,
   healthResponseSchema,
 } from '@learning-feed/shared';
-import { describe, expect, it } from 'vitest';
+import type { Database } from '@learning-feed/db';
+import { createTestDatabase } from '@learning-feed/db/testing';
+import type { Kysely } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp, createAppFromEnvironment } from './app.js';
 import { ConfigError } from './config/config.js';
 import {
@@ -14,9 +17,19 @@ import {
   testConfig,
 } from './test-support.js';
 
+let db: Kysely<Database>;
+
+beforeAll(async () => {
+  db = await createTestDatabase();
+});
+
+afterAll(async () => {
+  await db.destroy();
+});
+
 function buildApp() {
   const logger = createCapturingLogger();
-  return { app: createApp({ config: testConfig, logger }), logger };
+  return { app: createApp({ config: testConfig, logger, db }), logger };
 }
 
 async function errorBody(response: Response) {
@@ -135,14 +148,27 @@ describe('createAppFromEnvironment', () => {
     expect(() => createAppFromEnvironment({})).toThrow(ConfigError);
   });
 
+  it('refuses to start without a database URL', () => {
+    expect(() =>
+      createAppFromEnvironment({
+        AUTH_SECRET: testConfig.auth.secret,
+        AUTH_GOOGLE_ID: testConfig.auth.googleClientId,
+        AUTH_GOOGLE_SECRET: testConfig.auth.googleClientSecret,
+        ALLOWED_EMAIL,
+      }),
+    ).toThrow(/DATABASE_URL/);
+  });
+
   it('starts with a valid environment', async () => {
     const app = createAppFromEnvironment({
       AUTH_SECRET: testConfig.auth.secret,
       AUTH_GOOGLE_ID: testConfig.auth.googleClientId,
       AUTH_GOOGLE_SECRET: testConfig.auth.googleClientSecret,
       ALLOWED_EMAIL,
+      DATABASE_URL: testConfig.databaseUrl,
     });
 
+    // `/health` never touches the database, so nothing connects to it here.
     expect((await app.request('/health')).status).toBe(200);
   });
 });

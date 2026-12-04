@@ -31,7 +31,7 @@ If this section is missing, incomplete or wrong, fix it as part of your change. 
 | `libs/shared`  | zod schemas, the types derived from them, and example fixtures (`@learning-feed/shared/fixtures`) | `type:lib`, `scope:shared`  |
 | `libs/ranking` | pure scoring and daily batch selection                                                            | `type:lib`, `scope:ranking` |
 
-Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:jobs` may use `scope:db`, `scope:ranking` and `scope:shared`, `scope:db` and `scope:ranking` depend only on `scope:shared`, and `scope:shared` depends on nothing else.
+Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:api` may use `scope:db` and `scope:shared`, `scope:jobs` may use `scope:db`, `scope:ranking` and `scope:shared`, `scope:db` and `scope:ranking` depend only on `scope:shared`, and `scope:shared` depends on nothing else.
 
 **One environment** ([decision 0001](docs/decisions/0001-one-environment.md)). Neon is the only database; there is no local database and no Docker. Tests that need Postgres use PGlite through `createTestDatabase()` from `@learning-feed/db/testing`.
 
@@ -53,7 +53,7 @@ Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`
 | Run ingestion once (Neon)                | `npm run ingest`                                        |
 | Run enrichment once (Neon, Gemini)       | `npm run enrich`                                        |
 
-**Configuration.** Every variable is listed with placeholders in `.env.example`. The jobs validate `DATABASE_URL` at startup and refuse to run without it; `enrich` also needs `GEMINI_API_KEY` (and takes an optional `GEMINI_MODEL`). The API validates its own (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) with zod at startup and refuses to start without them. Every API route except `/health` and `/auth/*` requires the allowed user's session; handlers read the caller from `context.var.identity` and scope every query by it.
+**Configuration.** Every variable is listed with placeholders in `.env.example`. The jobs validate `DATABASE_URL` at startup and refuse to run without it; `enrich` also needs `GEMINI_API_KEY` (and takes an optional `GEMINI_MODEL`). The API validates its own (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`, `DATABASE_URL`) with zod at startup and refuses to start without them. Every API route except `/health` and `/auth/*` requires the allowed user's session. Data routes live under `/v1`, get the caller's `users` row as `context.var.user` and scope every query by its id; new ones follow "How a data route is built" in `apps/api/README.md`.
 
 **Hosting.** Neon free Postgres. GitHub Actions schedules run the jobs (`.github/workflows/ingest.yml` and `.github/workflows/enrich.yml`, every three hours; they need the `DATABASE_URL` repository secret, and enrichment also `GEMINI_API_KEY`). Gemini free tier (Interactions API) for summaries. Planned: Vercel Hobby for the web app and API (LF-9), a daily batch schedule.
 
