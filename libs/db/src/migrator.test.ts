@@ -6,6 +6,8 @@ import type { Database } from './schema.js';
 import { createTestDatabase } from './testing/index.js';
 
 const APPLICATION_TABLES = [
+  'enrichment_quarantine',
+  'item_enrichments',
   'item_topics',
   'items',
   'source_fetches',
@@ -14,6 +16,11 @@ const APPLICATION_TABLES = [
   'topics',
   'users',
 ];
+
+/** What the first migration creates, so reverting the second leaves exactly these. */
+const INITIAL_SCHEMA_TABLES = APPLICATION_TABLES.filter(
+  (table) => table !== 'enrichment_quarantine' && table !== 'item_enrichments',
+);
 
 async function tableNames(db: Kysely<Database>): Promise<string[]> {
   const { rows } = await sql<{ table_name: string }>`
@@ -43,7 +50,10 @@ describe('migrations', () => {
 
     const steps = await migrateToLatest(db);
 
-    expect(steps).toEqual([{ migrationName: '20261204120000_initial_schema', direction: 'Up' }]);
+    expect(steps).toEqual([
+      { migrationName: '20261204120000_initial_schema', direction: 'Up' },
+      { migrationName: '20261204160000_item_enrichments', direction: 'Up' },
+    ]);
     expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
   });
 
@@ -54,11 +64,15 @@ describe('migrations', () => {
     expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
   });
 
-  it('roll back down to an empty database and come back up again', async () => {
+  it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
 
-    const downSteps = await migrateDown(db);
-    expect(downSteps).toEqual([
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261204160000_item_enrichments', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(INITIAL_SCHEMA_TABLES);
+
+    expect(await migrateDown(db)).toEqual([
       { migrationName: '20261204120000_initial_schema', direction: 'Down' },
     ]);
     expect(await tableNames(db)).toEqual([]);

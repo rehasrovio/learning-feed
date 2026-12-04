@@ -26,12 +26,12 @@ If this section is missing, incomplete or wrong, fix it as part of your change. 
 | -------------- | ------------------------------------------------------------------------------------------------- | --------------------------- |
 | `apps/web`     | Vite + React PWA (vite-plugin-pwa, TanStack Query); Playwright journeys in `apps/web/e2e`         | `type:app`, `scope:web`     |
 | `apps/api`     | Hono HTTP API, deployed as Vercel functions                                                       | `type:app`, `scope:api`     |
-| `apps/jobs`    | CLI for migrations and scheduled ingestion, run by GitHub Actions                                 | `type:app`, `scope:jobs`    |
+| `apps/jobs`    | CLI for migrations, scheduled ingestion and enrichment, run by GitHub Actions                     | `type:app`, `scope:jobs`    |
 | `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers (`@learning-feed/db/testing`)     | `type:lib`, `scope:db`      |
 | `libs/shared`  | zod schemas, the types derived from them, and example fixtures (`@learning-feed/shared/fixtures`) | `type:lib`, `scope:shared`  |
 | `libs/ranking` | pure scoring and daily batch selection                                                            | `type:lib`, `scope:ranking` |
 
-Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:jobs` may use `scope:db` and `scope:shared`, `scope:db` and `scope:ranking` depend only on `scope:shared`, and `scope:shared` depends on nothing else.
+Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:jobs` may use `scope:db`, `scope:ranking` and `scope:shared`, `scope:db` and `scope:ranking` depend only on `scope:shared`, and `scope:shared` depends on nothing else.
 
 **One environment** ([decision 0001](docs/decisions/0001-one-environment.md)). Neon is the only database; there is no local database and no Docker. Tests that need Postgres use PGlite through `createTestDatabase()` from `@learning-feed/db/testing`.
 
@@ -51,12 +51,13 @@ Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`
 | Secret scan                              | `npm run secrets:check`                                 |
 | Migrations up / one step down (Neon)     | `npm run db:migrate` / `npm run db:migrate:down`        |
 | Run ingestion once (Neon)                | `npm run ingest`                                        |
+| Run enrichment once (Neon, Gemini)       | `npm run enrich`                                        |
 
-**Configuration.** Every variable is listed with placeholders in `.env.example`. The jobs validate `DATABASE_URL` at startup and refuse to run without it. The API validates its own (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) with zod at startup and refuses to start without them. Every API route except `/health` and `/auth/*` requires the allowed user's session; handlers read the caller from `context.var.identity` and scope every query by it.
+**Configuration.** Every variable is listed with placeholders in `.env.example`. The jobs validate `DATABASE_URL` at startup and refuse to run without it; `enrich` also needs `GEMINI_API_KEY` (and takes an optional `GEMINI_MODEL`). The API validates its own (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) with zod at startup and refuses to start without them. Every API route except `/health` and `/auth/*` requires the allowed user's session; handlers read the caller from `context.var.identity` and scope every query by it.
 
-**Hosting.** Neon free Postgres. GitHub Actions schedules run the jobs (`.github/workflows/ingest.yml`, every three hours; it needs the `DATABASE_URL` repository secret). Planned: Vercel Hobby for the web app and API (LF-9), a daily batch schedule, Gemini free tier for summaries.
+**Hosting.** Neon free Postgres. GitHub Actions schedules run the jobs (`.github/workflows/ingest.yml` and `.github/workflows/enrich.yml`, every three hours; they need the `DATABASE_URL` repository secret, and enrichment also `GEMINI_API_KEY`). Gemini free tier (Interactions API) for summaries. Planned: Vercel Hobby for the web app and API (LF-9), a daily batch schedule.
 
-**Migrations.** `libs/db/src/migrations/<UTC timestamp>_<what>.ts`, each with `up` and `down`, registered in `libs/db/src/migrations/index.ts`. Never edit one that has run against Neon. The scheduled workflow applies pending migrations before ingesting.
+**Migrations.** `libs/db/src/migrations/<UTC timestamp>_<what>.ts`, each with `up` and `down`, registered in `libs/db/src/migrations/index.ts`. Never edit one that has run against Neon. The scheduled workflows apply pending migrations before ingesting or enriching.
 
 ---
 

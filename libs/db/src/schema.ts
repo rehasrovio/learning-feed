@@ -119,6 +119,52 @@ export interface SourceFetchesTable {
   failure_message: string | null;
 }
 
+/** How a summary was made, as in `enrichmentMethodSchema` (libs/shared). */
+export type EnrichmentMethodColumn = 'ai' | 'extractive';
+
+/**
+ * The summary and topic tags of one item (LF-4); at most one row per item. `model` is set
+ * for `ai` and `null` for `extractive`.
+ */
+export interface ItemEnrichmentsTable {
+  item_id: string;
+  user_id: string;
+  summary: string;
+  /** Already normalised by `tagSchema` (trimmed, lower-cased); at most 8. */
+  tags: Defaulted<string[]>;
+  method: EnrichmentMethodColumn;
+  model: string | null;
+  created_at: DefaultedTimestamp;
+}
+
+/**
+ * Why a model answer was quarantined. Kept in step with the check constraint on
+ * `enrichment_quarantine`.
+ * - `empty_answer`: the model returned no text;
+ * - `not_json`: the text is not JSON;
+ * - `schema_mismatch`: JSON, but not a valid summary and tags.
+ */
+export const QUARANTINE_REASONS = ['empty_answer', 'not_json', 'schema_mismatch'] as const;
+export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
+
+/** Longest `detail` and `raw_output` stored; longer values are cut. */
+export const QUARANTINE_DETAIL_MAX_CHARS = 1000;
+export const QUARANTINE_RAW_OUTPUT_MAX_CHARS = 10_000;
+
+/** A model answer that failed validation, kept for diagnosis (LF-4). */
+export interface EnrichmentQuarantineTable {
+  id: string;
+  user_id: string;
+  item_id: string;
+  model: string;
+  reason: QuarantineReason;
+  /** What exactly was wrong, for a person to read. */
+  detail: string;
+  /** The answer as received. */
+  raw_output: string;
+  created_at: DefaultedTimestamp;
+}
+
 export interface Database {
   users: UsersTable;
   topics: TopicsTable;
@@ -127,6 +173,8 @@ export interface Database {
   items: ItemsTable;
   item_topics: ItemTopicsTable;
   source_fetches: SourceFetchesTable;
+  item_enrichments: ItemEnrichmentsTable;
+  enrichment_quarantine: EnrichmentQuarantineTable;
 }
 
 export type UserRow = Selectable<UsersTable>;
@@ -135,3 +183,7 @@ export type ItemRow = Selectable<ItemsTable>;
 export type NewItemRow = Insertable<ItemsTable>;
 export type SourceFetchRow = Selectable<SourceFetchesTable>;
 export type NewSourceFetchRow = Insertable<SourceFetchesTable>;
+export type ItemEnrichmentRow = Selectable<ItemEnrichmentsTable>;
+export type NewItemEnrichmentRow = Insertable<ItemEnrichmentsTable>;
+export type EnrichmentQuarantineRow = Selectable<EnrichmentQuarantineTable>;
+export type NewEnrichmentQuarantineRow = Insertable<EnrichmentQuarantineTable>;

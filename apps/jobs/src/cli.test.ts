@@ -3,6 +3,8 @@ import type { Database } from '@learning-feed/db';
 import { Kysely, PGliteDialect } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCli, type CliDependencies } from './cli.js';
+import { SummarizerError } from './enrichment/summarizer.js';
+import { answer, fakeSummarizer } from './enrichment/testing/fake-summarizer.js';
 import { createHttpClient } from './http/http-client.js';
 import { createFetchers } from './ingestion/fetchers/fetchers.js';
 import type { LogFields, LogLevel } from './observability/logger.js';
@@ -10,6 +12,8 @@ import { recordedFetch } from './testing/recorded-fetch.js';
 
 const DATABASE_URL = 'postgres://jobs@db.example.test/learning_feed';
 const FEED_URL = 'https://engineering.example.com/feed.xml';
+/** A made-up key, built at runtime so the secret scanner does not flag a literal. */
+const GEMINI_API_KEY = ['test', 'key', 'x'.repeat(30)].join('-');
 
 /**
  * Each command closes its database when done, as it must in production. The tests keep
@@ -67,6 +71,7 @@ describe('jobs CLI', () => {
             sleep: () => Promise.resolve(),
           }),
         ),
+      createSummarizer: () => fakeSummarizer([answer('A short summary.', ['queues'])]),
       signal: new AbortController().signal,
       ...overrides,
     };
@@ -105,7 +110,7 @@ describe('jobs CLI', () => {
 
   it('migrates up, does nothing on a rerun, and migrates back down', async () => {
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
-    expect(await tableCount()).toBe(7);
+    expect(await tableCount()).toBe(9);
     expect(openedUrls).toEqual([DATABASE_URL]);
 
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
@@ -115,6 +120,8 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(7);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(0);
   });
@@ -141,5 +148,86 @@ describe('jobs CLI', () => {
   it('logs and fails when the database is not migrated', async () => {
     await expect(runCli(['ingest'], dependencies())).resolves.toBe(1);
     expect(logs.at(-1)).toMatchObject({ level: 'error', event: 'jobs.failed' });
+  });
+
+  describe('enrich', () => {
+    const enrichEnvironment = { DATABASE_URL, GEMINI_API_KEY, GEMINI_MODEL: 'gemini-3.8-flash' };
+
+    async function countRows(table: 'items' | 'item_enrichments'): Promise<number> {
+      const { rows } = await pglite.query<{ count: number }>(
+        `SELECT count(*)::int AS count FROM ${table}`,
+      );
+      return rows[0]?.count ?? 0;
+    }
+
+    it('refuses to start without GEMINI_API_KEY, naming it, without touching the database', async () => {
+      await expect(
+        runCli(['enrich'], dependencies({ environment: { DATABASE_URL } })),
+      ).resolves.toBe(2);
+      expect(openedUrls).toEqual([]);
+      expect(logs[0]).toMatchObject({ event: 'jobs.config_invalid' });
+      expect(String(logs[0]?.fields['issues'])).toContain('GEMINI_API_KEY');
+    });
+
+    it('enriches the ingested items with the configured model and succeeds', async () => {
+      const models: string[] = [];
+      await runCli(['migrate'], dependencies());
+      await addFeedSource(FEED_URL);
+      await runCli(['ingest'], dependencies());
+
+      await expect(
+        runCli(
+          ['enrich'],
+          dependencies({
+            environment: enrichEnvironment,
+            createSummarizer: (config) => {
+              models.push(config.geminiModel);
+              return fakeSummarizer([answer('A short summary.', ['queues'])], config.geminiModel);
+            },
+          }),
+        ),
+      ).resolves.toBe(0);
+
+      expect(models).toEqual(['gemini-3.8-flash']);
+      expect(await countRows('item_enrichments')).toBe(await countRows('items'));
+      expect(await countRows('item_enrichments')).toBeGreaterThan(0);
+    });
+
+    it('succeeds on a used-up quota, using the fallback', async () => {
+      await runCli(['migrate'], dependencies());
+      await addFeedSource(FEED_URL);
+      await runCli(['ingest'], dependencies());
+
+      await expect(
+        runCli(
+          ['enrich'],
+          dependencies({
+            environment: enrichEnvironment,
+            createSummarizer: () =>
+              fakeSummarizer([new SummarizerError('quota_exhausted', 'HTTP 429')]),
+          }),
+        ),
+      ).resolves.toBe(0);
+      expect(await countRows('item_enrichments')).toBe(await countRows('items'));
+    });
+
+    it('fails the run when the model refuses the request, so the scheduled job shows red', async () => {
+      await runCli(['migrate'], dependencies());
+      await addFeedSource(FEED_URL);
+      await runCli(['ingest'], dependencies());
+
+      await expect(
+        runCli(
+          ['enrich'],
+          dependencies({
+            environment: enrichEnvironment,
+            createSummarizer: () =>
+              fakeSummarizer([new SummarizerError('misconfigured', 'HTTP 400: API key not valid')]),
+          }),
+        ),
+      ).resolves.toBe(1);
+      expect(logs.at(-1)).toMatchObject({ level: 'error', event: 'jobs.failed' });
+      expect(JSON.stringify(logs)).not.toContain(GEMINI_API_KEY);
+    });
   });
 });

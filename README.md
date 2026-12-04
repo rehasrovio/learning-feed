@@ -30,6 +30,7 @@ npm run check          # lint, typecheck, test and build every project
 | Scan for secrets                           | `npm run secrets:check`                                             |
 | Apply / revert the latest migration (Neon) | `npm run db:migrate` Â· `npm run db:migrate:down`                    |
 | Fetch every active source once (Neon)      | `npm run ingest`                                                    |
+| Summarise and tag new items once (Neon)    | `npm run enrich`                                                    |
 
 Nx caches results, so a second run of an unchanged project is instant.
 
@@ -39,18 +40,19 @@ Nx caches results, so a second run of an unchanged project is instant.
 | -------------- | ------------------------------------------------------------------------------------------- |
 | `apps/web`     | Installable web app (Vite + React PWA) ([screens, offline, data layer](apps/web/README.md)) |
 | `apps/api`     | HTTP API (Hono), deployed as Vercel functions ([sign-in and routes](apps/api/README.md))    |
-| `apps/jobs`    | Migrations and scheduled ingestion, run by GitHub Actions ([jobs](apps/jobs/README.md))     |
+| `apps/jobs`    | Migrations, ingestion and enrichment, run by GitHub Actions ([jobs](apps/jobs/README.md))   |
 | `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md))   |
 | `libs/shared`  | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))               |
 | `libs/ranking` | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))        |
 
-Apps may depend on libraries, never on each other; `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
+Apps may depend on libraries, never on each other (`apps/jobs` uses `libs/db`, `libs/ranking` and `libs/shared`); `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
 ## Checks
 
 - **Pre-commit** (husky + lint-staged): Prettier, ESLint on staged TypeScript, secretlint on staged files.
 - **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): format check; lint, typecheck, test and build for affected projects (database tests, migrations up and down included, run on PGlite); Playwright end-to-end journeys (with axe accessibility checks) for affected projects; `npm audit` at high severity; gitleaks secret scan over the full history.
 - **Ingestion** (`.github/workflows/ingest.yml`, every three hours and on demand): migrates Neon to the latest schema, then fetches every active source. It needs the `DATABASE_URL` repository secret; without it each run ends green with a notice and does nothing. GitHub pauses schedules in a repository with no activity for 60 days; re-enable the workflow from the Actions tab if that happens.
+- **Enrichment** (`.github/workflows/enrich.yml`, every three hours at :47 and on demand): migrates Neon, then gives up to 15 of each user's most promising new items (60 a day at most) a summary and topic tags with Gemini, falling back to the feed's own text when the free quota runs out. It needs the `DATABASE_URL` and `GEMINI_API_KEY` repository secrets (and optionally the `GEMINI_MODEL` repository variable); without either secret each run ends green with a notice and enriches nothing.
 
 This repository is public. Secrets live only in `.env.local` (git-ignored) and in the hosting providers' settings.
 
@@ -64,6 +66,7 @@ Recorded here so moving to production is a checklist, not a rewrite (AGENTS.md Â
 - Container image build and image scanning (the app deploys to Vercel, not containers).
 - API compatibility checks in CI (once there is a public API). Migrations already run up and down on PGlite in every CI run.
 - Retention for `source_fetches` (one row per source per run, about eight a day each); prune once it matters.
+- Enrichment: reading the linked article when a feed gives only a title (today the model, and the fallback, see just the title, and the fallback uses it as the summary); retention for `enrichment_quarantine` (only failed model answers, so few rows); a check that the free-tier quota covers the 60 requests a day once the key exists.
 - A quarantine table for rejected feed entries; today they are counted on the fetch record and logged with the reason.
 - Alerting on ingestion: a run where every source fails exits non-zero, so GitHub's failed-workflow email is the alert for now.
 - Coverage thresholds.

@@ -1,0 +1,24 @@
+{
+  "id": "v1_ChdleGFtcGxlLWludGVyYWN0aW9uLWlk",
+  "status": "completed",
+  "created": "2026-12-04T07:47:03Z",
+  "updated": "2026-12-04T07:47:04Z",
+  "model": "gemini-3.8-flash",
+  "steps": [
+    {
+      "type": "model_output",
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"summary\": \"Bounding the queue and pushing back on producers beat buying a bigger queue. The post shows how they did it and what broke on the way.\", \"tags\": [\"Queues\", \"backpressure\", \"distributed systems\"]}"
+        }
+      ]
+    }
+  ],
+  "usage": {
+    "total_input_tokens": 212,
+    "total_output_tokens": 48,
+    "total_thought_tokens": 0,
+    "total_tokens": 260
+  }
+}
