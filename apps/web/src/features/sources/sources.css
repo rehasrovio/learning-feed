@@ -107,6 +107,16 @@
   overflow-wrap: anywhere;
 }
 
+.source-row__updated {
+  font-size: 0.875rem;
+}
+
+.source-row__window {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 .source-row__stats {
   display: flex;
   flex-wrap: wrap;

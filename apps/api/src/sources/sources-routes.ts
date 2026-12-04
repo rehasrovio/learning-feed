@@ -2,6 +2,7 @@ import type { FetchFailureReason } from '@learning-feed/db';
 import {
   FETCH_ERROR_MAX_CHARS,
   createSourceRequestSchema,
+  truncateText,
   idSchema,
   listSourcesQuerySchema,
   updateSourceRequestSchema,
@@ -32,8 +33,10 @@ const FAILURE_REASON_TEXT: Readonly<Record<FetchFailureReason, string>> = {
 };
 
 function fetchErrorText(failure: NonNullable<LatestFetch['failure']>): string {
-  const text = failure.message ?? FAILURE_REASON_TEXT[failure.reason];
-  return text.length > FETCH_ERROR_MAX_CHARS ? text.slice(0, FETCH_ERROR_MAX_CHARS) : text;
+  return truncateText(
+    failure.message ?? FAILURE_REASON_TEXT[failure.reason],
+    FETCH_ERROR_MAX_CHARS,
+  );
 }
 
 function toView({ source, activity }: SourceWithActivity): SourceView {
@@ -50,8 +53,9 @@ function toView({ source, activity }: SourceWithActivity): SourceView {
     updatedAt: source.updatedAt.toISOString(),
     stats: {
       itemsLast30Days: activity.recentItemCount,
-      // Interactions are not stored yet (LF-5), so saves cannot be counted.
-      savedLast30Days: null,
+      shownLast30Days: activity.shownCount,
+      savedLast30Days: activity.savedCount,
+      skippedLast30Days: activity.skippedCount,
       lastFetchedAt: latestFetch?.finishedAt.toISOString() ?? null,
       lastFetchError: latestFetch?.failure ? fetchErrorText(latestFetch.failure) : null,
     },

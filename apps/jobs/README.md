@@ -21,7 +21,7 @@ npx nx test @learning-feed/jobs
 Organised by feature: `src/sources` (which sources to fetch) and `src/ingestion` (fetchers, validation, storage, the run).
 
 1. Read the active (not muted) sources of every user, 100 at a time.
-2. Fetch up to four at once. Each source has a two-minute deadline; each HTTP request has a 10-second timeout and up to three attempts with exponential backoff and full jitter. Only timeouts, network errors, 429 and 5xx are retried.
+2. Fetch up to four at once. Each source has a two-minute deadline; each HTTP request has a 10-second timeout and up to three attempts with exponential backoff and full jitter. Only timeouts, network errors, 429 and 5xx are retried. The client follows at most 5 redirects itself, and the first request and every redirect must pass the API's address policy (`@learning-feed/shared/network`): http(s) on ports 80 and 443 to a host whose every resolved address is public, so a feed cannot redirect the runner to its cloud metadata service or a private network. A refused target is recorded as a `network` failure with the reason and not retried. (The name is resolved for the check and again by `fetch`, so a rebinding DNS server is not caught here; the API's fetcher checks inside the socket's lookup.) Bodies are decoded in the encoding the `Content-Type` charset or the feed's XML declaration names, else UTF-8.
    - **RSS / Atom** (`rss`): the feed at the source's URL.
    - **YouTube** (`youtube`): the channel's Atom feed, `https://www.youtube.com/feeds/videos.xml?channel_id=…`.
    - **Hacker News** (`hn`): the public API (`hacker-news.firebaseio.com/v0`), the top 30 stories, keeping those with at least 100 points.

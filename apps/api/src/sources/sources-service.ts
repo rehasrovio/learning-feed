@@ -1,5 +1,6 @@
 import { newId, type FetchFailureReason } from '@learning-feed/db';
 import {
+  SOURCE_STATS_WINDOW_DAYS,
   URL_MAX_CHARS,
   idSchema,
   type CreateSourceRequest,
@@ -20,8 +21,6 @@ import type { PageFetcher } from './feed-detection/page-fetcher.js';
  * operation takes the owner's id and touches only their sources.
  */
 
-/** Window of the per-source item count, matching `itemsLast30Days` in the shared contract. */
-export const STATS_WINDOW_DAYS = 30;
 const MS_PER_DAY = 86_400_000;
 
 /** A stored source, as the application sees it. */
@@ -47,11 +46,20 @@ export interface LatestFetch {
   } | null;
 }
 
-/** What happened around a source: its topics, recent items and latest fetch. */
+/**
+ * What happened around a source: its topics, its latest fetch, and what came of it since
+ * the `since` the activity was loaded with.
+ */
 export interface SourceActivity {
   readonly topicIds: readonly string[];
-  /** Items fetched since the `itemsSince` the activity was loaded with. */
+  /** Items fetched since `since`. */
   readonly recentItemCount: number;
+  /** Cards from the source in the user's batches built since `since`. */
+  readonly shownCount: number;
+  /** The source's items the user saved since `since`, each item once. */
+  readonly savedCount: number;
+  /** The source's items the user skipped since `since`, each item once. */
+  readonly skippedCount: number;
   /** `null` when the source has never been fetched. */
   readonly latestFetch: LatestFetch | null;
 }
@@ -105,11 +113,12 @@ export interface SourcesStore {
   ): Promise<Source | undefined>;
   /**
    * The activity of each of the user's sources in `sourceIds`, keyed by source id, with
-   * items counted from `itemsSince`. A bounded number of queries, never one per source.
+   * items, cards and actions counted from `since`. A bounded number of queries, never one
+   * per source.
    */
   loadActivity(
     userId: string,
-    query: { readonly sourceIds: readonly string[]; readonly itemsSince: Date },
+    query: { readonly sourceIds: readonly string[]; readonly since: Date },
   ): Promise<ReadonlyMap<string, SourceActivity>>;
 }
 
@@ -133,7 +142,14 @@ export interface SourcesListing {
   readonly nextCursor: string | null;
 }
 
-const NO_ACTIVITY: SourceActivity = { topicIds: [], recentItemCount: 0, latestFetch: null };
+const NO_ACTIVITY: SourceActivity = {
+  topicIds: [],
+  recentItemCount: 0,
+  shownCount: 0,
+  savedCount: 0,
+  skippedCount: 0,
+  latestFetch: null,
+};
 
 /**
  * Where a page of sources starts: before the source with this id. Sources are listed
@@ -148,7 +164,8 @@ function urlError(message: string): InvalidInputError {
 }
 
 export function createSourcesService({ store, pageFetcher, now }: SourcesServiceDependencies) {
-  const itemsSince = (): Date => new Date(now().getTime() - STATS_WINDOW_DAYS * MS_PER_DAY);
+  /** Start of the stats window (`SOURCE_STATS_WINDOW_DAYS`, the `…Last30Days` counts). */
+  const statsSince = (): Date => new Date(now().getTime() - SOURCE_STATS_WINDOW_DAYS * MS_PER_DAY);
 
   async function withActivity(
     userId: string,
@@ -157,7 +174,7 @@ export function createSourcesService({ store, pageFetcher, now }: SourcesService
     if (sources.length === 0) return [];
     const activity = await store.loadActivity(userId, {
       sourceIds: sources.map((source) => source.id),
-      itemsSince: itemsSince(),
+      since: statsSince(),
     });
     return sources.map((source) => ({
       source,

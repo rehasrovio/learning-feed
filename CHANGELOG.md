@@ -46,6 +46,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - `POST /v1/interactions` (LF-10's interactions contract): records up to 100 queued actions at once, answering `recorded` or `duplicate` per action; an action on an item or batch that is not the user's refuses the request with the bad fields named; an `occurredAt` in the future is stored as the time it arrived. Bodies up to 64 KiB.
 - Local time helpers in `libs/shared` (`timeZoneSchema`, `localTimeAt`, `localDateAt`, `addDays`, `zonedTimeToUtc`) on the platform's `Intl` time zone data, with property-based tests.
 - `insertTestItem` in `@learning-feed/db/testing`, and a `weight` option on `insertTestSource`.
+- Per-source shown, saved and skipped counts (LF-8): `sourceStatsSchema` gains `shownLast30Days` (cards from the source in batches built in the last 30 days) and `skippedLast30Days`, and `savedLast30Days` is now filled; `SOURCE_STATS_WINDOW_DAYS` names the window. `GET /v1/sources` counts them in one query per page from `batch_items` and `interactions`, scoped by user, and the Sources tab shows Fetched, Shown, Saved and Skipped under "Last 30 days".
+- An end-to-end test (PGlite) that weight and mute changed on a source change the next daily batch: a higher weight leads the batch and earns more cards, a lower one fewer, a muted source has no cards until it is unmuted, and today's batch stays as built.
+- `@learning-feed/shared/network`, a Node-only entry point shared by the API and the jobs: the address policy (moved from `apps/api`), `refuseTarget`, and `decodeText`, which decodes a body in the encoding named by a byte order mark, the `Content-Type` charset, the XML declaration or `<meta charset>`, else UTF-8. `truncateText` in `libs/shared` cuts text to a length without splitting a character.
 
 ### Changed
 
@@ -57,6 +60,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The device's onboarding record (`lf.onboarding.v1`) no longer keeps starter source ids, since the sources are stored on the server; older records still read. The service worker no longer answers navigations to API paths (`/auth/`, `/v1/`, `/api/`) with the app shell, so sign-in reaches the server when the API shares the app's origin.
 - Postgres `date` values are read as `YYYY-MM-DD` text on Neon and PGlite, instead of a `Date` at local midnight that shifted the day outside UTC.
 - The enrichment job's candidate reading is shared with the batch build (`apps/jobs/src/candidates`); its behaviour is unchanged.
+- Feed detection stores a feed at the address it answered from after redirects, so pasting the `http://` or an old address of a feed already followed answers `409` instead of adding it twice. YouTube channels keep their canonical feed URL.
+- Feed detection and ingestion decode feeds and pages in their declared encoding instead of always as UTF-8, so titles of ISO-8859-1 and Windows-1252 feeds keep their accents.
+- Source names taken from long feed titles, and fetch error texts, are cut without splitting a character.
+- The ingestion HTTP client follows redirects itself and applies the same address policy as the API to the first request and every redirect: only http(s) on ports 80 and 443 to hosts whose every address is public. A refused target is recorded as a `network` failure with the reason and is not retried.
 
 ### Removed
 

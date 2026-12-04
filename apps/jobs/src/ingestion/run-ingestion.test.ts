@@ -9,6 +9,7 @@ import {
   readFixture,
   recordedFetch,
   type Route,
+  resolveToPublicAddress,
 } from '../testing/recorded-fetch.js';
 import type { FeedEntry, Fetchers } from './fetchers/fetcher.js';
 import { createFetchers } from './fetchers/fetchers.js';
@@ -58,7 +59,11 @@ describe('ingestion run', () => {
   async function ingest(overrides: Partial<IngestionDependencies> = {}) {
     const server = recordedFetch(routes);
     const { logger, entries } = capturingLogger();
-    const http = createHttpClient({ fetch: server.fetch, sleep: () => Promise.resolve() });
+    const http = createHttpClient({
+      fetch: server.fetch,
+      sleep: () => Promise.resolve(),
+      resolveHost: resolveToPublicAddress,
+    });
     const summary = await runIngestion({
       db,
       fetchers: createFetchers(http),
@@ -308,7 +313,11 @@ describe('ingestion run', () => {
     });
     await insertTestSource(db, { userId, type: 'rss', url: BLOG_FEED_URL });
     const recorded = createFetchers(
-      createHttpClient({ fetch: recordedFetch(routes).fetch, sleep: () => Promise.resolve() }),
+      createHttpClient({
+        fetch: recordedFetch(routes).fetch,
+        sleep: () => Promise.resolve(),
+        resolveHost: resolveToPublicAddress,
+      }),
     );
     const fetchers: Fetchers = {
       ...recorded,

@@ -81,15 +81,26 @@ describe('sourceViewSchema', () => {
     expect(sourceViewSchema.safeParse(view).success).toBe(true);
   });
 
-  it('rejects negative or fractional counts', () => {
-    for (const itemsLast30Days of [-1, 1.5]) {
-      expect(
-        sourceViewSchema.safeParse({ ...view, stats: { ...view?.stats, itemsLast30Days } }).success,
-      ).toBe(false);
+  it.each(['itemsLast30Days', 'shownLast30Days', 'savedLast30Days', 'skippedLast30Days'])(
+    'rejects a negative or fractional %s',
+    (field) => {
+      for (const count of [-1, 1.5]) {
+        expect(
+          sourceViewSchema.safeParse({ ...view, stats: { ...view?.stats, [field]: count } })
+            .success,
+        ).toBe(false);
+      }
+    },
+  );
+
+  it('requires the shown and skipped counts', () => {
+    for (const field of ['shownLast30Days', 'skippedLast30Days']) {
+      const stats = withoutKey(view?.stats ?? {}, field);
+      expect(sourceViewSchema.safeParse({ ...view, stats }).success).toBe(false);
     }
   });
 
-  it('accepts a missing saved count, for a server that does not track saves yet', () => {
+  it('still accepts a null saved count, meaning not tracked, as before', () => {
     expect(
       sourceViewSchema.safeParse({ ...view, stats: { ...view?.stats, savedLast30Days: null } })
         .success,

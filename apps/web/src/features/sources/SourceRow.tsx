@@ -68,10 +68,16 @@ export function SourceRow({ source }: { source: SourceView }) {
       </div>
       <p className="source-row__host">{hostOf(source.url)}</p>
 
+      <p className="source-row__updated">{formatLastFetched(stats.lastFetchedAt, clock.now())}</p>
+      <p className="source-row__window">Last 30 days</p>
       <dl className="source-row__stats">
         <div>
-          <dt>Last 30 days</dt>
+          <dt>Fetched</dt>
           <dd>{formatCount(stats.itemsLast30Days, 'item', 'items')}</dd>
+        </div>
+        <div>
+          <dt>Shown</dt>
+          <dd>{formatCount(stats.shownLast30Days, 'card', 'cards')}</dd>
         </div>
         <div>
           <dt>Saved</dt>
@@ -82,8 +88,8 @@ export function SourceRow({ source }: { source: SourceView }) {
           </dd>
         </div>
         <div>
-          <dt>Updated</dt>
-          <dd>{formatLastFetched(stats.lastFetchedAt, clock.now())}</dd>
+          <dt>Skipped</dt>
+          <dd>{formatCount(stats.skippedLast30Days, 'item', 'items')}</dd>
         </div>
       </dl>
       {stats.lastFetchError === null ? null : (

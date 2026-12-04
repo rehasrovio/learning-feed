@@ -7,6 +7,7 @@ import {
   readFixture,
   recordedFetch,
   type Route,
+  resolveToPublicAddress,
 } from '../../testing/recorded-fetch.js';
 import type { SourceToFetch } from './fetcher.js';
 import { createFetchers } from './fetchers.js';
@@ -21,7 +22,11 @@ const signal = new AbortController().signal;
 
 function fetchersServing(routes: Readonly<Record<string, Route>>) {
   const server = recordedFetch(routes);
-  const http = createHttpClient({ fetch: server.fetch, sleep: () => Promise.resolve() });
+  const http = createHttpClient({
+    fetch: server.fetch,
+    sleep: () => Promise.resolve(),
+    resolveHost: resolveToPublicAddress,
+  });
   return { fetchers: createFetchers(http), requests: server.requests };
 }
 
@@ -186,6 +191,7 @@ describe('Hacker News fetcher', () => {
         return server.fetch(url, init);
       },
       sleep: () => Promise.resolve(),
+      resolveHost: resolveToPublicAddress,
       maxAttempts: 1,
     });
     const fetchers = createFetchers(http);
