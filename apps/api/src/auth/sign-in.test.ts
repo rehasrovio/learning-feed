@@ -3,7 +3,7 @@ import { createTestDatabase } from '@learning-feed/db/testing';
 import { meResponseSchema } from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../app.js';
+import { createApp, type ApiBasePath } from '../app.js';
 import {
   ALLOWED_EMAIL,
   API_ORIGIN,
@@ -30,17 +30,18 @@ afterAll(async () => {
  * redirect, then the OAuth callback. Returns the callback response and the
  * cookies the browser would hold afterwards.
  */
-async function signInWithGoogle(profile: FakeGoogleProfile) {
+async function signInWithGoogle(profile: FakeGoogleProfile, basePath: ApiBasePath = '') {
   const google = createFakeGoogle(profile);
   const logger = createCapturingLogger();
-  const app = createApp({ config: testConfig, logger, db, googleFetch: google.fetch });
+  const app = createApp({ config: testConfig, logger, db, googleFetch: google.fetch, basePath });
   const jar = new CookieJar();
+  const apiRoot = `${API_ORIGIN}${basePath}`;
 
-  const csrfResponse = await app.request(`${API_ORIGIN}/auth/csrf`);
+  const csrfResponse = await app.request(`${apiRoot}/auth/csrf`);
   jar.store(csrfResponse);
   const { csrfToken } = (await csrfResponse.json()) as { csrfToken: string };
 
-  const signInResponse = await app.request(`${API_ORIGIN}/auth/signin/google`, {
+  const signInResponse = await app.request(`${apiRoot}/auth/signin/google`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: jar.header() },
     body: new URLSearchParams({ csrfToken, callbackUrl: `${API_ORIGIN}/` }),
@@ -54,7 +55,7 @@ async function signInWithGoogle(profile: FakeGoogleProfile) {
   if (state !== null) callbackParameters.set('state', state);
 
   const callbackResponse = await app.request(
-    `${API_ORIGIN}/auth/callback/google?${callbackParameters.toString()}`,
+    `${apiRoot}/auth/callback/google?${callbackParameters.toString()}`,
     { headers: { cookie: jar.header() } },
   );
   jar.store(callbackResponse);
@@ -177,5 +178,36 @@ describe('Google sign-in', () => {
     const { logger } = await signInWithGoogle({ email: OTHER_EMAIL, emailVerified: true });
 
     expect(JSON.stringify(logger.entries)).not.toContain(OTHER_EMAIL);
+  });
+});
+
+describe('Google sign-in with the API mounted under /api (as on Vercel)', () => {
+  const basePath = '/api';
+
+  it('asks Google to return to the callback below the mount path', async () => {
+    const { authorizationUrl } = await signInWithGoogle(
+      { email: ALLOWED_EMAIL, emailVerified: true },
+      basePath,
+    );
+
+    expect(authorizationUrl.searchParams.get('redirect_uri')).toBe(
+      `${API_ORIGIN}/api/auth/callback/google`,
+    );
+  });
+
+  it('completes sign-in, and the session then authorises /api/me', async () => {
+    const { app, jar, callbackResponse } = await signInWithGoogle(
+      { email: ALLOWED_EMAIL, emailVerified: true },
+      basePath,
+    );
+
+    expect(callbackResponse.status).toBe(302);
+    expect(sessionCookieHeader(callbackResponse)).toBeDefined();
+
+    const meResponse = await app.request(`${API_ORIGIN}/api/me`, {
+      headers: { cookie: jar.header() },
+    });
+    expect(meResponse.status).toBe(200);
+    expect(meResponseSchema.parse(await meResponse.json())).toEqual({ email: ALLOWED_EMAIL });
   });
 });

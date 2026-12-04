@@ -1,0 +1,19 @@
+{
+  "name": "@learning-feed/vercel-output",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds the web app and the API and assembles them into one Vercel deployment (Build Output API v3).",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "nx": {
+    "tags": [
+      "type:tool",
+      "scope:deploy"
+    ]
+  }
+}

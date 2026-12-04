@@ -1,0 +1,90 @@
+name: Migrate
+
+# The deploy step for the database (LF-9). Every push to main, which is also what makes
+# Vercel deploy production, applies pending migrations to Neon. Run it by hand from the
+# Actions tab to apply migrations again ("up") or to undo the latest one ("down").
+#
+# Pull requests never run it: there is one database (docs/decisions/0001-one-environment.md),
+# so a branch's migration would change production before it was reviewed and merged.
+# Previews run on example data and never touch the database (docs/runbooks/deploy.md).
+#
+# Migrations must be backward compatible with the code that is running (expand, then
+# contract in a later release, AGENTS.md §9): Vercel builds the same push at the same time,
+# and either may finish first.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      direction:
+        description: '"up" applies every pending migration; "down" undoes the latest applied one.'
+        type: choice
+        options: [up, down]
+        default: up
+      confirm:
+        description: 'For "down" only: type "undo the latest migration" to confirm. Data in what it drops is lost.'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# Never two migration runs at once, and a waiting run never cancels one in progress.
+concurrency:
+  group: migrate
+  cancel-in-progress: false
+
+jobs:
+  # Until the DATABASE_URL repository secret exists there is no database to migrate. The
+  # run then ends green with a notice and the migrate job is skipped; it starts working by
+  # itself once the secret is added (Settings > Secrets and variables > Actions).
+  database:
+    name: Check the database secret is set
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice title=Migrations skipped::The DATABASE_URL repository secret is not set, so there is no database to migrate. Add it under Settings > Secrets and variables > Actions; the next push to main or a manual run will migrate."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  migrate:
+    name: Migrate ${{ inputs.direction || 'up' }}
+    needs: database
+    if: needs.database.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refuse an unconfirmed down migration
+        if: inputs.direction == 'down' && inputs.confirm != 'undo the latest migration'
+        run: |
+          echo "::error title=Down migration not confirmed::Type \"undo the latest migration\" in the confirm field to undo the latest migration."
+          exit 1
+
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx nx build @learning-feed/jobs --outputStyle=static
+
+      # The secret is given only to the step that needs it, never to npm install scripts.
+      - name: Apply pending migrations
+        if: inputs.direction != 'down'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node apps/jobs/dist/main.js migrate
+      - name: Undo the latest migration
+        if: inputs.direction == 'down'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node apps/jobs/dist/main.js migrate:down

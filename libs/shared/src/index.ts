@@ -1,4 +1,11 @@
-export { healthResponseSchema, type HealthResponse } from './health.js';
+export {
+  databaseCheckSchema,
+  healthResponseSchema,
+  readinessResponseSchema,
+  type DatabaseCheck,
+  type HealthResponse,
+  type ReadinessResponse,
+} from './health.js';
 export * from './common/primitives.js';
 export * from './common/pagination.js';
 export * from './common/local-time.js';

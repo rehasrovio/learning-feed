@@ -2,12 +2,21 @@ import {
   REQUEST_ID_MAX_CHARS,
   apiErrorResponseSchema,
   healthResponseSchema,
+  readinessResponseSchema,
 } from '@learning-feed/shared';
 import type { Database } from '@learning-feed/db';
 import { createTestDatabase } from '@learning-feed/db/testing';
 import type { Kysely } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp, createAppFromEnvironment } from './app.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  INTERACTIONS_BODY_MAX_BYTES,
+  REQUEST_BODY_MAX_BYTES,
+  VERCEL_BASE_PATH,
+  createApp,
+  createAppFromEnvironment,
+  type AppDependencies,
+} from './app.js';
+import { READINESS_TIMEOUT_MS, type DatabaseProbe } from './health/health-routes.js';
 import { ConfigError } from './config/config.js';
 import {
   ALLOWED_EMAIL,
@@ -27,9 +36,9 @@ afterAll(async () => {
   await db.destroy();
 });
 
-function buildApp() {
+function buildApp(options: Pick<AppDependencies, 'basePath' | 'probeDatabase'> = {}) {
   const logger = createCapturingLogger();
-  return { app: createApp({ config: testConfig, logger, db }), logger };
+  return { app: createApp({ config: testConfig, logger, db, ...options }), logger };
 }
 
 async function errorBody(response: Response) {
@@ -42,6 +51,159 @@ describe('GET /health', () => {
 
     expect(response.status).toBe(200);
     expect(healthResponseSchema.parse(await response.json())).toEqual({ status: 'ok' });
+  });
+
+  it('is never cached', async () => {
+    const response = await buildApp().app.request('/health');
+
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('does not touch the database', async () => {
+    const probeDatabase = vi.fn<DatabaseProbe>(() => Promise.resolve());
+
+    await buildApp({ probeDatabase }).app.request('/health');
+
+    expect(probeDatabase).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /ready', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('answers 200 ready without a session when the database answers', async () => {
+    const response = await buildApp().app.request('/ready');
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(readinessResponseSchema.parse(await response.json())).toEqual({
+      status: 'ready',
+      checks: { database: 'ok' },
+    });
+  });
+
+  it('answers 503 not ready when the database refuses, logging why without telling the caller', async () => {
+    const { app, logger } = buildApp({
+      probeDatabase: () => Promise.reject(new Error('connection refused')),
+    });
+
+    const response = await app.request('/ready');
+
+    expect(response.status).toBe(503);
+    const body: unknown = await response.json();
+    expect(readinessResponseSchema.parse(body)).toEqual({
+      status: 'not_ready',
+      checks: { database: 'failed' },
+    });
+    expect(JSON.stringify(body)).not.toContain('connection refused');
+    const logged = logger.entries.find((entry) => entry.event === 'readiness.not_ready');
+    expect(logged?.level).toBe('warn');
+    expect(logged?.fields).toMatchObject({
+      database: 'failed',
+      message: 'connection refused',
+      requestId: response.headers.get('x-request-id') ?? '',
+    });
+  });
+
+  it('answers 503 timed out when the database does not answer within the deadline', async () => {
+    vi.useFakeTimers();
+    const { app } = buildApp({ probeDatabase: () => new Promise<void>(() => undefined) });
+
+    const pending = app.request('/ready');
+    await vi.advanceTimersByTimeAsync(READINESS_TIMEOUT_MS);
+    const response = await pending;
+
+    expect(response.status).toBe(503);
+    expect(readinessResponseSchema.parse(await response.json())).toEqual({
+      status: 'not_ready',
+      checks: { database: 'timed_out' },
+    });
+  });
+
+  it('is still ready when the database answers just inside the deadline', async () => {
+    vi.useFakeTimers();
+    const slowButInTime: DatabaseProbe = () =>
+      new Promise<void>((resolve) => setTimeout(resolve, READINESS_TIMEOUT_MS - 1));
+    const { app } = buildApp({ probeDatabase: slowButInTime });
+
+    const pending = app.request('/ready');
+    await vi.advanceTimersByTimeAsync(READINESS_TIMEOUT_MS - 1);
+    const response = await pending;
+
+    expect(response.status).toBe(200);
+  });
+});
+
+describe('the API mounted under /api (as on Vercel, sharing the web app origin)', () => {
+  const mounted = () => buildApp({ basePath: VERCEL_BASE_PATH }).app;
+  const ownerCookie = () => sessionCookieFor({ email: ALLOWED_EMAIL });
+
+  it('serves liveness and readiness below the mount path, without a session', async () => {
+    expect((await mounted().request('/api/health')).status).toBe(200);
+    expect((await mounted().request('/api/ready')).status).toBe(200);
+  });
+
+  it('serves Auth.js below the mount path', async () => {
+    const response = await mounted().request('https://app.learning-feed.test/api/auth/csrf');
+
+    expect(response.status).toBe(200);
+  });
+
+  it('still requires a session for data routes', async () => {
+    const response = await mounted().request('/api/v1/topics');
+
+    expect(response.status).toBe(401);
+  });
+
+  it('answers data routes for the allowed user', async () => {
+    const response = await mounted().request('/api/v1/topics', {
+      headers: { cookie: await ownerCookie() },
+    });
+
+    expect(response.status).toBe(200);
+  });
+
+  it('gives POST /api/v1/interactions its larger body limit', async () => {
+    // Over the default limit but under the interactions one: the body reaches validation.
+    const response = await mounted().request('/api/v1/interactions', {
+      method: 'POST',
+      headers: { cookie: await ownerCookie(), 'content-type': 'application/json' },
+      body: JSON.stringify({ padding: 'x'.repeat(REQUEST_BODY_MAX_BYTES * 2) }),
+    });
+
+    expect(response.status).toBe(400);
+    expect((await errorBody(response)).type).toBe('validation_failed');
+  });
+
+  it('still refuses an interactions body over its own limit with 413', async () => {
+    const response = await mounted().request('/api/v1/interactions', {
+      method: 'POST',
+      headers: { cookie: await ownerCookie(), 'content-type': 'application/json' },
+      body: JSON.stringify({ padding: 'x'.repeat(INTERACTIONS_BODY_MAX_BYTES) }),
+    });
+
+    expect(response.status).toBe(413);
+    expect((await errorBody(response)).type).toBe('payload_too_large');
+  });
+
+  it('keeps the default body limit on the other data routes', async () => {
+    const response = await mounted().request('/api/v1/topics', {
+      method: 'POST',
+      headers: { cookie: await ownerCookie(), 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'x'.repeat(REQUEST_BODY_MAX_BYTES * 2) }),
+    });
+
+    expect(response.status).toBe(413);
+  });
+
+  it('does not answer the routes outside the mount path', async () => {
+    const response = await mounted().request('/v1/topics', {
+      headers: { cookie: await ownerCookie() },
+    });
+
+    expect(response.status).toBe(404);
   });
 });
 

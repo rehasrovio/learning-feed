@@ -1,12 +1,10 @@
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { API_NAVIGATION_PATHS } from './src/app/api-paths.js';
 
 /** The light background, also the splash screen colour while the installed app starts. */
 const BACKGROUND_COLOR = '#f4f4f1';
-
-/** Paths served by the API (apps/api), directly or below an `/api` prefix. */
-const API_PATH_PREFIXES = [/^\/auth\//, /^\/v1\//, /^\/api\//, /^\/health$/, /^\/me$/];
 
 export default defineConfig({
   plugins: [
@@ -48,7 +46,7 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // When the API shares the app's origin, a visit to sign-in (or any API path) must
         // reach the server, not be answered with the app shell.
-        navigateFallbackDenylist: API_PATH_PREFIXES,
+        navigateFallbackDenylist: [...API_NAVIGATION_PATHS],
         cleanupOutdatedCaches: true,
       },
     }),

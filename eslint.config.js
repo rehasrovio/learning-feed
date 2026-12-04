@@ -52,6 +52,8 @@ export default tseslint.config(
               onlyDependOnLibsWithTags: ['scope:jobs', 'scope:db', 'scope:ranking', 'scope:shared'],
             },
             { sourceTag: 'scope:db', onlyDependOnLibsWithTags: ['scope:db', 'scope:shared'] },
+            // Build tooling (tools/*) reads build results from disk and imports no project.
+            { sourceTag: 'type:tool', onlyDependOnLibsWithTags: [] },
           ],
         },
       ],
