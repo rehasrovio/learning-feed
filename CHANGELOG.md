@@ -8,10 +8,23 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - Nx workspace on npm workspaces with `apps/web`, `apps/api` and `libs/shared`, strict TypeScript, ESLint with module boundaries, Prettier and Vitest.
 - API liveness endpoint `GET /health`, with its response schema shared through `libs/shared`.
-- Local Postgres via Docker Compose and an `.env.example` template.
+- An `.env.example` template.
 - Pre-commit hook (format, lint, secret scan) and GitHub Actions CI (format, lint, typecheck, test, build, dependency audit, secret scan).
 - Shared domain contracts in `libs/shared` (LF-10): zod schemas and derived types for Topic, Source, Item, Enrichment, Batch and BatchCard, and Interaction; request and response bodies for `GET /today`, `GET/POST/PATCH /sources` and `POST /interactions`; the shared pagination convention and error response shape; and named example fixtures under `@learning-feed/shared/fixtures`.
 - Single-user Google sign-in for the API through Auth.js (`/auth/*`): only `ALLOWED_EMAIL`, verified by Google, can sign in; the session is a stateless encrypted JWT in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie that lasts 90 days.
 - Server-side authorisation on every API route except `/health` and `/auth/*`: 401 without a valid session, 403 for a session of another email. `GET /me` returns the signed-in email.
 - The API answers every error in the shared error format from one central handler, with an `X-Request-Id` header on every response; `meResponseSchema` added to `libs/shared`.
 - API configuration (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) validated at startup; listed in `.env.example`.
+- Database layer `libs/db` (LF-3): Kysely table types; the first migration `20261204120000_initial_schema` creating `users`, `topics`, `sources`, `source_topics`, `items`, `item_topics` and `source_fetches` (every table with `user_id`, UUIDv7 ids, UTC timestamps); a migrator with up and down; a Neon connection; and PGlite helpers so database tests run on real Postgres in-process.
+- Scheduled ingestion `apps/jobs` (LF-3): fetchers for RSS/Atom feeds, YouTube channel feeds and the Hacker News front page (stories with 100 points or more), each request with a timeout and bounded retries with backoff and jitter. Items are stored once per user, with the raw entry kept as received; duplicates by entry id, canonical URL or content hash are skipped. Every fetch is recorded, a broken source with its reason, and never stops the others.
+- GitHub Actions workflow `ingest.yml`: every three hours, migrates Neon and runs ingestion; skips with a notice until the `DATABASE_URL` secret is set.
+- `npm run db:migrate`, `npm run db:migrate:down` and `npm run ingest`.
+- Decision record `docs/decisions/0001-one-environment.md`.
+
+### Changed
+
+- Auth.js sign-in logs carry the request id, and `/auth/*` responses now carry the `X-Request-Id` header like every other response.
+
+### Removed
+
+- `docker-compose.yml` and the `db:up` / `db:down` scripts: Neon is the only database and tests run on PGlite (decision 0001).

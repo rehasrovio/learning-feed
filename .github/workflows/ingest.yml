@@ -1,0 +1,64 @@
+name: Ingest
+
+# Fetches every active source and stores new items in Neon (LF-3).
+# Runs every three hours, at 17 minutes past to avoid the top-of-the-hour rush on
+# GitHub's scheduler, and on demand from the Actions tab.
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time; a run that is still going is never cancelled by the next one.
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  # Until the DATABASE_URL repository secret exists there is nothing to ingest into. The
+  # run then ends green with a notice and the ingest job is skipped; it starts working by
+  # itself once the secret is added (Settings > Secrets and variables > Actions).
+  database:
+    name: Check the database secret is set
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice title=Ingestion skipped::The DATABASE_URL repository secret is not set, so there is no database to write to. Add it under Settings > Secrets and variables > Actions; the next run will use it."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  ingest:
+    name: Migrate and ingest
+    needs: database
+    if: needs.database.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx nx build @learning-feed/jobs --outputStyle=static
+
+      # The secret is given only to the steps that need it, never to npm install scripts.
+      - name: Apply database migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node apps/jobs/dist/main.js migrate
+      - name: Ingest sources
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node apps/jobs/dist/main.js ingest

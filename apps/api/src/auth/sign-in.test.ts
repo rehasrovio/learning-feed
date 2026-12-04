@@ -125,7 +125,26 @@ describe('Google sign-in', () => {
     expect(logger.entries).toContainEqual({
       level: 'warn',
       event: 'auth.sign_in.refused',
-      fields: { email: 'i***@example.com', emailVerified: true },
+      fields: {
+        email: 'i***@example.com',
+        emailVerified: true,
+        requestId: callbackResponse.headers.get('x-request-id'),
+      },
+    });
+  });
+
+  it('tags the sign-in log with the request id the response carries', async () => {
+    const { logger, callbackResponse } = await signInWithGoogle({
+      email: ALLOWED_EMAIL,
+      emailVerified: true,
+    });
+
+    const requestId = callbackResponse.headers.get('x-request-id');
+    expect(requestId).toBeTruthy();
+    expect(logger.entries).toContainEqual({
+      level: 'info',
+      event: 'auth.sign_in.allowed',
+      fields: { requestId },
     });
   });
 

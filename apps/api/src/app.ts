@@ -8,7 +8,9 @@ import { requireSession } from './auth/require-session.js';
 import { loadConfig, type ApiConfig } from './config/config.js';
 import type { AppEnv } from './http/app-env.js';
 import { createErrorHandler, notFoundHandler } from './http/errors.js';
-import { stdoutLogger, type Logger } from './observability/logger.js';
+import { stdoutLogger, withFields, type Logger } from './observability/logger.js';
+
+const REQUEST_ID_HEADER = 'X-Request-Id';
 
 export interface AppDependencies {
   readonly config: ApiConfig;
@@ -26,7 +28,6 @@ export interface AppDependencies {
  */
 export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
-  const authConfig = buildAuthConfig(dependencies);
 
   // An incoming X-Request-Id is reused only if it fits the shared error schema.
   app.use(requestId({ limitLength: REQUEST_ID_MAX_CHARS }));
@@ -37,7 +38,22 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
     return context.json(body);
   });
 
-  app.on(['GET', 'POST'], `${AUTH_BASE_PATH}/*`, (context) => Auth(context.req.raw, authConfig));
+  // The config is built per request so Auth.js' sign-in logs carry this request's id;
+  // that is cheap (an object and the Google provider description, no I/O). Auth.js
+  // builds its own Response, which the request-id middleware cannot decorate, so the
+  // header is added here.
+  app.on(['GET', 'POST'], `${AUTH_BASE_PATH}/*`, async (context) => {
+    const requestIdValue = context.var.requestId;
+    const logger = withFields(dependencies.logger, { requestId: requestIdValue });
+    const response = await Auth(context.req.raw, buildAuthConfig({ ...dependencies, logger }));
+    const headers = new Headers(response.headers);
+    headers.set(REQUEST_ID_HEADER, requestIdValue);
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  });
 
   // Registered after the public routes: Hono runs handlers in registration
   // order and the public ones answer without calling `next`, so this guard

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Papers Digest</title>
+  <link href="https://papers.example.org/" rel="alternate"/>
+  <link href="https://papers.example.org/atom.xml" rel="self"/>
+  <id>urn:uuid:7d1c7a5e-1111-4c33-9a55-0f0e0d0c0b0a</id>
+  <updated>2026-12-01T05:00:00Z</updated>
+  <entry>
+    <title type="text">Small models, long contexts: an empirical study</title>
+    <link rel="alternate" type="text/html" href="https://papers.example.org/abs/2612.00001"/>
+    <link rel="related" href="https://papers.example.org/pdf/2612.00001"/>
+    <id>urn:example:paper:2612.00001</id>
+    <published>2026-11-30T00:00:00Z</published>
+    <updated>2026-11-30T08:00:00Z</updated>
+    <author><name>R. Example</name></author>
+    <summary>We measure how far small models get on long-context tasks &amp; where they stop.</summary>
+  </entry>
+  <entry>
+    <title>Retrieval without an index</title>
+    <link href="https://papers.example.org/abs/2612.00002"/>
+    <id>urn:example:paper:2612.00002</id>
+    <updated>2026-12-01T04:00:00+02:00</updated>
+    <summary>A negative result, written up properly.</summary>
+  </entry>
+</feed>

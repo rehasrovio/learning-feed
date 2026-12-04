@@ -1,0 +1,145 @@
+import { PGlite } from '@electric-sql/pglite';
+import type { Database } from '@learning-feed/db';
+import { Kysely, PGliteDialect } from 'kysely';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runCli, type CliDependencies } from './cli.js';
+import { createHttpClient } from './http/http-client.js';
+import { createFetchers } from './ingestion/fetchers/fetchers.js';
+import type { LogFields, LogLevel } from './observability/logger.js';
+import { recordedFetch } from './testing/recorded-fetch.js';
+
+const DATABASE_URL = 'postgres://jobs@db.example.test/learning_feed';
+const FEED_URL = 'https://engineering.example.com/feed.xml';
+
+/**
+ * Each command closes its database when done, as it must in production. The tests keep
+ * one in-process Postgres across commands, so they hand over a view of it whose `close`
+ * does nothing, and close the real one themselves.
+ */
+function keepOpen(pglite: PGlite) {
+  return {
+    get closed() {
+      return pglite.closed;
+    },
+    get ready() {
+      return pglite.ready;
+    },
+    get waitReady() {
+      return pglite.waitReady;
+    },
+    query: pglite.query.bind(pglite),
+    transaction: pglite.transaction.bind(pglite),
+    close: () => Promise.resolve(),
+  };
+}
+
+describe('jobs CLI', () => {
+  let pglite: PGlite;
+  let logs: { level: LogLevel; event: string; fields: LogFields }[];
+  let openedUrls: string[];
+
+  beforeEach(() => {
+    pglite = new PGlite();
+    logs = [];
+    openedUrls = [];
+  });
+
+  afterEach(async () => {
+    await pglite.close();
+  });
+
+  function dependencies(overrides: Partial<CliDependencies> = {}): CliDependencies {
+    return {
+      environment: { DATABASE_URL },
+      logger: {
+        log(level, event, fields = {}) {
+          logs.push({ level, event, fields });
+        },
+      },
+      openDatabase: (url) => {
+        openedUrls.push(url);
+        return new Kysely<Database>({ dialect: new PGliteDialect({ pglite: keepOpen(pglite) }) });
+      },
+      createFetchers: () =>
+        createFetchers(
+          createHttpClient({
+            fetch: recordedFetch({ [FEED_URL]: { fixture: 'blog-rss2.xml' } }).fetch,
+            sleep: () => Promise.resolve(),
+          }),
+        ),
+      signal: new AbortController().signal,
+      ...overrides,
+    };
+  }
+
+  async function tableCount(): Promise<number> {
+    const { rows } = await pglite.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM information_schema.tables WHERE table_schema = 'public' AND table_name NOT LIKE 'kysely_%'",
+    );
+    return rows[0]?.count ?? 0;
+  }
+
+  async function addFeedSource(url: string): Promise<void> {
+    const userId = 'a0000000-0000-4000-8000-000000000001';
+    await pglite.query(
+      "INSERT INTO users (id, email) VALUES ($1, 'owner@example.com') ON CONFLICT DO NOTHING",
+      [userId],
+    );
+    await pglite.query(
+      "INSERT INTO sources (id, user_id, type, name, url) VALUES (gen_random_uuid(), $1, 'rss', $2, $2)",
+      [userId, url],
+    );
+  }
+
+  it('refuses an unknown command without touching the database', async () => {
+    await expect(runCli(['seed'], dependencies())).resolves.toBe(2);
+    expect(openedUrls).toEqual([]);
+    expect(logs[0]).toMatchObject({ level: 'error', event: 'jobs.unknown_command' });
+  });
+
+  it('refuses to start without DATABASE_URL', async () => {
+    await expect(runCli(['migrate'], dependencies({ environment: {} }))).resolves.toBe(2);
+    expect(openedUrls).toEqual([]);
+    expect(logs[0]).toMatchObject({ event: 'jobs.config_invalid' });
+  });
+
+  it('migrates up, does nothing on a rerun, and migrates back down', async () => {
+    await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(7);
+    expect(openedUrls).toEqual([DATABASE_URL]);
+
+    await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
+    expect(
+      logs.filter((entry) => entry.event === 'migrations.finished').at(-1)?.fields,
+    ).toMatchObject({
+      count: 0,
+    });
+
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(0);
+  });
+
+  it('ingests the active sources and succeeds', async () => {
+    await runCli(['migrate'], dependencies());
+    await addFeedSource(FEED_URL);
+
+    await expect(runCli(['ingest'], dependencies())).resolves.toBe(0);
+
+    const { rows } = await pglite.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM items',
+    );
+    expect(rows[0]?.count).toBe(2);
+  });
+
+  it('fails the run when every source failed, so the scheduled job shows red', async () => {
+    await runCli(['migrate'], dependencies());
+    await addFeedSource('https://gone.example.com/feed.xml');
+
+    await expect(runCli(['ingest'], dependencies())).resolves.toBe(1);
+  });
+
+  it('logs and fails when the database is not migrated', async () => {
+    await expect(runCli(['ingest'], dependencies())).resolves.toBe(1);
+    expect(logs.at(-1)).toMatchObject({ level: 'error', event: 'jobs.failed' });
+  });
+});
