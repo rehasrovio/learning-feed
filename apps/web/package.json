@@ -2,14 +2,16 @@
   "name": "@learning-feed/web",
   "version": "0.0.0",
   "private": true,
-  "description": "The installable web app (PWA). Screens arrive in LF-7.",
+  "description": "The installable web app (PWA): Onboarding, Today and Done.",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json",
     "test": "vitest run",
-    "build": "vite build"
+    "build": "vite build",
+    "preview": "vite preview",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "nx": {
     "tags": [
@@ -18,7 +20,10 @@
     ]
   },
   "dependencies": {
+    "@learning-feed/shared": "^0.0.0",
+    "@tanstack/react-query": "^5.108.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   }
 }

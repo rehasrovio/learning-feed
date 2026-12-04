@@ -19,6 +19,7 @@
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",
+    "e2e": "nx run-many -t e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "secrets:check": "secretlint \"**/*\"",
@@ -34,8 +35,10 @@
     "*.{ts,tsx}": "eslint --fix --max-warnings=0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
     "@nx/eslint-plugin": "^24.1.0",
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^24.19.4",
@@ -54,6 +57,7 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   }
 }
