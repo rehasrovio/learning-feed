@@ -34,15 +34,16 @@ Nx caches results, so a second run of an unchanged project is instant.
 
 ## Layout
 
-| Path          | What                                                                                      |
-| ------------- | ----------------------------------------------------------------------------------------- |
-| `apps/web`    | Installable web app (Vite + React)                                                        |
-| `apps/api`    | HTTP API (Hono), deployed as Vercel functions ([sign-in and routes](apps/api/README.md))  |
-| `apps/jobs`   | Migrations and scheduled ingestion, run by GitHub Actions ([jobs](apps/jobs/README.md))   |
-| `libs/db`     | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md)) |
-| `libs/shared` | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))             |
+| Path           | What                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `apps/web`     | Installable web app (Vite + React)                                                        |
+| `apps/api`     | HTTP API (Hono), deployed as Vercel functions ([sign-in and routes](apps/api/README.md))  |
+| `apps/jobs`    | Migrations and scheduled ingestion, run by GitHub Actions ([jobs](apps/jobs/README.md))   |
+| `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md)) |
+| `libs/shared`  | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))             |
+| `libs/ranking` | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))      |
 
-Apps may depend on libraries, never on each other; `libs/db` depends only on `libs/shared`, which depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
+Apps may depend on libraries, never on each other; `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
 ## Checks
 

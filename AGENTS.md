@@ -22,15 +22,16 @@ If this section is missing, incomplete or wrong, fix it as part of your change. 
 
 **Layout.**
 
-| Path          | What                                                                                              | Nx tags                    |
-| ------------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
-| `apps/web`    | Vite + React PWA                                                                                  | `type:app`, `scope:web`    |
-| `apps/api`    | Hono HTTP API, deployed as Vercel functions                                                       | `type:app`, `scope:api`    |
-| `apps/jobs`   | CLI for migrations and scheduled ingestion, run by GitHub Actions                                 | `type:app`, `scope:jobs`   |
-| `libs/db`     | Kysely schema, migrations, Neon connection, PGlite test helpers (`@learning-feed/db/testing`)     | `type:lib`, `scope:db`     |
-| `libs/shared` | zod schemas, the types derived from them, and example fixtures (`@learning-feed/shared/fixtures`) | `type:lib`, `scope:shared` |
+| Path           | What                                                                                              | Nx tags                     |
+| -------------- | ------------------------------------------------------------------------------------------------- | --------------------------- |
+| `apps/web`     | Vite + React PWA                                                                                  | `type:app`, `scope:web`     |
+| `apps/api`     | Hono HTTP API, deployed as Vercel functions                                                       | `type:app`, `scope:api`     |
+| `apps/jobs`    | CLI for migrations and scheduled ingestion, run by GitHub Actions                                 | `type:app`, `scope:jobs`    |
+| `libs/db`      | Kysely schema, migrations, Neon connection, PGlite test helpers (`@learning-feed/db/testing`)     | `type:lib`, `scope:db`      |
+| `libs/shared`  | zod schemas, the types derived from them, and example fixtures (`@learning-feed/shared/fixtures`) | `type:lib`, `scope:shared`  |
+| `libs/ranking` | pure scoring and daily batch selection                                                            | `type:lib`, `scope:ranking` |
 
-Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:jobs` may use `scope:db` and `scope:shared`, `scope:db` depends only on `scope:shared`, and `scope:shared` depends on nothing else.
+Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:jobs` may use `scope:db` and `scope:shared`, `scope:db` and `scope:ranking` depend only on `scope:shared`, and `scope:shared` depends on nothing else.
 
 **One environment** ([decision 0001](docs/decisions/0001-one-environment.md)). Neon is the only database; there is no local database and no Docker. Tests that need Postgres use PGlite through `createTestDatabase()` from `@learning-feed/db/testing`.
 
