@@ -1,0 +1,6 @@
+# False positives only, one gitleaks fingerprint per line (commit:file:rule:line).
+# Each entry says why it is not a secret.
+
+# A test-only Auth.js secret literal in the first LF-6 commit; replaced by a
+# runtime-built placeholder in the next commit. It never protected anything.
+18d631382cfe42596cbcfce371db91c05dad6fa4:apps/api/src/test-support.ts:generic-api-key:14
