@@ -12,6 +12,42 @@ The maintainers keep this section current for each repository. It states what th
 
 If this section is missing, incomplete or wrong, fix it as part of your change. Never guess a command; discover it from the repository or ask.
 
+**Product.** Learning Feed is a personal, installable web app (PWA) that replaces the reflex to open LinkedIn with a short, finite daily feed from sources the user chose, and turns what they save into knowledge they keep. One user today; every table still carries `user_id`.
+
+**What is critical.** Opening instantly (today's batch is cached on the device), the batch having a real end (no infinite scroll, no "load more"), and running at zero cost on free plans.
+
+**Status.** Experiment (see §2). Deferred items are listed in the readme.
+
+**Language and runtime.** TypeScript on Node.js 24 LTS (`.nvmrc`; Node 22 or later works). npm workspaces with Nx for task running, caching and module boundaries.
+
+**Layout.**
+
+| Path          | What                                        | Nx tags                    |
+| ------------- | ------------------------------------------- | -------------------------- |
+| `apps/web`    | Vite + React PWA                            | `type:app`, `scope:web`    |
+| `apps/api`    | Hono HTTP API, deployed as Vercel functions | `type:app`, `scope:api`    |
+| `libs/shared` | zod schemas and the types derived from them | `type:lib`, `scope:shared` |
+
+Ingestion and batch jobs (`apps/jobs`) arrive with LF-3. Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`: apps depend only on libraries, `scope:shared` depends on nothing else.
+
+**Commands** (run from the repository root).
+
+| Task                                     | Command                                            |
+| ---------------------------------------- | -------------------------------------------------- |
+| Setup                                    | `npm ci` (also installs the pre-commit hook)       |
+| Develop the web app                      | `npx nx dev @learning-feed/web`                    |
+| Lint                                     | `npm run lint`                                     |
+| Format / check formatting                | `npm run format` / `npm run format:check`          |
+| Type check                               | `npm run typecheck`                                |
+| Test                                     | `npm test`                                         |
+| Build                                    | `npm run build`                                    |
+| Everything CI runs, for changed projects | `npm run affected`                                 |
+| Secret scan                              | `npm run secrets:check`                            |
+| Local database                           | `npm run db:up` / `npm run db:down` (needs Docker) |
+| Migrations                               | none yet; added with the first migration in LF-3   |
+
+**Hosting (planned, LF-9).** Vercel Hobby for the web app and API, Neon free Postgres, GitHub Actions schedules for ingestion and the daily batch, Gemini free tier for summaries.
+
 ---
 
 ## 2. Experiments and production

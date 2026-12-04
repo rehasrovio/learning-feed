@@ -1,0 +1,24 @@
+{
+  "name": "@learning-feed/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The installable web app (PWA). Screens arrive in LF-7.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "nx": {
+    "tags": [
+      "type:app",
+      "scope:web"
+    ]
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

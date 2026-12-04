@@ -1,0 +1,20 @@
+# Local Postgres for development and integration tests. Production uses Neon (LF-9).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: learning_feed
+      POSTGRES_PASSWORD: learning_feed_local_only
+      POSTGRES_DB: learning_feed
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U learning_feed -d learning_feed']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres-data:
