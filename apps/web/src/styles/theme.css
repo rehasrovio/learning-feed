@@ -1,0 +1,55 @@
+/*
+ * Design tokens. A calm, type-led reading app: neutral background, one accent used only
+ * for the progress bar and Save, dark mode following the system. Every text pair here is
+ * checked for at least 4.5:1 contrast by theme.test.ts; keep the two blocks in step.
+ */
+:root {
+  color-scheme: light dark;
+
+  --font-reading: 'Iowan Old Style', 'Source Serif 4', 'Charter', 'Georgia', serif;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', 'Inter', 'Roboto', 'Helvetica Neue', sans-serif;
+
+  --radius-card: 20px;
+  --radius-control: 14px;
+  --radius-pill: 999px;
+  --space-gutter: 16px;
+  --content-max-width: 40rem;
+
+  --color-bg: #f4f4f1;
+  --color-surface: #ffffff;
+  --color-text: #17191c;
+  --color-text-muted: #575d64;
+  --color-border: #c4c6bf;
+  --color-divider: #ecece8;
+  --color-chip-bg: #ecece7;
+  --color-chip-text: #3a3e44;
+  --color-track: #dcdcd6;
+  --color-accent: #1f5c99;
+  --color-on-accent: #ffffff;
+  --color-strong: #17191c;
+  --color-on-strong: #ffffff;
+  --color-error: #9b2c1f;
+  --color-focus: #1f5c99;
+  --color-thumb: #dcddd7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #121315;
+    --color-surface: #1c1e21;
+    --color-text: #ecedee;
+    --color-text-muted: #a4a9af;
+    --color-border: #4a4e54;
+    --color-divider: #2a2d31;
+    --color-chip-bg: #2a2d31;
+    --color-chip-text: #d5d7da;
+    --color-track: #34373c;
+    --color-accent: #8ab8e6;
+    --color-on-accent: #0d1b29;
+    --color-strong: #ecedee;
+    --color-on-strong: #121315;
+    --color-error: #f2998e;
+    --color-focus: #8ab8e6;
+    --color-thumb: #2a2d31;
+  }
+}

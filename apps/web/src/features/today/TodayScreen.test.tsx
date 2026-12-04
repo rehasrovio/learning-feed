@@ -1,0 +1,308 @@
+import type { TodayResponse } from '@learning-feed/shared';
+import { batchFixtures, itemFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { FeedSource } from '../../data/feed-source.js';
+import { createFixtureFeedSource } from '../../data/fixture-feed-source.js';
+import { createTodayCache } from '../../data/today-cache.js';
+import { onboardedStore, renderApp } from '../../test-support.js';
+
+const paperTitle = itemFixtures.paper.title;
+const discussionTitle = itemFixtures.discussion.title;
+const lastTitle = itemFixtures.savedEarlier.title;
+
+function sourceWith(getToday: FeedSource['getToday']): FeedSource {
+  return { ...createFixtureFeedSource(), getToday };
+}
+
+function answering(response: TodayResponse): FeedSource {
+  return sourceWith(() => Promise.resolve(response));
+}
+
+async function currentCard(): Promise<HTMLElement> {
+  return screen.findByRole('article');
+}
+
+function press(key: string) {
+  fireEvent.keyDown(document.body, { key });
+}
+
+function swipe(element: HTMLElement, deltaX: number, deltaY: number) {
+  fireEvent.pointerDown(element, { pointerId: 1, clientX: 200, clientY: 400 });
+  fireEvent.pointerUp(element, { pointerId: 1, clientX: 200 + deltaX, clientY: 400 + deltaY });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Today: states', () => {
+  it('shows a loading state until the batch arrives', async () => {
+    let resolve: (response: TodayResponse) => void = () => undefined;
+    renderApp({
+      feedSource: sourceWith(
+        () =>
+          new Promise((settle) => {
+            resolve = settle;
+          }),
+      ),
+    });
+
+    expect(await screen.findByText("Loading today's batch…")).toBeDefined();
+    act(() => {
+      resolve(todayResponseFixtures.ready);
+    });
+    expect(await currentCard()).toBeDefined();
+  });
+
+  it('shows an error with a retry when the batch cannot load and none is cached', async () => {
+    const getToday = vi
+      .fn<FeedSource['getToday']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(todayResponseFixtures.ready);
+    renderApp({ feedSource: sourceWith(getToday) });
+
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't load today's batch");
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await currentCard()).toBeDefined();
+  });
+
+  it("shows the batch cached on the device at once, even when the source can't be reached", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = onboardedStore();
+    createTodayCache(store).write('2026-12-04', todayResponseFixtures.ready);
+    renderApp({
+      store,
+      feedSource: sourceWith(() => Promise.reject(new TypeError('Failed to fetch'))),
+    });
+
+    expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    [todayResponseFixtures.noSources, 'No sources yet'],
+    [todayResponseFixtures.notBuiltYet, "Today's batch isn't ready yet"],
+    [{ ...todayResponseFixtures.ready, cards: [] } satisfies TodayResponse, 'Nothing new today'],
+  ])('shows an empty state when there is nothing to read (%#)', async (response, title) => {
+    renderApp({ feedSource: answering(response) });
+
+    expect(await screen.findByRole('heading', { name: title })).toBeDefined();
+    expect(screen.queryByRole('article')).toBeNull();
+  });
+});
+
+describe('Today: reading', () => {
+  it('starts on the first undecided card with the progress, focus topic and full footer', async () => {
+    renderApp();
+    const card = await currentCard();
+
+    expect(within(card).getByRole('heading', { name: paperTitle })).toBeDefined();
+    expect(
+      screen.getByRole('progressbar', { name: "Today's batch" }).getAttribute('aria-valuetext'),
+    ).toBe('3 of 5');
+    expect(screen.getByText('Focus · Systems design')).toBeDefined();
+    expect(screen.getByText('Friday 4 December')).toBeDefined();
+    const footer = within(card).getByRole('contentinfo');
+    expect(within(footer).getByText('Example Papers Digest')).toBeDefined();
+    expect(within(footer).getByText('AI research')).toBeDefined();
+    expect(within(footer).getByText('4 days ago')).toBeDefined();
+    expect(within(footer).getByText("Why it's here: From a source you rank highly")).toBeDefined();
+  });
+
+  it('saves a card: queues the action, says so, and moves to the next card', async () => {
+    const { services } = renderApp();
+    await currentCard();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(services.outbox.pending()).toMatchObject([
+      { itemId: itemFixtures.paper.id, batchId: batchFixtures.today.id, type: 'save' },
+    ]);
+    expect(screen.getByText('Saved to Library.')).toBeDefined();
+    expect(
+      within(await currentCard()).getByRole('heading', { name: discussionTitle }),
+    ).toBeDefined();
+  });
+
+  it('skips a card and moves on', async () => {
+    const { services } = renderApp();
+    await currentCard();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+
+    expect(services.outbox.pending()[0]?.type).toBe('skip');
+    expect(
+      within(await currentCard()).getByRole('heading', { name: discussionTitle }),
+    ).toBeDefined();
+  });
+
+  it('asks for more like this without leaving the card', async () => {
+    const { services } = renderApp();
+    await currentCard();
+
+    fireEvent.click(screen.getByRole('button', { name: 'More like this' }));
+
+    expect(services.outbox.pending()[0]?.type).toBe('more_like_this');
+    expect(screen.getByText('More like this, starting tomorrow.')).toBeDefined();
+    expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+  });
+
+  it('opens the item in a new tab and records the open', async () => {
+    const { services } = renderApp();
+    await currentCard();
+    const open = screen.getByRole('link', { name: 'Open' });
+
+    expect(open.getAttribute('href')).toBe(itemFixtures.paper.url);
+    expect(open.getAttribute('target')).toBe('_blank');
+    expect(open.getAttribute('rel')).toBe('noopener noreferrer');
+    fireEvent.click(open);
+    expect(services.outbox.pending()[0]?.type).toBe('open');
+  });
+
+  it('keeps the place in the batch across a restart', async () => {
+    const store = onboardedStore();
+    const first = renderApp({ store });
+    await currentCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    first.unmount();
+
+    renderApp({ store });
+
+    expect(
+      within(await currentCard()).getByRole('heading', { name: discussionTitle }),
+    ).toBeDefined();
+  });
+});
+
+describe('Today: keyboard and gestures', () => {
+  it('moves with j and k, saves with s and skips with x', async () => {
+    const { services } = renderApp();
+    await currentCard();
+
+    press('j');
+    expect(
+      within(await currentCard()).getByRole('heading', { name: discussionTitle }),
+    ).toBeDefined();
+    press('k');
+    expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+    press('s');
+    press('x');
+
+    expect(services.outbox.pending().map((action) => action.type)).toEqual(['save', 'skip']);
+    expect(within(await currentCard()).getByRole('heading', { name: lastTitle })).toBeDefined();
+  });
+
+  it('opens the card with Enter', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderApp();
+    await currentCard();
+
+    press('Enter');
+
+    expect(open).toHaveBeenCalledWith(itemFixtures.paper.url, '_blank', 'noopener,noreferrer');
+  });
+
+  it('reads swipes: up next, down previous, right save, left skip, tap open', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { services } = renderApp();
+
+    swipe(await currentCard(), 0, -120);
+    expect(
+      within(await currentCard()).getByRole('heading', { name: discussionTitle }),
+    ).toBeDefined();
+    swipe(await currentCard(), 0, 120);
+    expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+    swipe(await currentCard(), 0, 0);
+    expect(open).toHaveBeenCalledOnce();
+    swipe(await currentCard(), 120, 0);
+    swipe(await currentCard(), -120, 0);
+
+    expect(services.outbox.pending().map((action) => action.type)).toEqual([
+      'open',
+      'save',
+      'skip',
+    ]);
+  });
+});
+
+describe('Today: the end of the batch', () => {
+  it('turns the progress into Finish on the last card, and Finish leads to Done', async () => {
+    renderApp();
+    await currentCard();
+    expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
+    press('j');
+    press('j');
+
+    expect(within(await currentCard()).getByRole('heading', { name: lastTitle })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(await screen.findByRole('heading', { name: "You're done for today." })).toBeDefined();
+    expect(screen.queryByText(/load more/i)).toBeNull();
+  });
+
+  it('moves past the last card to Done with the counts of what was read and saved', async () => {
+    renderApp();
+    await currentCard();
+    press('s');
+    press('x');
+    press('s');
+
+    const done = await screen.findByRole('region', { name: "You're done for today." });
+    const counts = within(done)
+      .getAllByRole('definition')
+      .map((count) => count.textContent);
+    // Five cards read; card 1 saved earlier on the server, cards 3 and 5 saved here.
+    expect(counts).toEqual(['5', '3']);
+  });
+
+  it('offers exactly two ways out of Done', async () => {
+    renderApp();
+    await currentCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+
+    const done = await screen.findByRole('region', { name: "You're done for today." });
+    expect(
+      within(done)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Review a saved item', 'Close']);
+    fireEvent.click(within(done).getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('heading', { name: 'See you tomorrow.' })).toBeDefined();
+  });
+
+  it('keeps the optional reflection on the device', async () => {
+    const store = onboardedStore();
+    const first = renderApp({ store });
+    await currentCard();
+    press('j');
+    press('j');
+    press('j');
+    fireEvent.change(await screen.findByLabelText(/one thing that stuck/), {
+      target: { value: 'Bound the queue.' },
+    });
+    first.unmount();
+
+    renderApp({ store });
+
+    expect((await screen.findByLabelText<HTMLInputElement>(/one thing that stuck/)).value).toBe(
+      'Bound the queue.',
+    );
+  });
+
+  it('sends "Review a saved item" to the Library tab', async () => {
+    renderApp();
+    await currentCard();
+    press('j');
+    press('j');
+    press('j');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Review a saved item' }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeDefined();
+  });
+});

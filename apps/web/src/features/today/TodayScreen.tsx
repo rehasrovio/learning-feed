@@ -1,0 +1,102 @@
+import type { TodayResponse } from '@learning-feed/shared';
+import type { ReactNode } from 'react';
+import { useServices } from '../../app/services.js';
+import { useTodayQuery } from '../../data/queries.js';
+import { toLocalDate } from '../../platform/clock.js';
+import { StatusPanel } from '../../ui/StatusPanel.js';
+import { TodayReader } from './TodayReader.js';
+import './today.css';
+
+interface TodayScreenProps {
+  onReviewSaved: () => void;
+}
+
+/**
+ * The Today tab: loading, error, the two "not ready" states, an empty batch, or the
+ * reader. There is no refresh gesture and no "load more"; Retry appears only on error.
+ */
+export function TodayScreen({ onReviewSaved }: TodayScreenProps) {
+  const { clock } = useServices();
+  const query = useTodayQuery(toLocalDate(clock.now()));
+
+  if (query.data === undefined) {
+    return (
+      <TodayFrame>
+        {query.isError ? (
+          <StatusPanel
+            tone="error"
+            title="Couldn't load today's batch"
+            actions={
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={() => {
+                  void query.refetch();
+                }}
+              >
+                Try again
+              </button>
+            }
+          >
+            Check your connection. Once a batch has loaded it stays readable offline.
+          </StatusPanel>
+        ) : (
+          <StatusPanel tone="loading" title="Loading today's batch…" />
+        )}
+      </TodayFrame>
+    );
+  }
+
+  return <TodayContent today={query.data} onReviewSaved={onReviewSaved} />;
+}
+
+function TodayContent({
+  today,
+  onReviewSaved,
+}: {
+  today: TodayResponse;
+  onReviewSaved: () => void;
+}) {
+  if (today.status === 'not_ready') {
+    return (
+      <TodayFrame>
+        {today.reason === 'no_sources' ? (
+          <StatusPanel tone="empty" title="No sources yet">
+            Your daily batch is built only from sources you choose, and you have not chosen any yet.
+          </StatusPanel>
+        ) : (
+          <StatusPanel tone="empty" title="Today's batch isn't ready yet">
+            It is put together early each morning. Check back in a little while.
+          </StatusPanel>
+        )}
+      </TodayFrame>
+    );
+  }
+  if (today.cards.length === 0) {
+    return (
+      <TodayFrame>
+        <StatusPanel tone="empty" title="Nothing new today">
+          Your sources had nothing new worth your time. The next batch arrives tomorrow.
+        </StatusPanel>
+      </TodayFrame>
+    );
+  }
+  return (
+    <TodayReader
+      key={today.batch.id}
+      batch={{ id: today.batch.id, batchDate: today.batch.batchDate, cards: today.cards }}
+      onReviewSaved={onReviewSaved}
+    />
+  );
+}
+
+function TodayFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="today">
+      <header className="today-header">
+        <h1 className="today-header__title">Today</h1>
+      </header>
+      {children}
+    </div>
+  );
+}
