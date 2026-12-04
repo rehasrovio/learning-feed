@@ -12,9 +12,11 @@ import {
   type OnboardingOptions,
 } from '../../data/feed-source.js';
 import { useOnboardingOptionsQuery } from '../../data/queries.js';
+import { RejectedRequestError } from '../../data/request-errors.js';
 import { toUtcTimestamp } from '../../platform/clock.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import { saveOnboarding, type OnboardingChoices } from './onboarding-store.js';
+import { useApplyOnboardingMutation } from './use-apply-onboarding.js';
 import './onboarding.css';
 
 interface OnboardingScreenProps {
@@ -73,10 +75,13 @@ function OnboardingSteps({
 }) {
   const { store, clock } = useServices();
   const [step, setStep] = useState<Step>(1);
-  const [topicIds, setTopicIds] = useState<readonly string[]>([]);
-  const [sourceIds, setSourceIds] = useState<readonly string[]>(() =>
-    options.starterSources.map((source) => source.id),
+  // Topics are picked by name (a suggestion has no id until it is created) and starter
+  // sources by address; both are unique within the options.
+  const [topicNames, setTopicNames] = useState<readonly string[]>([]);
+  const [sourceUrls, setSourceUrls] = useState<readonly string[]>(() =>
+    options.starterSources.map((source) => source.url),
   );
+  const applyChoices = useApplyOnboardingMutation();
   const [batchSize, setBatchSize] = useState<BatchSize>(BATCH_SIZE_DEFAULT);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
@@ -91,14 +96,21 @@ function OnboardingSteps({
   }, [step]);
 
   function finish() {
-    const choices: OnboardingChoices = {
-      topicIds: [...topicIds],
-      sourceIds: [...sourceIds],
-      batchSize,
-      completedAt: toUtcTimestamp(clock.now()),
+    const picked = {
+      topics: options.topics.filter((topic) => topicNames.includes(topic.name)),
+      sources: options.starterSources.filter((source) => sourceUrls.includes(source.url)),
     };
-    saveOnboarding(store, choices);
-    onComplete(choices);
+    applyChoices.mutate(picked, {
+      onSuccess: ({ topicIds }) => {
+        const choices: OnboardingChoices = {
+          topicIds,
+          batchSize,
+          completedAt: toUtcTimestamp(clock.now()),
+        };
+        saveOnboarding(store, choices);
+        onComplete(choices);
+      },
+    });
   }
 
   return (
@@ -110,8 +122,8 @@ function OnboardingSteps({
         <TopicsStep
           heading={heading}
           options={options}
-          selected={topicIds}
-          onChange={setTopicIds}
+          selected={topicNames}
+          onChange={setTopicNames}
           onContinue={() => {
             setStep(2);
           }}
@@ -121,8 +133,8 @@ function OnboardingSteps({
         <SourcesStep
           heading={heading}
           options={options}
-          selected={sourceIds}
-          onChange={setSourceIds}
+          selected={sourceUrls}
+          onChange={setSourceUrls}
           onBack={() => {
             setStep(1);
           }}
@@ -136,7 +148,10 @@ function OnboardingSteps({
           heading={heading}
           batchSize={batchSize}
           onChange={setBatchSize}
+          saving={applyChoices.isPending}
+          error={applyChoices.error === null ? null : finishErrorOf(applyChoices.error)}
           onBack={() => {
+            applyChoices.reset();
             setStep(2);
           }}
           onFinish={finish}
@@ -148,8 +163,14 @@ function OnboardingSteps({
 
 type HeadingRef = RefObject<HTMLHeadingElement | null>;
 
-function toggled(ids: readonly string[], id: string): readonly string[] {
-  return ids.includes(id) ? ids.filter((candidate) => candidate !== id) : [...ids, id];
+/** What to say when storing the picks failed; the button then tries again. */
+function finishErrorOf(error: Error): string {
+  if (error instanceof RejectedRequestError) return error.message;
+  return 'Could not save your choices. Check your connection and try again.';
+}
+
+function toggled(keys: readonly string[], key: string): readonly string[] {
+  return keys.includes(key) ? keys.filter((candidate) => candidate !== key) : [...keys, key];
 }
 
 function TopicsStep({
@@ -180,16 +201,16 @@ function TopicsStep({
       </div>
       <div className="onboarding__topics" role="group" aria-label="Topics">
         {options.topics.map((topic) => {
-          const isOn = selected.includes(topic.id);
+          const isOn = selected.includes(topic.name);
           return (
             <button
-              key={topic.id}
+              key={topic.name}
               type="button"
               className="onboarding__topic"
               aria-pressed={isOn}
               disabled={!isOn && atMax}
               onClick={() => {
-                onChange(toggled(selected, topic.id));
+                onChange(toggled(selected, topic.name));
               }}
             >
               {topic.name}
@@ -243,12 +264,12 @@ function SourcesStep({
       <fieldset className="onboarding__choices">
         <legend className="visually-hidden">Starter sources</legend>
         {options.starterSources.map((source) => (
-          <label key={source.id} className="onboarding__choice">
+          <label key={source.url} className="onboarding__choice">
             <input
               type="checkbox"
-              checked={selected.includes(source.id)}
+              checked={selected.includes(source.url)}
               onChange={() => {
-                onChange(toggled(selected, source.id));
+                onChange(toggled(selected, source.url));
               }}
             />
             <span className="onboarding__choice-text">
@@ -285,12 +306,18 @@ function SourcesStep({
 function BatchSizeStep({
   heading,
   batchSize,
+  saving,
+  error,
   onChange,
   onBack,
   onFinish,
 }: {
   heading: HeadingRef;
   batchSize: BatchSize;
+  /** The picks are being stored on the server. */
+  saving: boolean;
+  /** Why storing the picks failed, if it did. */
+  error: string | null;
   onChange: (size: BatchSize) => void;
   onBack: () => void;
   onFinish: () => void;
@@ -324,12 +351,22 @@ function BatchSizeStep({
       </fieldset>
       <AddToHomeScreen />
       <div className="onboarding__footer">
+        {error === null ? null : (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="onboarding__buttons">
-          <button type="button" className="button" onClick={onBack}>
+          <button type="button" className="button" onClick={onBack} disabled={saving}>
             Back
           </button>
-          <button type="button" className="button button--primary" onClick={onFinish}>
-            Start reading
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={onFinish}
+            disabled={saving}
+          >
+            {saving ? 'Saving your choices…' : 'Start reading'}
           </button>
         </div>
       </div>

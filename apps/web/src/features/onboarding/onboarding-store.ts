@@ -9,9 +9,11 @@ import { readJson, writeJson, type KeyValueStore } from '../../platform/storage.
 import { ONBOARDING_TOPICS_MAX, ONBOARDING_TOPICS_MIN } from '../../data/feed-source.js';
 
 /**
- * What the user chose on first run. Kept on the device for now: it marks onboarding as
- * done and holds the choices until the Topics and Sources endpoints (LF-11, LF-8) can
- * store them on the server.
+ * What the user chose on first run. The topics and starter sources themselves are stored
+ * on the server (`/v1/topics`, `/v1/sources`); the device keeps the record that onboarding
+ * is done, the ids of the picked topics, and the batch size, which has no server setting
+ * yet. Records written before the API wiring also held `sourceIds`; the schema drops that
+ * field, so they still read and onboarding is not asked again.
  */
 export const ONBOARDING_KEY = 'lf.onboarding.v1';
 
@@ -19,7 +21,6 @@ const uniqueIds = z.array(idSchema).refine(hasNoDuplicates, { error: 'Each id ap
 
 export const onboardingChoicesSchema = z.object({
   topicIds: uniqueIds.min(ONBOARDING_TOPICS_MIN).max(ONBOARDING_TOPICS_MAX),
-  sourceIds: uniqueIds.min(1),
   batchSize: batchSizeSchema,
   completedAt: utcTimestampSchema,
 });

@@ -5,6 +5,9 @@ import { defineConfig } from 'vitest/config';
 /** The light background, also the splash screen colour while the installed app starts. */
 const BACKGROUND_COLOR = '#f4f4f1';
 
+/** Paths served by the API (apps/api), directly or below an `/api` prefix. */
+const API_PATH_PREFIXES = [/^\/auth\//, /^\/v1\//, /^\/api\//, /^\/health$/, /^\/me$/];
+
 export default defineConfig({
   plugins: [
     react(),
@@ -38,10 +41,14 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // The app shell, and with it today's batch while it comes from fixtures, is
-        // precached so the app opens offline. API caching arrives with the API wiring.
+        // The app shell is precached so the app opens offline. API answers are not cached
+        // by the service worker: today's batch is kept on the device by the app itself
+        // (src/data/today-cache.ts), and every other answer must be fresh.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: '/index.html',
+        // When the API shares the app's origin, a visit to sign-in (or any API path) must
+        // reach the server, not be answered with the app shell.
+        navigateFallbackDenylist: API_PATH_PREFIXES,
         cleanupOutdatedCaches: true,
       },
     }),

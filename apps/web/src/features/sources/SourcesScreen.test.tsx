@@ -1,8 +1,14 @@
-import type { ListSourcesResponse, SourceView } from '@learning-feed/shared';
-import { fixtureId, sourceFixtures, sourcesApiFixtures } from '@learning-feed/shared/fixtures';
+import type { ListSourcesResponse, ListTopicsResponse, SourceView } from '@learning-feed/shared';
+import {
+  fixtureId,
+  sourceFixtures,
+  sourcesApiFixtures,
+  topicFixtures,
+} from '@learning-feed/shared/fixtures';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RejectedRequestError, type FeedSource } from '../../data/feed-source.js';
+import type { FeedSource } from '../../data/feed-source.js';
+import { NetworkError, RejectedRequestError } from '../../data/request-errors.js';
 import { createFixtureFeedSource } from '../../data/fixture-feed-source.js';
 import { renderApp } from '../../test-support.js';
 
@@ -231,7 +237,10 @@ describe('Sources: adding by URL', () => {
     addUrl('  https://www.youtube.com/@exampletalks  ');
 
     await vi.waitFor(() => {
-      expect(addSource).toHaveBeenCalledWith({ url: 'https://www.youtube.com/@exampletalks' });
+      expect(addSource).toHaveBeenCalledWith({
+        url: 'https://www.youtube.com/@exampletalks',
+        topicIds: [],
+      });
     });
     expect(await screen.findByText('Added www.youtube.com.')).toBeDefined();
     const names = within(screen.getByRole('list', { name: 'Your sources' }))
@@ -298,5 +307,62 @@ describe('Sources: adding by URL', () => {
     fireEvent.change(urlField(), { target: { value: 'https://' } });
 
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('Sources: filing a new source under topics', () => {
+  it('lists the user’s topics and sends the ticked ones with the new source', async () => {
+    const feedSource = createFixtureFeedSource();
+    const addSource = vi.spyOn(feedSource, 'addSource');
+    await openSources(feedSource);
+    const picker = await screen.findByRole('group', { name: 'Topics (optional)' });
+
+    fireEvent.click(await within(picker).findByRole('checkbox', { name: 'Systems design' }));
+    addUrl('https://blog.example.net/');
+
+    await vi.waitFor(() => {
+      expect(addSource).toHaveBeenCalledWith({
+        url: 'https://blog.example.net/',
+        topicIds: [topicFixtures.systemsDesign.id],
+      });
+    });
+    expect(await screen.findByText('Added blog.example.net.')).toBeDefined();
+    expect(
+      within(picker).getByRole<HTMLInputElement>('checkbox', { name: 'Systems design' }).checked,
+    ).toBe(false);
+  });
+
+  it('shows a loading state until the topics arrive', async () => {
+    let answer: (page: ListTopicsResponse) => void = () => undefined;
+    await openSources(
+      withSources({
+        listTopics: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      }),
+    );
+
+    expect(await screen.findByText('Loading your topics…')).toBeDefined();
+    act(() => {
+      answer({ items: [], nextCursor: null });
+    });
+    expect(await screen.findByText(/No topics yet/)).toBeDefined();
+  });
+
+  it('says when the topics cannot load, still allows adding, and retries on request', async () => {
+    const working = createFixtureFeedSource();
+    const listTopics = vi
+      .fn<FeedSource['listTopics']>()
+      .mockRejectedValueOnce(new NetworkError('Could not reach the server.'))
+      .mockImplementation((query, signal) => working.listTopics(query, signal));
+    await openSources({ ...working, listTopics });
+
+    expect(await screen.findByText(/load your topics/)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Add' }).hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('checkbox', { name: 'AI research' })).toBeDefined();
   });
 });

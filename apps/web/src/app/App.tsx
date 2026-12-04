@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { loadOnboarding } from '../features/onboarding/onboarding-store.js';
 import { OnboardingScreen } from '../features/onboarding/OnboardingScreen.js';
+import { SignedOutScreen } from '../features/session/SignedOutScreen.js';
+import { useSession } from '../features/session/use-session.js';
 import { SourcesScreen } from '../features/sources/SourcesScreen.js';
 import { TodayScreen } from '../features/today/TodayScreen.js';
 import { BottomNav, type Tab } from './BottomNav.js';
@@ -8,14 +10,26 @@ import { PlaceholderScreen } from './PlaceholderScreen.js';
 import { useServices } from './services.js';
 import './app.css';
 
+/** Where sign-in returns to: the app's start page, which always opens on Today. */
+const START_PATH = '/';
+
 /**
  * The shell. First run shows onboarding; after that the app always opens on Today, with
- * Library and Sources one tap away.
+ * Library and Sources one tap away. While it is open, queued actions are sent whenever
+ * there is a connection; if the server says the session is gone, the sign-in screen
+ * replaces everything.
  */
 export function App() {
-  const { store } = useServices();
+  const { store, outboxSync } = useServices();
+  const session = useSession();
   const [onboarded, setOnboarded] = useState(() => loadOnboarding(store) !== null);
   const [tab, setTab] = useState<Tab>('today');
+
+  useEffect(() => outboxSync.start(), [outboxSync]);
+
+  if (session === 'signed_out') {
+    return <SignedOutScreen returnTo={new URL(START_PATH, window.location.href).href} />;
+  }
 
   if (!onboarded) {
     return (
@@ -40,7 +54,7 @@ export function App() {
         {tab === 'library' ? (
           <PlaceholderScreen title="Library">
             Your saved items will be here to review and keep. The Library arrives in a later update;
-            saves you make now are kept on this device until then.
+            saves you make now are kept until then.
           </PlaceholderScreen>
         ) : null}
         {tab === 'sources' ? <SourcesScreen /> : null}

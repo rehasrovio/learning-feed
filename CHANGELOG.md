@@ -35,6 +35,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Feed detection for pasted URLs: RSS/Atom by content type or first tag, `<link rel="alternate">` on HTML pages, YouTube channels (`/channel/UC…`, `/@handle`, `/c/…`, `/user/…`) resolved to their `/feeds/videos.xml?channel_id=` feed, and Hacker News links to the front page source. Clear reasons when there is no feed.
 - An outbound HTTP client for detection that only reaches public addresses on ports 80 and 443, checked on the resolved addresses at connect time and at every redirect (SSRF guard), with one 8-second deadline for the whole detection (the pasted page and every feed it tries), at most 5 redirects and a 3 MB body cap.
 - Sources screen in the web app, replacing the placeholder: each source's type, host, weight, mute switch, item count, last fetch and fetch error; add by URL with errors next to the field; loading, empty and error states; "Show more sources" pages. Runs on the fixtures until the app is wired to the API.
+- The web app can talk to the API (LF-7): an HTTP implementation of its data layer for `GET /v1/today`, `GET`/`POST /v1/topics`, `GET`/`POST`/`PATCH /v1/sources` and `POST /v1/interactions`, chosen at build time by `VITE_API_BASE_URL` (unset: the fixtures, as before). Every answer is validated with the shared schemas; failures are told apart as refused, signed out, offline or unexpected (with the request id), and every request has a 15-second timeout.
+- Queued actions are sent to the server when the app opens, right after each action and when the device comes back online, with their client ids as idempotency keys. Actions the server refuses as invalid are kept aside on the device with the reason instead of blocking the queue.
+- The app renews the 90-day session on every open (`GET /auth/session`) and shows a signed-out screen with a "Sign in with Google" link when the server says the session is gone; queued actions stay on the device until then.
+- Onboarding stores the picks on the server: picked suggested topics are created through `POST /v1/topics` and approved starter sources added through `POST /v1/sources`, safely retried after a partial failure. Topics the user already has are offered too.
+- A topic picker on the Sources tab's add form, from the user's topics, files a new source under them.
 
 ### Changed
 
@@ -43,6 +48,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Auth.js sign-in logs carry the request id, and `/auth/*` responses now carry the `X-Request-Id` header like every other response.
 - `sourceStatsSchema.savedLast30Days` may be `null`, meaning saves are not counted yet (until interactions are stored), instead of forcing a made-up zero.
 - The web app's screens scroll inside the shell above the tab bar, so the bar never covers content.
+- The device's onboarding record (`lf.onboarding.v1`) no longer keeps starter source ids, since the sources are stored on the server; older records still read. The service worker no longer answers navigations to API paths (`/auth/`, `/v1/`, `/api/`) with the app shell, so sign-in reaches the server when the API shares the app's origin.
 
 ### Removed
 

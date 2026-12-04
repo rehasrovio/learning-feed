@@ -3,7 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app/App.js';
 import { AppProviders, createQueryClient } from './app/AppProviders.js';
 import { createServices } from './app/create-services.js';
+import { readWebConfig } from './app/web-config.js';
 import { createFixtureFeedSource } from './data/fixture-feed-source.js';
+import { createApiClient } from './data/http/api-client.js';
+import { createHttpFeedSource, createHttpInteractionSender } from './data/http/http-feed-source.js';
+import { createHttpSessionClient, fixtureSessionClient } from './data/session.js';
+import { fixtureInteractionSender } from './features/actions/outbox-sync.js';
 import { systemClock } from './platform/clock.js';
 import { createInstallPrompt } from './platform/install-prompt.js';
 import { createBrowserStore } from './platform/storage.js';
@@ -15,18 +20,43 @@ if (rootElement === null) {
   throw new Error('index.html must contain an element with id "root"');
 }
 
-// Fixtures are the only data source until the API endpoints exist (LF-5, LF-11).
+/** The real API when `VITE_API_BASE_URL` is set; otherwise the fixtures, sending nothing. */
+function dataServices() {
+  const config = readWebConfig(import.meta.env);
+  if (config.dataSource === 'fixtures') {
+    return {
+      feedSource: createFixtureFeedSource(),
+      interactionSender: fixtureInteractionSender,
+      sessionClient: fixtureSessionClient,
+    };
+  }
+  // `fetch` is bound so it is called on `window`, as browsers require.
+  const api = createApiClient({ baseUrl: config.apiBaseUrl, fetch: window.fetch.bind(window) });
+  return {
+    feedSource: createHttpFeedSource(api),
+    interactionSender: createHttpInteractionSender(api),
+    sessionClient: createHttpSessionClient(api),
+  };
+}
+
 const services = createServices({
-  feedSource: createFixtureFeedSource(),
+  ...dataServices(),
   store: createBrowserStore(),
   clock: systemClock,
   newId: () => crypto.randomUUID(),
   installPrompt: createInstallPrompt(window),
+  connectivity: window,
+});
+
+const queryClient = createQueryClient({
+  onUnauthenticated: () => {
+    services.session.set('signed_out');
+  },
 });
 
 createRoot(rootElement).render(
   <StrictMode>
-    <AppProviders services={services} queryClient={createQueryClient()}>
+    <AppProviders services={services} queryClient={queryClient}>
       <App />
     </AppProviders>
   </StrictMode>,

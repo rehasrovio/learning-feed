@@ -6,7 +6,7 @@ import {
 } from '@learning-feed/shared';
 import { useId, useState } from 'react';
 import { useServices } from '../../app/services.js';
-import { RejectedRequestError } from '../../data/feed-source.js';
+import { RejectedRequestError } from '../../data/request-errors.js';
 import { useUpdateSourceMutation } from '../../data/queries.js';
 import { formatCount, formatLastFetched, formatSourceType } from '../../platform/format.js';
 
