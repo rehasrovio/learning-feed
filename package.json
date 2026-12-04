@@ -10,7 +10,8 @@
   },
   "workspaces": [
     "apps/*",
-    "libs/*"
+    "libs/*",
+    "tools/*"
   ],
   "scripts": {
     "check": "nx run-many -t lint typecheck test build",
@@ -19,6 +20,7 @@
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",
+    "vercel-build": "nx build @learning-feed/vercel-output --skip-nx-cache && node tools/vercel-output/dist/main.js",
     "e2e": "nx run-many -t e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -4,8 +4,12 @@ import type { ApiConfig } from '../config/config.js';
 import { maskEmail, type Logger } from '../observability/logger.js';
 import { isAllowedEmail } from './allow-list.js';
 
-/** Where Auth.js serves its routes (sign-in, callback, session, sign-out). */
-export const AUTH_BASE_PATH = '/auth';
+/**
+ * Where Auth.js serves its routes (sign-in, callback, session, sign-out), below the API's
+ * own mount path: `/auth` locally, `/api/auth` on Vercel. Google's redirect URI is
+ * `<origin><mount path>/auth/callback/google`.
+ */
+export const AUTH_PATH = '/auth';
 
 /**
  * Session lifetime. Long, so the app opens without a login screen; Auth.js
@@ -27,6 +31,8 @@ export interface AuthDependencies {
    * a fake so no real network is touched; production leaves it unset.
    */
   readonly googleFetch?: typeof fetch;
+  /** The full path Auth.js answers on, such as `/auth` or `/api/auth`. */
+  readonly basePath: string;
 }
 
 /**
@@ -34,7 +40,12 @@ export interface AuthDependencies {
  * encrypted JWT session (no database tables), and sign-in refused for every
  * email except the allowed one.
  */
-export function buildAuthConfig({ config, logger, googleFetch }: AuthDependencies): AuthConfig {
+export function buildAuthConfig({
+  config,
+  logger,
+  googleFetch,
+  basePath,
+}: AuthDependencies): AuthConfig {
   const google = Google({
     clientId: config.auth.googleClientId,
     clientSecret: config.auth.googleClientSecret,
@@ -42,7 +53,7 @@ export function buildAuthConfig({ config, logger, googleFetch }: AuthDependencie
   });
 
   return {
-    basePath: AUTH_BASE_PATH,
+    basePath,
     secret: config.auth.secret,
     // The API runs behind Vercel's proxy, which sets the Host header; redirects
     // still only go to the same origin (Auth.js' default redirect callback).

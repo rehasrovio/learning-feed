@@ -1,27 +1,31 @@
 # API
 
-HTTP API for Learning Feed, built with [Hono](https://hono.dev). Deployed as Vercel functions from LF-9.
+HTTP API for Learning Feed, built with [Hono](https://hono.dev). Deployed as one Vercel Function under `/api`, on the web app's own origin ([deploy runbook](../../docs/runbooks/deploy.md)).
 
 ## Run and test
 
 ```sh
 npx nx test @learning-feed/api
 npx nx build @learning-feed/api
+npx nx run @learning-feed/api:build:vercel   # the Vercel Function: dist/vercel/index.cjs
 ```
 
 `createAppFromEnvironment()` builds the app from environment variables (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`, `DATABASE_URL`) and throws `ConfigError` when any is missing or invalid, so the API refuses to start half-configured. Variables are listed, with placeholders, in the repository's `.env.example`.
+
+`createApp({ basePath })` mounts every route below a path. On Vercel it is `/api` (`VERCEL_BASE_PATH`): `src/vercel/main.ts` builds the app from the environment with that base path and exports it as a Node `(req, res)` handler through `@hono/node-server`. Vercel hands the function a plain HTTP connection, so the handler restores the public `https://` address before the app sees the request (`withHttpsScheme`); Auth.js builds Google's redirect URI from it. `vite build --mode vercel` bundles the handler and every dependency into one CommonJS file, which `tools/vercel-output` puts in the deployment. Paths below are written without the `/api` prefix.
 
 Tests never connect to Neon: `createApp` takes the database as a dependency, and the tests pass a fresh, migrated PGlite (`@learning-feed/db/testing`).
 
 ## Routes
 
-| Route         | Access | What                                                                                                     |
-| ------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| `GET /health` | public | Liveness check; never touches the database.                                                              |
-| `/auth/*`     | public | Auth.js: `/auth/signin/google`, `/auth/callback/google`, `/auth/session`, `/auth/signout`, `/auth/csrf`. |
-| `GET /me`     | signed | The email of the current session.                                                                        |
-| `/v1/*`       | signed | Versioned data routes, below. Each acts only on the signed-in user's own rows.                           |
-| anything else | signed | 404 for the allowed user; 401 otherwise, so paths are not revealed.                                      |
+| Route         | Access | What                                                                                                                                                                                                                                                                                      |
+| ------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health` | public | Liveness check; never touches the database. `200 { status: 'ok' }`, `Cache-Control: no-store`.                                                                                                                                                                                            |
+| `GET /ready`  | signed | Readiness: `select 1` within 3 s. `200 { status: 'ready', checks: { database: 'ok' } }`, or `503` with `not_ready` and `failed` / `timed_out`; the reason is only logged (`readiness.not_ready`). Wakes Neon, so it is signed: a public one would let anyone keep the free compute awake. |
+| `/auth/*`     | public | Auth.js: `/auth/signin/google`, `/auth/callback/google`, `/auth/session`, `/auth/signout`, `/auth/csrf`.                                                                                                                                                                                  |
+| `GET /me`     | signed | The email of the current session.                                                                                                                                                                                                                                                         |
+| `/v1/*`       | signed | Versioned data routes, below. Each acts only on the signed-in user's own rows.                                                                                                                                                                                                            |
+| anything else | signed | 404 for the allowed user; 401 otherwise, so paths are not revealed.                                                                                                                                                                                                                       |
 
 ### Data routes (`/v1`)
 
@@ -43,7 +47,7 @@ A `Topic` is `{ id, name, freshnessHalfLifeHours, createdAt }`; names are trimme
 Every `/v1` route also answers:
 
 - `400 validation_failed` for a body, query or path that does not match its schema (malformed JSON, unknown fields, a forged cursor), with `fieldErrors` naming each field;
-- `413 payload_too_large` for a body over 16 KiB (64 KiB for `POST /v1/interactions`, which carries up to 100 queued actions);
+- `413 payload_too_large` for a body over 16 KiB (64 KiB for `POST /v1/interactions`, which carries up to 100 queued actions). Each feature's router carries its own limit, so the limits hold wherever the API is mounted;
 - `401` / `403` as for every signed route.
 
 ### Today (`src/today`)
@@ -67,7 +71,7 @@ The PWA queues actions while offline and sends them together. Each carries an `i
 ### How a data route is built (the pattern later routes follow)
 
 - **Feature folder** (`src/topics`): `*-routes.ts` (thin Hono handlers: validate with the shared schema through `http/validation.ts`, call the service with `context.var.user.id`, shape the response), `*-service.ts` (application logic and the store interface it needs), `*-store.ts` (Kysely implementation; every query filters on `user_id`), and an integration test through the whole app on PGlite.
-- **Current user**: `requireUser` (`src/users`) resolves the session's email to its `users` row, creating it on the first authorised request (insert-if-absent on the unique email, safe under concurrent first requests), and sets `context.var.user`. `/health`, `/auth/*` and `/me` never touch the database.
+- **Current user**: `requireUser` (`src/users`) resolves the session's email to its `users` row, creating it on the first authorised request (insert-if-absent on the unique email, safe under concurrent first requests), and sets `context.var.user`. `/health`, `/auth/*` and `/me` never touch the database; `/ready` only runs `select 1`.
 - **Errors**: the service throws `NotFoundError`, `ConflictError` or `InvalidInputError` (`src/common/domain-errors.ts`); the central handler in `src/http/errors.ts` is the one place they become the shared error shape. Uniqueness is left to the database and recognised with `isUniqueViolation` from `libs/db`, never checked first.
 - **Pagination**: keyset, not offset. The cursor is the opaque base64url JSON of the last row's sort key (`src/common/cursor.ts`), validated against the list's own schema when it comes back; one extra row is read to know whether another page follows.
 

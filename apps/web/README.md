@@ -10,7 +10,7 @@ It talks to the API (`apps/api`) when built with `VITE_API_BASE_URL`, and otherw
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `VITE_API_BASE_URL` | Where the API is: an `https://` address, or a path such as `/api` when the API is served from the app's own origin. Unset or empty: the fixtures. An address that is set but not usable stops the app at start (`WebConfigError`) instead of quietly showing fixtures. Read at build time. |
 
-Vite reads it from the environment or from `apps/web/.env.local` (never committed). Leave it unset when running the tests or the Playwright journeys: they run on the fixtures. The session cookie is `SameSite=Lax` and the API sends no CORS headers, so in production the API must be served from the app's own origin (planned in LF-9, for example under `/api`).
+Vite reads it from the environment or from `apps/web/.env.local` (never committed). Leave it unset when running the tests or the Playwright journeys: they run on the fixtures. The session cookie is `SameSite=Lax` and the API sends no CORS headers, so in production the API is served from the app's own origin, under `/api`. On Vercel the variable is not set by hand: `npm run vercel-build` builds production with `/api` and previews on the fixtures ([deploy runbook](../../docs/runbooks/deploy.md)). The service worker never answers a navigation to an API path (`src/app/api-paths.ts`: `/api`, `/auth/`, `/v1/`, `/health`, `/ready`, `/me`) with the app shell, so sign-in always reaches the server.
 
 ## Run it
 
