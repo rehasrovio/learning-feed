@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.nx/cache/
+.nx/workspace-data/
+*.tsbuildinfo
+.DS_Store
+
+# Local environment: never commit. Only the template is tracked.
+.env
+.env.*
+!.env.example
+
+.vercel/

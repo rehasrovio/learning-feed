@@ -1,0 +1,24 @@
+{
+  "name": "@learning-feed/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Schemas and types shared by the web app, the API and the jobs.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "nx": {
+    "tags": [
+      "type:lib",
+      "scope:shared"
+    ]
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}
