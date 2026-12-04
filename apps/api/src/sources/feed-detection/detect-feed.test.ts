@@ -1,3 +1,4 @@
+import { SOURCE_NAME_MAX_CHARS } from '@learning-feed/shared';
 import { describe, expect, it } from 'vitest';
 import {
   FeedDetectionError,
@@ -43,6 +44,20 @@ const routes: Readonly<Record<string, RecordedRoute>> = {
   'https://digest.example.com/posts.xml': { fixture: 'no-feed.html', contentType: HTML },
   'https://digest.example.com/links.xml': { fixture: 'no-feed.html', contentType: HTML },
   'https://digest.example.com/notes.xml': { fixture: 'no-feed.html', contentType: HTML },
+  // A feed pasted over http that redirects to https: stored where it answered from.
+  'http://engineering.example.com/feed.xml': {
+    fixture: 'blog-rss2.xml',
+    contentType: RSS,
+    finalUrl: 'https://engineering.example.com/feed.xml',
+  },
+  // A site whose announced feed has moved to another host.
+  'https://old-blog.example.com/': { fixture: 'blog-home.html', contentType: HTML },
+  'https://old-blog.example.com/feed.xml': {
+    fixture: 'blog-rss2.xml',
+    contentType: RSS,
+    finalUrl: 'https://engineering.example.com/feed.xml',
+  },
+  'https://long.example.com/feed.xml': { fixture: 'long-title-rss.xml', contentType: RSS },
   'https://internal.example.com/': {
     fail: new PageFetchError(
       'blocked_address',
@@ -86,6 +101,28 @@ describe('detectFeed', () => {
       url: 'https://papers.example.org/atom.xml',
       name: 'Example Papers Digest',
     });
+  });
+
+  it('stores a pasted feed at the address it answered from after redirects', async () => {
+    await expect(detect('http://engineering.example.com/feed.xml').result).resolves.toEqual({
+      type: 'rss',
+      url: 'https://engineering.example.com/feed.xml',
+      name: 'Example Engineering Blog',
+    });
+  });
+
+  it('stores an announced feed that moved at its new address', async () => {
+    await expect(detect('https://old-blog.example.com/').result).resolves.toMatchObject({
+      url: 'https://engineering.example.com/feed.xml',
+    });
+  });
+
+  it('cuts a long feed title to the name limit without splitting a character', async () => {
+    const { name } = await detect('https://long.example.com/feed.xml').result;
+
+    // The 200th code unit is the first half of 🚀, so the cut leaves the emoji out whole.
+    expect(name).toBe(`Notes ${'x'.repeat(193)}`);
+    expect(name.length).toBe(SOURCE_NAME_MAX_CHARS - 1);
   });
 
   it('recognises a feed by its first tag when the server sends a vague content type', async () => {

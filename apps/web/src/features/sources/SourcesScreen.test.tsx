@@ -85,6 +85,43 @@ describe('Sources: the list', () => {
     expect(within(papers).getByText('Muted')).toBeDefined();
   });
 
+  it('shows how many cards each source had shown, saved and skipped in the last 30 days', async () => {
+    const source = sourceNamed('Counted source', 51);
+    await openSources(
+      withSources({
+        listSources: () =>
+          Promise.resolve({
+            items: [
+              {
+                ...source,
+                stats: {
+                  ...source.stats,
+                  itemsLast30Days: 1,
+                  shownLast30Days: 12,
+                  savedLast30Days: 1,
+                  skippedLast30Days: 4,
+                },
+              },
+            ],
+            nextCursor: null,
+          }),
+      }),
+    );
+    const row = await rowOf('Counted source');
+
+    expect(within(row).getByText('Last 30 days')).toBeDefined();
+    // Each number sits next to its label in a description list, so it is read with it.
+    const pairs = within(row)
+      .getAllByRole('term')
+      .map((term) => `${term.textContent}: ${term.nextElementSibling?.textContent ?? ''}`);
+    expect(pairs).toEqual([
+      'Fetched: 1 item',
+      'Shown: 12 cards',
+      'Saved: 1 item',
+      'Skipped: 4 items',
+    ]);
+  });
+
   it('says plainly when saves are not tracked yet instead of showing zero', async () => {
     const source = sourceNamed('Fresh source', 50);
     await openSources(

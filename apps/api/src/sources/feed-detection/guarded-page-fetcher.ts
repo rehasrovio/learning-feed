@@ -1,10 +1,15 @@
+import {
+  decodeText,
+  publicWebPolicy,
+  refuseTarget,
+  type AddressPolicy,
+} from '@learning-feed/shared/network';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { isIP, type LookupFunction } from 'node:net';
+import type { LookupFunction } from 'node:net';
 import { pipeline, type Readable } from 'node:stream';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
-import { publicWebPolicy, type AddressPolicy } from './address-policy.js';
 import { PageFetchError, type PageFetcher } from './page-fetcher.js';
 
 /** A resolved address of a host name. */
@@ -39,7 +44,6 @@ const USER_AGENT = 'learning-feed-detect/0.1';
 const ACCEPT =
   'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, text/html;q=0.8, */*;q=0.5';
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 303, 307, 308]);
-const DEFAULT_PORTS: Readonly<Record<string, number>> = { 'http:': 80, 'https:': 443 };
 const HTTP_OK_MIN = 200;
 const HTTP_OK_MAX = 299;
 
@@ -89,24 +93,22 @@ function guardedLookup(resolveHost: ResolveHost, policy: AddressPolicy): LookupF
 
 /** Refuses what the policy forbids before any connection: other schemes, ports and IP literals. */
 function assertAllowedTarget(url: URL, policy: AddressPolicy): void {
-  const defaultPort = DEFAULT_PORTS[url.protocol];
-  if (defaultPort === undefined) {
-    throw new PageFetchError('blocked_address', 'Only http and https links can be read.');
-  }
-  const port = url.port === '' ? defaultPort : Number(url.port);
-  if (!policy.isAllowedPort(port)) {
-    throw new PageFetchError(
-      'blocked_address',
-      `Port ${String(port)} is not allowed; only standard web ports are.`,
-    );
-  }
-  // Node skips `lookup` for IP literals, so they are checked here. IPv6 hosts come bracketed.
-  const host = url.hostname.replace(/^\[(.*)\]$/, '$1');
-  if (isIP(host) !== 0 && !policy.isAllowedAddress(host)) {
-    throw new PageFetchError(
-      'blocked_address',
-      'That address is on a private network, which cannot be added.',
-    );
+  const refusal = refuseTarget(url, policy);
+  switch (refusal?.kind) {
+    case undefined:
+      return;
+    case 'scheme':
+      throw new PageFetchError('blocked_address', 'Only http and https links can be read.');
+    case 'port':
+      throw new PageFetchError(
+        'blocked_address',
+        `Port ${String(refusal.port)} is not allowed; only standard web ports are.`,
+      );
+    case 'address':
+      throw new PageFetchError(
+        'blocked_address',
+        'That address is on a private network, which cannot be added.',
+      );
   }
 }
 
@@ -167,7 +169,8 @@ async function readBody(response: IncomingMessage, maxBodyBytes: number): Promis
     }
     chunks.push(bytes);
   }
-  return new TextDecoder().decode(Buffer.concat(chunks));
+  // In the encoding the header or the document names, so a Latin-1 feed's titles survive.
+  return decodeText(Buffer.concat(chunks), response.headers['content-type']);
 }
 
 function tooLarge(maxBodyBytes: number): PageFetchError {

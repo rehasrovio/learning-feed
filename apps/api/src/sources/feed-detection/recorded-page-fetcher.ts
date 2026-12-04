@@ -8,9 +8,13 @@ import { PageFetchError, type PageFetcher } from './page-fetcher.js';
 
 const FIXTURES_DIRECTORY = new URL('./fixtures/', import.meta.url);
 
-/** What the fake web answers for a URL. */
+/**
+ * What the fake web answers for a URL. `finalUrl` plays a redirect: the page is served
+ * as if it had answered from there.
+ */
 export type RecordedRoute =
-  { readonly fixture: string; readonly contentType: string } | { readonly fail: PageFetchError };
+  | { readonly fixture: string; readonly contentType: string; readonly finalUrl?: string }
+  | { readonly fail: PageFetchError };
 
 export function recordedPageFetcher(routes: Readonly<Record<string, RecordedRoute>>) {
   const requests: string[] = [];
@@ -26,7 +30,7 @@ export function recordedPageFetcher(routes: Readonly<Record<string, RecordedRout
       }
       if ('fail' in route) return Promise.reject(route.fail);
       return Promise.resolve({
-        url,
+        url: route.finalUrl ?? url,
         contentType: route.contentType,
         body: readFileSync(new URL(route.fixture, FIXTURES_DIRECTORY), 'utf8'),
       });

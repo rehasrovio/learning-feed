@@ -2,6 +2,7 @@ export { healthResponseSchema, type HealthResponse } from './health.js';
 export * from './common/primitives.js';
 export * from './common/pagination.js';
 export * from './common/local-time.js';
+export * from './common/text.js';
 export * from './api/api-error.js';
 export * from './topics/topic.js';
 export * from './topics/topics-api.js';

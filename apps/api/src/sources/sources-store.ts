@@ -1,5 +1,5 @@
 import { isUniqueViolation, type Database, type SourceRow } from '@learning-feed/db';
-import type { Kysely, Transaction, Updateable } from 'kysely';
+import { sql, type Kysely, type Transaction, type Updateable } from 'kysely';
 import { ConflictError, InvalidInputError } from '../common/domain-errors.js';
 import type { LatestFetch, Source, SourceActivity, SourcesStore } from './sources-service.js';
 
@@ -30,6 +30,74 @@ function toSource(row: Pick<SourceRow, (typeof SOURCE_COLUMNS)[number]>): Source
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+/** Per-source counts of what came of its items, keyed by source id. */
+interface OutcomeCounts {
+  readonly shown: number;
+  readonly saved: number;
+  readonly skipped: number;
+}
+
+/**
+ * Cards shown, items saved and items skipped for each source in `sourceIds`, since
+ * `since`, in one query: the user's cards (by when their batch was built) and their save
+ * and skip actions (by when they acted) are stacked into one list of events, each tagged
+ * with its item's source, and counted per source. A card counts once per batch it was in;
+ * a save or skip counts each item once, however often the action was repeated.
+ */
+async function loadOutcomeCounts(
+  db: Kysely<Database>,
+  { userId, sourceIds, since }: { userId: string; sourceIds: readonly string[]; since: Date },
+): Promise<Map<string, OutcomeCounts>> {
+  const cards = db
+    .selectFrom('batch_items as card')
+    .innerJoin('daily_batches as batch', (join) =>
+      join.onRef('batch.id', '=', 'card.batch_id').onRef('batch.user_id', '=', 'card.user_id'),
+    )
+    .innerJoin('items as item', (join) =>
+      join.onRef('item.id', '=', 'card.item_id').onRef('item.user_id', '=', 'card.user_id'),
+    )
+    .select(['item.source_id', sql<string>`'shown'`.as('event'), 'card.item_id'])
+    .where('card.user_id', '=', userId)
+    .where('item.source_id', 'in', sourceIds)
+    .where('batch.generated_at', '>=', since);
+  const actions = db
+    .selectFrom('interactions as action')
+    .innerJoin('items as item', (join) =>
+      join.onRef('item.id', '=', 'action.item_id').onRef('item.user_id', '=', 'action.user_id'),
+    )
+    .select(['item.source_id', sql<string>`action.type`.as('event'), 'action.item_id'])
+    .where('action.user_id', '=', userId)
+    .where('item.source_id', 'in', sourceIds)
+    .where('action.type', 'in', ['save', 'skip'])
+    .where('action.occurred_at', '>=', since);
+
+  const rows = await db
+    .selectFrom(cards.unionAll(actions).as('event'))
+    .select((eb) => [
+      'event.source_id',
+      eb.fn.countAll<string>().filterWhere('event.event', '=', 'shown').as('shown'),
+      eb.fn
+        .count<string>('event.item_id')
+        .distinct()
+        .filterWhere('event.event', '=', 'save')
+        .as('saved'),
+      eb.fn
+        .count<string>('event.item_id')
+        .distinct()
+        .filterWhere('event.event', '=', 'skip')
+        .as('skipped'),
+    ])
+    .groupBy('event.source_id')
+    .execute();
+
+  return new Map(
+    rows.map((row): [string, OutcomeCounts] => [
+      row.source_id,
+      { shown: Number(row.shown), saved: Number(row.saved), skipped: Number(row.skipped) },
+    ]),
+  );
 }
 
 function isForeignKeyViolation(error: unknown): boolean {
@@ -143,11 +211,12 @@ export function createSourcesStore(db: Kysely<Database>): SourcesStore {
       });
     },
 
-    // Three queries for the whole page: topics, recent item counts and latest fetches.
-    async loadActivity(userId, { sourceIds, itemsSince }) {
+    // Four queries for the whole page: topics, recent item counts, latest fetches, and
+    // cards shown / saves / skips.
+    async loadActivity(userId, { sourceIds, since }) {
       if (sourceIds.length === 0) return new Map();
 
-      const [topicRows, countRows, fetchRows] = await Promise.all([
+      const [topicRows, countRows, fetchRows, outcomeCounts] = await Promise.all([
         db
           .selectFrom('source_topics')
           .select(['source_id', 'topic_id'])
@@ -160,7 +229,7 @@ export function createSourcesStore(db: Kysely<Database>): SourcesStore {
           .select((eb) => ['source_id', eb.fn.countAll().as('item_count')])
           .where('user_id', '=', userId)
           .where('source_id', 'in', sourceIds)
-          .where('fetched_at', '>=', itemsSince)
+          .where('fetched_at', '>=', since)
           .groupBy('source_id')
           .execute(),
         db
@@ -172,6 +241,7 @@ export function createSourcesStore(db: Kysely<Database>): SourcesStore {
           .orderBy('source_id')
           .orderBy('started_at', 'desc')
           .execute(),
+        loadOutcomeCounts(db, { userId, sourceIds, since }),
       ]);
 
       const topicIdsBySource = new Map<string, string[]>();
@@ -202,6 +272,9 @@ export function createSourcesStore(db: Kysely<Database>): SourcesStore {
           {
             topicIds: topicIdsBySource.get(sourceId) ?? [],
             recentItemCount: itemCountBySource.get(sourceId) ?? 0,
+            shownCount: outcomeCounts.get(sourceId)?.shown ?? 0,
+            savedCount: outcomeCounts.get(sourceId)?.saved ?? 0,
+            skippedCount: outcomeCounts.get(sourceId)?.skipped ?? 0,
             latestFetch: latestFetchBySource.get(sourceId) ?? null,
           },
         ]),

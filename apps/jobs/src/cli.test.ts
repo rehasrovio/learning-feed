@@ -8,7 +8,7 @@ import { answer, fakeSummarizer } from './enrichment/testing/fake-summarizer.js'
 import { createHttpClient } from './http/http-client.js';
 import { createFetchers } from './ingestion/fetchers/fetchers.js';
 import type { LogFields, LogLevel } from './observability/logger.js';
-import { recordedFetch } from './testing/recorded-fetch.js';
+import { recordedFetch, resolveToPublicAddress } from './testing/recorded-fetch.js';
 
 const DATABASE_URL = 'postgres://jobs@db.example.test/learning_feed';
 const FEED_URL = 'https://engineering.example.com/feed.xml';
@@ -69,6 +69,7 @@ describe('jobs CLI', () => {
           createHttpClient({
             fetch: recordedFetch({ [FEED_URL]: { fixture: 'blog-rss2.xml' } }).fetch,
             sleep: () => Promise.resolve(),
+            resolveHost: resolveToPublicAddress,
           }),
         ),
       createSummarizer: () => fakeSummarizer([answer('A short summary.', ['queues'])]),

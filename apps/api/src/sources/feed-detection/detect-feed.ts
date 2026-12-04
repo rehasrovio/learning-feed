@@ -1,4 +1,4 @@
-import { SOURCE_NAME_MAX_CHARS, type SourceType } from '@learning-feed/shared';
+import { SOURCE_NAME_MAX_CHARS, truncateText, type SourceType } from '@learning-feed/shared';
 import {
   findFeedLinks,
   findYouTubeChannelId,
@@ -11,7 +11,12 @@ import { PageFetchError, type FetchedPage, type PageFetcher } from './page-fetch
 /** A source found from a pasted URL: what to store and fetch from now on. */
 export interface DetectedFeed {
   readonly type: SourceType;
-  /** The URL the ingestion job reads (LF-3): the feed itself, or the HN front page. */
+  /**
+   * The URL the ingestion job reads (LF-3): the feed itself at the address it finally
+   * answered from after redirects, the channel's canonical feed URL, or the HN front page.
+   * Storing where a feed really lives means pasting `http://…` and `https://…`, or an old
+   * and a moved address, finds the source already followed (`sources_user_url_unique`).
+   */
   readonly url: string;
   /** The feed's own title, or the site's host name when it has none. */
   readonly name: string;
@@ -88,9 +93,9 @@ function youtubeFeedUrl(channelId: string): string {
   return url.href;
 }
 
+/** The feed's title, or the host name; cut to fit without splitting a character. */
 function sourceName(feed: FeedSummary, pastedUrl: URL): string {
-  const title = feed.title ?? pastedUrl.hostname;
-  return title.length > SOURCE_NAME_MAX_CHARS ? title.slice(0, SOURCE_NAME_MAX_CHARS) : title;
+  return truncateText(feed.title ?? pastedUrl.hostname, SOURCE_NAME_MAX_CHARS);
 }
 
 export interface DetectFeedOptions {
@@ -137,8 +142,14 @@ async function fetchPage(detection: Detection, url: string): Promise<FetchedPage
   }
 }
 
+/** A feed that was read, and where it answered from after redirects. */
+interface ReadFeed {
+  readonly feed: FeedSummary;
+  readonly finalUrl: string;
+}
+
 /** Reads `url` and returns its feed summary, or throws `not_a_feed`. */
-async function fetchFeed(detection: Detection, url: string): Promise<FeedSummary> {
+async function fetchFeed(detection: Detection, url: string): Promise<ReadFeed> {
   const page = await fetchPage(detection, url);
   const feed = readFeed(page.body);
   if (feed === null) {
@@ -147,13 +158,15 @@ async function fetchFeed(detection: Detection, url: string): Promise<FeedSummary
       `The feed at ${new URL(url).host} is not a valid RSS or Atom feed.`,
     );
   }
-  return feed;
+  return { feed, finalUrl: page.url };
 }
 
 async function detectYouTube(pasted: URL, detection: Detection): Promise<DetectedFeed> {
   const channelId = await youtubeChannelId(pasted, detection);
+  // The canonical feed URL, not where it answered from: the channel id already makes it
+  // the same for every way of pasting the channel.
   const url = youtubeFeedUrl(channelId);
-  const feed = await fetchFeed(detection, url);
+  const { feed } = await fetchFeed(detection, url);
   return { type: 'youtube', url, name: sourceName(feed, pasted) };
 }
 
@@ -199,7 +212,7 @@ async function detectFromPage(pasted: URL, detection: Detection): Promise<Detect
         'That address returns XML, but not an RSS or Atom feed.',
       );
     }
-    return { type: 'rss', url: pasted.href, name: sourceName(feed, pasted) };
+    return { type: 'rss', url: page.url, name: sourceName(feed, pasted) };
   }
 
   const links = findFeedLinks(page.body, page.url).slice(0, MAX_FEED_LINKS_TRIED);
@@ -216,8 +229,8 @@ async function detectFromPage(pasted: URL, detection: Detection): Promise<Detect
     try {
       const linkUrl = new URL(link);
       if (YOUTUBE_HOSTS.has(linkUrl.hostname)) return await detectYouTube(linkUrl, detection);
-      const feed = await fetchFeed(detection, link);
-      return { type: 'rss', url: link, name: sourceName(feed, pasted) };
+      const { feed, finalUrl } = await fetchFeed(detection, link);
+      return { type: 'rss', url: finalUrl, name: sourceName(feed, pasted) };
     } catch (error) {
       if (!(error instanceof FeedDetectionError)) throw error;
       // Out of time: the remaining links cannot be read either, and the deadline is the reason.
@@ -233,7 +246,7 @@ async function detectFromPage(pasted: URL, detection: Detection): Promise<Detect
  * - any news.ycombinator.com page → the Hacker News front page, without a request;
  * - a YouTube channel (`/channel/UC…`, `/@handle`, `/c/…`, `/user/…`, or its feed URL) →
  *   the channel's feed at `/feeds/videos.xml?channel_id=…`;
- * - a feed (by content type, or by its first tag) → that feed;
+ * - a feed (by content type, or by its first tag) → that feed, at its address after redirects;
  * - an HTML page → the first working feed among those it announces with
  *   `<link rel="alternate">`.
  * The feed is read once, to prove it parses and to take its title as the default name.

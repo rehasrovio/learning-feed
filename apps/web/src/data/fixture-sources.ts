@@ -89,7 +89,9 @@ export function createFixtureSources(): SourcesPart {
         updatedAt: fixtureNow,
         stats: {
           itemsLast30Days: 0,
-          savedLast30Days: null,
+          shownLast30Days: 0,
+          savedLast30Days: 0,
+          skippedLast30Days: 0,
           lastFetchedAt: null,
           lastFetchError: null,
         },
