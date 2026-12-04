@@ -1,5 +1,5 @@
 import { Auth } from '@auth/core';
-import type { HealthResponse } from '@learning-feed/shared';
+import { REQUEST_ID_MAX_CHARS, type HealthResponse } from '@learning-feed/shared';
 import { Hono } from 'hono';
 import { requestId } from 'hono/request-id';
 import { AUTH_BASE_PATH, buildAuthConfig } from './auth/auth-config.js';
@@ -28,7 +28,8 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   const authConfig = buildAuthConfig(dependencies);
 
-  app.use(requestId());
+  // An incoming X-Request-Id is reused only if it fits the shared error schema.
+  app.use(requestId({ limitLength: REQUEST_ID_MAX_CHARS }));
 
   // Liveness only: answers without touching the database, so it stays cheap.
   app.get('/health', (context) => {

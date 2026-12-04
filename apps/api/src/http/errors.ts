@@ -4,10 +4,15 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Logger } from '../observability/logger.js';
 import type { AppEnv } from './app-env.js';
 
+/** The status each shared error type is answered with (see `libs/shared/src/api`). */
 const STATUS_BY_TYPE: Readonly<Record<ApiErrorType, ContentfulStatusCode>> = {
+  validation_failed: 400,
   unauthenticated: 401,
   forbidden: 403,
   not_found: 404,
+  conflict: 409,
+  payload_too_large: 413,
+  rate_limited: 429,
   internal: 500,
 };
 

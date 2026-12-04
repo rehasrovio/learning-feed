@@ -1,4 +1,8 @@
-import { apiErrorResponseSchema, healthResponseSchema } from '@learning-feed/shared';
+import {
+  REQUEST_ID_MAX_CHARS,
+  apiErrorResponseSchema,
+  healthResponseSchema,
+} from '@learning-feed/shared';
 import { describe, expect, it } from 'vitest';
 import { createApp, createAppFromEnvironment } from './app.js';
 import { ConfigError } from './config/config.js';
@@ -44,6 +48,16 @@ describe('GET /me', () => {
     const error = await errorBody(response);
     expect(error.type).toBe('unauthenticated');
     expect(error.requestId).toBe(response.headers.get('x-request-id'));
+  });
+
+  it('replaces an oversized incoming request id so the error still matches the schema', async () => {
+    const response = await buildApp().app.request('/me', {
+      headers: { 'x-request-id': 'r'.repeat(REQUEST_ID_MAX_CHARS + 1) },
+    });
+
+    const error = await errorBody(response);
+    expect(error.requestId).not.toBe('r'.repeat(REQUEST_ID_MAX_CHARS + 1));
+    expect(error.requestId.length).toBeLessThanOrEqual(REQUEST_ID_MAX_CHARS);
   });
 
   it('refuses a valid session for an email outside the allow-list with 403', async () => {

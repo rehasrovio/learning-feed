@@ -10,7 +10,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - API liveness endpoint `GET /health`, with its response schema shared through `libs/shared`.
 - Local Postgres via Docker Compose and an `.env.example` template.
 - Pre-commit hook (format, lint, secret scan) and GitHub Actions CI (format, lint, typecheck, test, build, dependency audit, secret scan).
+- Shared domain contracts in `libs/shared` (LF-10): zod schemas and derived types for Topic, Source, Item, Enrichment, Batch and BatchCard, and Interaction; request and response bodies for `GET /today`, `GET/POST/PATCH /sources` and `POST /interactions`; the shared pagination convention and error response shape; and named example fixtures under `@learning-feed/shared/fixtures`.
 - Single-user Google sign-in for the API through Auth.js (`/auth/*`): only `ALLOWED_EMAIL`, verified by Google, can sign in; the session is a stateless encrypted JWT in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie that lasts 90 days.
 - Server-side authorisation on every API route except `/health` and `/auth/*`: 401 without a valid session, 403 for a session of another email. `GET /me` returns the signed-in email.
-- One structured error format for the API (`{ error: { type, message, requestId } }`) with its schema in `libs/shared`, and an `X-Request-Id` header on every response.
+- The API answers every error in the shared error format from one central handler, with an `X-Request-Id` header on every response; `meResponseSchema` added to `libs/shared`.
 - API configuration (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) validated at startup; listed in `.env.example`.
