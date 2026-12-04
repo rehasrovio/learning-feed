@@ -11,3 +11,4 @@ export * from './batches/batch.js';
 export * from './batches/today-api.js';
 export * from './interactions/interaction.js';
 export * from './interactions/interactions-api.js';
+export * from './auth/me.js';

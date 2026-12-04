@@ -46,6 +46,8 @@ Ingestion and batch jobs (`apps/jobs`) arrive with LF-3. Boundaries are enforced
 | Local database                           | `npm run db:up` / `npm run db:down` (needs Docker) |
 | Migrations                               | none yet; added with the first migration in LF-3   |
 
+**Configuration.** Every variable is listed with placeholders in `.env.example`. The API validates its own (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`) with zod at startup and refuses to start without them. Every API route except `/health` and `/auth/*` requires the allowed user's session; handlers read the caller from `context.var.identity` and scope every query by it.
+
 **Hosting (planned, LF-9).** Vercel Hobby for the web app and API, Neon free Postgres, GitHub Actions schedules for ingestion and the daily batch, Gemini free tier for summaries.
 
 ---

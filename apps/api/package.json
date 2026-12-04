@@ -17,7 +17,9 @@
     ]
   },
   "dependencies": {
+    "@auth/core": "^0.41.3",
     "@learning-feed/shared": "^0.0.0",
-    "hono": "^4.13.23"
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
   }
 }

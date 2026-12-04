@@ -16,6 +16,7 @@ Fixtures live behind their own entry point so they stay out of production bundle
 | Path               | Contents                                                                                   |
 | ------------------ | ------------------------------------------------------------------------------------------ |
 | `src/common`       | ids (UUID), UTC timestamps, local dates, http(s) URLs, the pagination convention           |
+| `src/auth`         | `GET /me` body: the signed-in email                                                        |
 | `src/api`          | the one error response shape (`type`, `message`, `requestId`, optional `fieldErrors`)      |
 | `src/topics`       | `Topic`, with `freshnessHalfLifeHours` for ranking                                         |
 | `src/sources`      | `Source` (`rss` / `youtube` / `hn`, weight, muted) and the Sources API bodies              |
