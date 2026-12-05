@@ -1,5 +1,6 @@
 import { useSourcesQuery } from '../../data/queries.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
+import { BatchSettings } from '../settings/BatchSettings.js';
 import { AddSourceForm } from './AddSourceForm.js';
 import { SourceRow } from './SourceRow.js';
 import './sources.css';
@@ -73,7 +74,8 @@ function SourcesList() {
 
 /**
  * Sources: where the daily batch comes from. Add one by pasting a URL, weight it from 1 to
- * 5, or mute it; both take effect from the next batch.
+ * 5, or mute it; both take effect from the next batch. The batch's size and time are set
+ * at the bottom.
  */
 export function SourcesScreen() {
   return (
@@ -88,6 +90,7 @@ export function SourcesScreen() {
       </header>
       <AddSourceForm />
       <SourcesList />
+      <BatchSettings />
     </section>
   );
 }

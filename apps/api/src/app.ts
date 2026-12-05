@@ -18,6 +18,9 @@ import {
 } from './health/health-routes.js';
 import { ApiError, createErrorHandler, notFoundHandler } from './http/errors.js';
 import { stdoutLogger, withFields, type Logger } from './observability/logger.js';
+import { settingsRoutes } from './settings/settings-routes.js';
+import { createSettingsService } from './settings/settings-service.js';
+import { createSettingsStore } from './settings/settings-store.js';
 import { topicsRoutes } from './topics/topics-routes.js';
 import { createTopicsService } from './topics/topics-service.js';
 import { createTopicsStore } from './topics/topics-store.js';
@@ -220,6 +223,13 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
     withBodyLimit(
       REQUEST_BODY_MAX_BYTES,
       todayRoutes({ today: createTodayService({ store: createTodayStore(db), now: clock }) }),
+    ),
+  );
+  v1.route(
+    '/settings',
+    withBodyLimit(
+      REQUEST_BODY_MAX_BYTES,
+      settingsRoutes({ settings: createSettingsService(createSettingsStore(db)), logger }),
     ),
   );
   // Carries up to 100 queued actions, so it gets the larger limit.

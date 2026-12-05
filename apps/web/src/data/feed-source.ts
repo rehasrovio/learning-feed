@@ -12,7 +12,9 @@ import {
   type SourceView,
   type TodayResponse,
   type TopicView,
+  type UpdateSettingsRequest,
   type UpdateSourceRequest,
+  type UserSettings,
 } from '@learning-feed/shared';
 import { z } from 'zod';
 
@@ -40,6 +42,10 @@ export interface FeedSource {
   addSource(request: CreateSourceRequestInput): Promise<SourceView>;
   /** Changes a source's weight, muted flag, name or topics (`PATCH /v1/sources/:id`). */
   updateSource(id: string, changes: UpdateSourceRequest): Promise<SourceView>;
+  /** The user's batch size, refresh time and time zone (`GET /v1/settings`). */
+  getSettings(signal: AbortSignal): Promise<UserSettings>;
+  /** Changes some of the settings; refused fields come back as field errors (`PATCH /v1/settings`). */
+  updateSettings(change: UpdateSettingsRequest): Promise<UserSettings>;
 }
 
 /**

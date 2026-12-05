@@ -13,7 +13,7 @@ import {
 } from '../../data/feed-source.js';
 import { useOnboardingOptionsQuery } from '../../data/queries.js';
 import { RejectedRequestError } from '../../data/request-errors.js';
-import { toUtcTimestamp } from '../../platform/clock.js';
+import { deviceTimeZoneSetting, toUtcTimestamp } from '../../platform/clock.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import { saveOnboarding, type OnboardingChoices } from './onboarding-store.js';
 import { useApplyOnboardingMutation } from './use-apply-onboarding.js';
@@ -99,6 +99,7 @@ function OnboardingSteps({
     const picked = {
       topics: options.topics.filter((topic) => topicNames.includes(topic.name)),
       sources: options.starterSources.filter((source) => sourceUrls.includes(source.url)),
+      settings: { batchSize, ...deviceTimeZoneSetting() },
     };
     applyChoices.mutate(picked, {
       onSuccess: ({ topicIds }) => {
