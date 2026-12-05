@@ -113,12 +113,31 @@ function parseDate(date: LocalDate): { year: number; month: number; day: number 
   return { year, month, day };
 }
 
+const MINUTES_PER_HOUR = 60;
+const CLOCK_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+/** A minute of the day as a 24-hour clock time, `HH:MM` (420 is `07:00`). */
+export function formatClockTime(minuteOfDay: MinuteOfDay): string {
+  const hours = Math.floor(minuteOfDay / MINUTES_PER_HOUR);
+  return `${pad(hours, 2)}:${pad(minuteOfDay % MINUTES_PER_HOUR, 2)}`;
+}
+
+/**
+ * A 24-hour clock time, `HH:MM` (what an `<input type="time">` holds), as minutes after
+ * midnight; `null` for anything else, including an empty value.
+ */
+export function parseClockTime(clockTime: string): MinuteOfDay | null {
+  const match = CLOCK_TIME_PATTERN.exec(clockTime);
+  if (match === null) return null;
+  return Number(match[1]) * MINUTES_PER_HOUR + Number(match[2]);
+}
+
 /** The local date and minute of the day that a clock in `timeZone` shows at `instant`. */
 export function localTimeAt(instant: Date, timeZone: string): LocalTime {
   const clock = wallClockAt(instant, timeZone);
   return {
     date: formatDate(clock.year, clock.month, clock.day),
-    minuteOfDay: clock.hour * 60 + clock.minute,
+    minuteOfDay: clock.hour * MINUTES_PER_HOUR + clock.minute,
   };
 }
 
