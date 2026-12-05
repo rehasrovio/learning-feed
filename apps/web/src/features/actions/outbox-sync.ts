@@ -1,4 +1,8 @@
-import { NetworkError, UnauthenticatedError } from '../../data/request-errors.js';
+import {
+  NetworkError,
+  UnauthenticatedError,
+  type SignInReason,
+} from '../../data/request-errors.js';
 import type { InteractionSender, NewAction, Outbox } from './outbox.js';
 
 /**
@@ -21,8 +25,8 @@ export interface OutboxSyncDependencies {
   sender: InteractionSender;
   /** Fires `online` when the device regains a connection (the browser's `window`). */
   connectivity: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
-  /** Called when the server says the session is gone; the actions stay queued. */
-  onUnauthenticated: () => void;
+  /** Called when the server refuses the session (and why); the actions stay queued. */
+  onUnauthenticated: (reason: SignInReason) => void;
 }
 
 export function createOutboxSync({
@@ -36,14 +40,16 @@ export function createOutboxSync({
   let requested = 0;
   let controller = new AbortController();
 
-  async function sendOnce(): Promise<void> {
-    if (outbox.pending().length === 0) return;
+  async function sendOnce(signal: AbortSignal): Promise<void> {
     try {
-      await outbox.flush(sender, controller.signal);
+      // Inside the try: the device store can throw (storage blocked or full), and that must
+      // not stop later sends.
+      if (outbox.pending().length === 0) return;
+      await outbox.flush(sender, signal);
     } catch (error) {
-      if (controller.signal.aborted) return;
+      if (signal.aborted) return;
       if (error instanceof UnauthenticatedError) {
-        onUnauthenticated();
+        onUnauthenticated(error.reason);
         return;
       }
       // Offline is normal for this app: the actions wait for the `online` event.
@@ -52,13 +58,23 @@ export function createOutboxSync({
     }
   }
 
+  /**
+   * Sends until every request so far is handled. Each drain keeps the signal it started
+   * with: after a stop and a new start (a remount), the old drain ends on its aborted
+   * signal, and a request made meanwhile starts a fresh drain instead of being lost.
+   */
   async function drain(): Promise<void> {
+    const { signal } = controller;
     let handled = 0;
-    while (handled !== requested && !controller.signal.aborted) {
-      handled = requested;
-      await sendOnce();
+    try {
+      while (handled !== requested && !signal.aborted) {
+        handled = requested;
+        await sendOnce(signal);
+      }
+    } finally {
+      running = null;
+      if (handled !== requested && !controller.signal.aborted) running = drain();
     }
-    running = null;
   }
 
   const request = (): void => {

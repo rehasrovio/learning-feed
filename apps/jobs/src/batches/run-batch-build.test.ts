@@ -153,18 +153,18 @@ describe('daily batch build', () => {
     expect((await batches()).map((batch) => batch.size)).toEqual([10]);
   });
 
-  it('builds nothing before the build time, an hour before the refresh time', async () => {
+  it('builds nothing before the build time, two and a half hours before the refresh time', async () => {
     const sourceId = (await insertTestSource(db, { userId })).id;
     await addItems(sourceId, 3);
 
-    const summary = await build(new Date('2026-12-04T05:59:00Z'));
+    const summary = await build(new Date('2026-12-04T04:29:00Z'));
 
     expect(summary).toMatchObject({ notDue: 1, built: 0 });
     expect(await batches()).toEqual([]);
   });
 
   it('reads the refresh time in the user’s own time zone', async () => {
-    // 09:30 in Kolkata (UTC+5:30) is 04:00 UTC, so the build starts at 03:00 UTC.
+    // 09:30 in Kolkata (UTC+5:30) is 04:00 UTC, so the build starts at 01:30 UTC.
     await db
       .updateTable('users')
       .set({ time_zone: 'Asia/Kolkata', refresh_minute_of_day: 9 * 60 + 30 })
@@ -173,8 +173,8 @@ describe('daily batch build', () => {
     const sourceId = (await insertTestSource(db, { userId })).id;
     await addItems(sourceId, 3);
 
-    expect(await build(new Date('2026-12-04T02:59:00Z'))).toMatchObject({ notDue: 1 });
-    expect(await build(new Date('2026-12-04T03:00:00Z'))).toMatchObject({ built: 1 });
+    expect(await build(new Date('2026-12-04T01:29:00Z'))).toMatchObject({ notDue: 1 });
+    expect(await build(new Date('2026-12-04T01:30:00Z'))).toMatchObject({ built: 1 });
     expect((await batches()).map((batch) => batch.batch_date)).toEqual(['2026-12-04']);
   });
 

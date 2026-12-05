@@ -23,11 +23,18 @@ export class RejectedRequestError extends Error {
 }
 
 /**
- * The session is missing or expired (HTTP 401), or belongs to an account that is no longer
- * allowed (HTTP 403): the user has to sign in again.
+ * Why the user has to sign in: the session is missing or expired (HTTP 401, `signed_out`),
+ * or it belongs to a Google account that is not the allowed one (HTTP 403, `not_allowed`),
+ * so signing in again with the same account would not help.
  */
+export type SignInReason = 'signed_out' | 'not_allowed';
+
+/** The server refused the session (401 or 403); `reason` says which. */
 export class UnauthenticatedError extends Error {
-  constructor(message = 'Sign in to continue.') {
+  constructor(
+    message = 'Sign in to continue.',
+    readonly reason: SignInReason = 'signed_out',
+  ) {
     super(message);
     this.name = 'UnauthenticatedError';
   }

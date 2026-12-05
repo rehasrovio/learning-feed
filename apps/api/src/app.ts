@@ -104,9 +104,6 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   const basePath = dependencies.basePath ?? '';
   const app = new Hono<AppEnv>();
 
-  // An incoming X-Request-Id is reused only if it fits the shared error schema.
-  app.use(requestId({ limitLength: REQUEST_ID_MAX_CHARS }));
-
   app.route('/', livenessRoutes());
 
   // The config is built per request so Auth.js' sign-in logs carry this request's id;
@@ -151,6 +148,9 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   // Mounted on a root app so every route above, middleware included, sits below
   // `basePath`. Unmatched paths and errors are answered by the root, in the shared format.
   const root = new Hono<AppEnv>();
+  // On the root, so every answer carries a request id, even for a path outside `basePath`.
+  // An incoming X-Request-Id is reused only if it fits the shared error schema.
+  root.use(requestId({ limitLength: REQUEST_ID_MAX_CHARS }));
   root.route(basePath === '' ? '/' : basePath, app);
   root.notFound(notFoundHandler);
   root.onError(createErrorHandler(dependencies.logger));

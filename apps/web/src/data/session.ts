@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ApiClient } from './http/api-client.js';
-import { UnauthenticatedError } from './request-errors.js';
+import { UnauthenticatedError, type SignInReason } from './request-errors.js';
 
 /**
  * Keeps the sign-in alive. Auth.js only re-issues its 90-day session cookie when
@@ -14,8 +14,11 @@ export interface SessionClient {
   signInUrl(returnTo: string): string;
 }
 
-/** `signed_out` sends the user to sign-in; `signed_in` means the cookie was renewed. */
-export type SessionStatus = 'signed_in' | 'signed_out';
+/**
+ * `signed_in` means the cookie was renewed; `signed_out` sends the user to sign-in;
+ * `not_allowed` too, but says the signed-in Google account is not the allowed one.
+ */
+export type SessionStatus = 'signed_in' | SignInReason;
 
 export const SESSION_PATH = '/auth/session';
 /** Auth.js' own sign-in page, which offers the Google button. */
@@ -43,7 +46,7 @@ export function createHttpSessionClient(api: ApiClient): SessionClient {
         });
         return session !== null && 'user' in session ? 'signed_in' : 'signed_out';
       } catch (error) {
-        if (error instanceof UnauthenticatedError) return 'signed_out';
+        if (error instanceof UnauthenticatedError) return error.reason;
         throw error;
       }
     },

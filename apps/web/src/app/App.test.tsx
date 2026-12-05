@@ -97,6 +97,16 @@ describe('App: session', () => {
     );
   });
 
+  it('says the Google account is not the allowed one instead of "signed out" on a 403', async () => {
+    renderApp({ sessionClient: sessionAnswering(() => Promise.resolve('not_allowed')) });
+
+    expect(
+      await screen.findByRole('heading', { name: "This Google account can't use Learning Feed" }),
+    ).toBeDefined();
+    expect(screen.queryByRole('heading', { name: "You're signed out" })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in with another account' })).toBeDefined();
+  });
+
   it('keeps working from the device when the session cannot be renewed offline', async () => {
     renderApp({
       sessionClient: sessionAnswering(() => Promise.reject(new NetworkError('Offline'))),

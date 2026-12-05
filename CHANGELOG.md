@@ -56,6 +56,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- Go-live hardening (LF-13): a pooled Neon connection no longer sends `statement_timeout`, which the pooler refuses; `migrate.yml` refuses to run from any branch but `main`; every response, including a 404 outside `/api`, carries a request id; the outbox no longer drops or wrongly warns about queued actions when the app remounts or storage fails once; a signed-in account that is not allowed sees its own screen with "Sign in with another account"; the batch build reads items without their raw payload; and the daily batch opens two and a half hours before the refresh time so a late hourly run still finishes an hour early.
+
 - The API needs `DATABASE_URL` and refuses to start without it.
 - Validation failures from the API carry `fieldErrors` naming each refused field.
 - Auth.js sign-in logs carry the request id, and `/auth/*` responses now carry the `X-Request-Id` header like every other response.

@@ -82,8 +82,8 @@ export function renderApp({
   // The app's own query defaults (staleTime included), so caching behaviour under test is
   // the shipped behaviour; only retries are off, so failures show without waiting.
   const queryClient = createQueryClient({
-    onUnauthenticated: () => {
-      services.session.set('signed_out');
+    onUnauthenticated: (reason) => {
+      services.session.set(reason);
     },
   });
   queryClient.setDefaultOptions({

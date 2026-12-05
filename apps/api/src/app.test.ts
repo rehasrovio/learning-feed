@@ -259,6 +259,14 @@ describe('the API mounted under /api (as on Vercel, sharing the web app origin)'
 
     expect(response.status).toBe(404);
   });
+
+  it('gives the 404 for a path outside the mount a request id, like every other error', async () => {
+    const response = await mounted().request('/v1/topics');
+
+    const body = (await response.json()) as { error: { requestId: string } };
+    expect(body.error.requestId.length).toBeGreaterThan(0);
+    expect(response.headers.get('x-request-id')).toBe(body.error.requestId);
+  });
 });
 
 describe('Auth.js routes', () => {

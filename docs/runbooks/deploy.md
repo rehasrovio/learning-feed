@@ -33,7 +33,7 @@ Project settings in Vercel (only the owner sets these; values never go in the re
 | Function region (Settings > Functions)      | The Vercel region nearest the Neon project's region                                                            |
 | Environment variables, **Production only**  | `DATABASE_URL`, `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`                         |
 
-`DATABASE_URL` on Vercel is Neon's **pooled** connection string (the host with `-pooler`), because many short-lived function instances each open their own small pool. The GitHub Actions secret `DATABASE_URL` may be either. The API refuses to start when any variable is missing or invalid: every `/api` request then fails and the logs show `ConfigError` with the variable names (never their values).
+`DATABASE_URL` on Vercel is Neon's **pooled** connection string (the host with `-pooler`), because many short-lived function instances each open their own small pool. The GitHub Actions secret `DATABASE_URL` is the **direct** string (no `-pooler`): migrations and the jobs hold one session for minutes, which Neon's transaction-mode pooler is not for. The pooler also refuses a `statement_timeout` startup option, so on a pooled string the API relies on the client-side query timeout instead. The API refuses to start when any variable is missing or invalid: every `/api` request then fails and the logs show `ConfigError` with the variable names (never their values).
 
 Google's OAuth client lists one authorised redirect URI: `https://<production domain>/api/auth/callback/google`.
 

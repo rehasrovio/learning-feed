@@ -7,7 +7,7 @@ import {
   UnauthenticatedError,
   UnexpectedResponseError,
 } from '../request-errors.js';
-import { createApiClient } from './api-client.js';
+import { createApiClient, eitherSignal } from './api-client.js';
 import { fakeFetch, jsonResponse } from './fake-fetch.js';
 
 const baseUrl = 'https://api.example.com';
@@ -133,6 +133,7 @@ describe('api client: failures', () => {
     });
 
     await expect(listTopics(client)).rejects.toThrow(UnauthenticatedError);
+    await expect(listTopics(client)).rejects.toMatchObject({ reason: 'not_allowed' });
   });
 
   it('turns a refused request into a rejected-request error with its type and field errors', async () => {
@@ -213,3 +214,23 @@ function neverAnswers(signal: AbortSignal | null | undefined): Promise<Response>
     });
   });
 }
+
+describe('eitherSignal', () => {
+  it('combines two signals also where AbortSignal.any is missing (older Safari)', () => {
+    const original = Object.getOwnPropertyDescriptor(AbortSignal, 'any');
+    // Simulates Safari before 17.4, which has no AbortSignal.any.
+    Object.defineProperty(AbortSignal, 'any', { value: undefined, configurable: true });
+    try {
+      const caller = new AbortController();
+      const timeout = new AbortController();
+      const combined = eitherSignal(caller.signal, timeout.signal);
+
+      expect(combined.aborted).toBe(false);
+      timeout.abort(new Error('timed out'));
+      expect(combined.aborted).toBe(true);
+      expect(eitherSignal(AbortSignal.abort('gone'), timeout.signal).aborted).toBe(true);
+    } finally {
+      if (original) Object.defineProperty(AbortSignal, 'any', original);
+    }
+  });
+});

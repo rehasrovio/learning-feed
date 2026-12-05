@@ -63,6 +63,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # A run started by hand from a feature branch would apply its unreviewed migrations
+      # to the one production database.
+      - name: Refuse to run from any branch but main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error title=Not main::Migrations run only from main; this run is on ${GITHUB_REF}."
+          exit 1
       - name: Refuse an unconfirmed down migration
         if: inputs.direction == 'down' && inputs.confirm != 'undo the latest migration'
         run: |

@@ -1,11 +1,23 @@
 import { addDays, localDateAt, localTimeAt, type LocalDate } from '@learning-feed/shared';
 
+/** LF-5: the batch must be ready at least this long before the user's refresh time. */
+export const READY_BEFORE_REFRESH_MINUTES = 60;
+/** `batch.yml` runs once an hour. */
+const SCHEDULE_INTERVAL_MINUTES = 60;
 /**
- * How long before the user's refresh time their day's batch is built (the LF-5
- * requirement: "the batch is built an hour before the refresh time"), so it is ready, and
- * cached on the device, when the user opens the app.
+ * How late GitHub may start a scheduled run; its docs warn that runs can be delayed at
+ * busy times, and 10 to 30 minutes is what this repo's runs show.
  */
-export const BUILD_LEAD_MINUTES = 60;
+const SCHEDULE_DELAY_ALLOWANCE_MINUTES = 30;
+
+/**
+ * How long before the refresh time a day's batch may first be built. The first hourly run
+ * inside this window can start up to an interval late, and GitHub can delay it further, so
+ * the window is that much longer than the one-hour promise: the batch is still ready, and
+ * cached on the device, at least an hour before the refresh time.
+ */
+export const BUILD_LEAD_MINUTES =
+  READY_BEFORE_REFRESH_MINUTES + SCHEDULE_INTERVAL_MINUTES + SCHEDULE_DELAY_ALLOWANCE_MINUTES;
 
 const MS_PER_MINUTE = 60_000;
 
@@ -21,8 +33,8 @@ export interface RefreshSchedule {
  * The local day whose batch should exist at `now`: the day whose build time (its refresh
  * time minus `BUILD_LEAD_MINUTES`) is the latest one at or before `now`.
  *
- * For a user refreshing at 07:00, from 06:00 on 5 December it is 5 December; before
- * 06:00 it is still 4 December. Read at `now + lead`, so a daylight-saving change between
+ * For a user refreshing at 07:00, from 04:30 on 5 December (150 minutes before) it is
+ * 5 December; before then it is still 4 December. Read at `now + lead`, so a daylight-saving change between
  * the two is handled by the time zone data. Pure. Throws `RangeError` for a time zone the
  * platform does not know.
  */
