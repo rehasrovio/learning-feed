@@ -1,8 +1,8 @@
 import type { Database } from '@learning-feed/db';
-import type { RankingCandidate } from '@learning-feed/ranking';
 import { enrichmentSchema, type Enrichment, type Topic } from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
 import type { Logger } from '../observability/logger.js';
+import type { EnrichmentCandidate } from '../candidates/candidate-records.js';
 import { loadCandidatePool, preRank } from './candidates.js';
 import {
   countEnrichedSince,
@@ -80,7 +80,7 @@ interface RunContext {
 type ItemOutcome = { readonly enrichment: Enrichment } | { readonly leave: true };
 
 function extractiveEnrichment(
-  candidate: RankingCandidate,
+  candidate: EnrichmentCandidate,
   itemText: ItemText,
   createdAt: Date,
 ): Enrichment {
@@ -96,7 +96,7 @@ function extractiveEnrichment(
 
 /** Asks the model, validates its answer, and falls back or defers as the failure says. */
 async function enrichItem(
-  candidate: RankingCandidate,
+  candidate: EnrichmentCandidate,
   topics: readonly Topic[],
   context: RunContext,
 ): Promise<ItemOutcome> {

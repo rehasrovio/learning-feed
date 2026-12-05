@@ -27,8 +27,10 @@ export function App() {
 
   useEffect(() => outboxSync.start(), [outboxSync]);
 
-  if (session === 'signed_out') {
-    return <SignedOutScreen returnTo={new URL(START_PATH, window.location.href).href} />;
+  if (session === 'signed_out' || session === 'not_allowed') {
+    return (
+      <SignedOutScreen reason={session} returnTo={new URL(START_PATH, window.location.href).href} />
+    );
   }
 
   if (!onboarded) {

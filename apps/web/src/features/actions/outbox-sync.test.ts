@@ -146,4 +146,62 @@ describe('outbox sync', () => {
 
     expect(sender.requests).toEqual([]);
   });
+
+  it('still sends after a remount that stops and restarts it during a send, without a false warning', async () => {
+    const outbox = newOutbox();
+    const requests: RecordInteractionsRequest[] = [];
+    let releaseFirst: (() => void) | null = null;
+    const sender: InteractionSender = {
+      send: (request, signal) => {
+        if (releaseFirst === null) {
+          // The first send hangs until the remount aborts it, as a slow request would.
+          return new Promise((_, reject) => {
+            releaseFirst = () => {
+              reject(new DOMException('Aborted', 'AbortError'));
+            };
+            signal.addEventListener('abort', () => releaseFirst?.());
+          });
+        }
+        requests.push(request);
+        return fixtureInteractionSender.send(request, signal);
+      },
+    };
+    const sync = createOutboxSync({
+      outbox,
+      sender,
+      connectivity: new EventTarget(),
+      onUnauthenticated: vi.fn(),
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    outbox.enqueue(action);
+
+    const stopFirst = sync.start();
+    stopFirst();
+    const stopSecond = sync.start();
+    await sync.idle();
+    stopSecond();
+
+    expect(requests).toHaveLength(1);
+    expect(outbox.pending()).toEqual([]);
+    // The aborted send is the remount's doing, not a failure worth a warning.
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps working after the device store throws once', async () => {
+    const { outbox, sender, sync } = setUp();
+    outbox.enqueue(action);
+    const pending = vi.spyOn(outbox, 'pending').mockImplementationOnce(() => {
+      throw new DOMException('Storage is blocked', 'SecurityError');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const stop = sync.start();
+    await sync.idle();
+    sync.request();
+    await sync.idle();
+    stop();
+
+    expect(pending).toHaveBeenCalled();
+    expect(sender.requests).toHaveLength(1);
+  });
 });

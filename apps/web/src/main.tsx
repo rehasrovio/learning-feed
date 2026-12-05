@@ -49,8 +49,8 @@ const services = createServices({
 });
 
 const queryClient = createQueryClient({
-  onUnauthenticated: () => {
-    services.session.set('signed_out');
+  onUnauthenticated: (reason) => {
+    services.session.set(reason);
   },
 });
 

@@ -24,7 +24,7 @@ Summarises and tags the most promising new items with Gemini.
 
 ## Daily batch (`batch.yml`, every hour at :07)
 
-Builds each user's batch an hour before their refresh time.
+Builds each user's batch from two and a half hours before their refresh time, so it is ready at least an hour before even when GitHub starts the hourly run late.
 
 - **Fails when** one user's batch could not be built (`batch.user_failed`, for example an unknown time zone), migrations fail, or the database is unreachable. Other users are still built.
 - **Effect**: Today says the batch is not built yet. The next hourly run tries again, until the local day ends.

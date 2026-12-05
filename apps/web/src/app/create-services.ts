@@ -39,8 +39,8 @@ export function createServices({
     outbox,
     sender: interactionSender,
     connectivity,
-    onUnauthenticated: () => {
-      session.set('signed_out');
+    onUnauthenticated: (reason) => {
+      session.set(reason);
     },
   });
   return {

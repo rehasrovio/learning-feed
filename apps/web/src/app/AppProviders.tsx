@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { UnauthenticatedError } from '../data/request-errors.js';
+import { UnauthenticatedError, type SignInReason } from '../data/request-errors.js';
 import { ServicesProvider, type AppServices } from './services.js';
 
 /**
@@ -14,12 +14,12 @@ const DEFAULT_QUERY_RETRIES = 3;
 
 export interface QueryClientOptions {
   /** Called when any query or mutation finds the session gone (`UnauthenticatedError`). */
-  onUnauthenticated?: () => void;
+  onUnauthenticated?: (reason: SignInReason) => void;
 }
 
 export function createQueryClient({ onUnauthenticated }: QueryClientOptions = {}): QueryClient {
   const reportLostSession = (error: Error): void => {
-    if (error instanceof UnauthenticatedError) onUnauthenticated?.();
+    if (error instanceof UnauthenticatedError) onUnauthenticated?.(error.reason);
   };
   return new QueryClient({
     queryCache: new QueryCache({ onError: reportLostSession }),

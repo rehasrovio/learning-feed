@@ -1,12 +1,13 @@
 import type { Database } from '@learning-feed/db';
-import { scoreCandidate, type RankingCandidate } from '@learning-feed/ranking';
+import { scoreCandidate } from '@learning-feed/ranking';
 import type { Topic } from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
 import {
-  CANDIDATE_COLUMNS,
+  CANDIDATE_COLUMNS_WITH_PAYLOAD,
   loadSourceTopicIds,
   loadTopics,
-  toCandidate,
+  toEnrichmentCandidate,
+  type EnrichmentCandidate,
   type UnusableRow,
 } from '../candidates/candidate-records.js';
 
@@ -22,7 +23,7 @@ const MS_PER_HOUR = 3_600_000;
 
 export interface CandidatePool {
   readonly topics: readonly Topic[];
-  readonly candidates: readonly RankingCandidate[];
+  readonly candidates: readonly EnrichmentCandidate[];
   readonly unusable: readonly UnusableRow[];
 }
 
@@ -43,7 +44,7 @@ export async function loadCandidatePool(
       join.onRef('s.id', '=', 'i.source_id').onRef('s.user_id', '=', 'i.user_id'),
     )
     .leftJoin('item_enrichments as e', 'e.item_id', 'i.id')
-    .select(CANDIDATE_COLUMNS)
+    .select(CANDIDATE_COLUMNS_WITH_PAYLOAD)
     .where('i.user_id', '=', userId)
     .where('s.muted', '=', false)
     .where('i.fetched_at', '>=', fetchedSince)
@@ -58,10 +59,10 @@ export async function loadCandidatePool(
     ...new Set(rows.map((row) => row.source_id)),
   ]);
 
-  const candidates: RankingCandidate[] = [];
+  const candidates: EnrichmentCandidate[] = [];
   const unusable: UnusableRow[] = [];
   for (const row of rows) {
-    const result = toCandidate(row, topicIdsBySource.get(row.source_id) ?? [], []);
+    const result = toEnrichmentCandidate(row, topicIdsBySource.get(row.source_id) ?? [], []);
     if (result.ok) candidates.push(result.candidate);
     else unusable.push(result.unusable);
   }
@@ -78,16 +79,19 @@ export function preRank(
   pool: Pick<CandidatePool, 'topics' | 'candidates'>,
   now: Date,
   limit: number,
-): RankingCandidate[] {
+): EnrichmentCandidate[] {
   return pool.candidates
-    .map((candidate) => scoreCandidate(candidate, { topics: pool.topics, now }))
+    .map((candidate) => ({
+      candidate,
+      scored: scoreCandidate(candidate, { topics: pool.topics, now }),
+    }))
     .sort((a, b) => {
-      if (a.score !== b.score) return b.score - a.score;
-      if (a.ageHours !== b.ageHours) return a.ageHours - b.ageHours;
+      if (a.scored.score !== b.scored.score) return b.scored.score - a.scored.score;
+      if (a.scored.ageHours !== b.scored.ageHours) return a.scored.ageHours - b.scored.ageHours;
       const aId = a.candidate.item.id;
       const bId = b.candidate.item.id;
       return aId === bId ? 0 : aId < bId ? -1 : 1;
     })
     .slice(0, Math.max(0, limit))
-    .map((scored) => scored.candidate);
+    .map(({ candidate }) => candidate);
 }

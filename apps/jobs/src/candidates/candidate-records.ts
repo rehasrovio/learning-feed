@@ -5,9 +5,11 @@ import {
   sourceSchema,
   tagsSchema,
   topicSchema,
+  type Item,
   type Topic,
 } from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
+import type { z } from 'zod';
 
 /**
  * Reading ranking candidates from the database, shared by enrichment (which pre-ranks
@@ -35,8 +37,6 @@ export const CANDIDATE_COLUMNS = [
   'i.published_at',
   'i.fetched_at',
   'i.duration_seconds',
-  'i.raw_payload_format',
-  'i.raw_payload_body',
   's.type as source_type',
   's.name as source_name',
   's.url as source_url',
@@ -46,7 +46,18 @@ export const CANDIDATE_COLUMNS = [
   's.updated_at as source_updated_at',
 ] as const;
 
-/** One row selected with `CANDIDATE_COLUMNS`. */
+/**
+ * `CANDIDATE_COLUMNS` plus the raw payload, for enrichment, which reads the entry's text.
+ * The batch build ranks without it and leaves it out, so its hourly query moves only what
+ * ranking uses.
+ */
+export const CANDIDATE_COLUMNS_WITH_PAYLOAD = [
+  ...CANDIDATE_COLUMNS,
+  'i.raw_payload_format',
+  'i.raw_payload_body',
+] as const;
+
+/** One row selected with `CANDIDATE_COLUMNS` (raw payload only with `..._WITH_PAYLOAD`). */
 export interface CandidateRow {
   readonly id: string;
   readonly user_id: string;
@@ -59,8 +70,8 @@ export interface CandidateRow {
   readonly published_at: Date | null;
   readonly fetched_at: Date;
   readonly duration_seconds: number | null;
-  readonly raw_payload_format: string;
-  readonly raw_payload_body: string;
+  readonly raw_payload_format?: string;
+  readonly raw_payload_body?: string;
   readonly source_type: string;
   readonly source_name: string;
   readonly source_url: string;
@@ -127,20 +138,20 @@ export async function loadSourceTopicIds(
   return topicIds;
 }
 
-export type CandidateResult =
-  | { readonly ok: true; readonly candidate: RankingCandidate }
+/** A candidate for enrichment, which also reads the item's raw payload. */
+export interface EnrichmentCandidate extends RankingCandidate {
+  readonly item: Item;
+}
+
+export type CandidateResult<C extends RankingCandidate = RankingCandidate> =
+  | { readonly ok: true; readonly candidate: C }
   | { readonly ok: false; readonly unusable: UnusableRow };
 
-/**
- * Builds a ranking candidate from a stored row, its source's topic ids and its
- * enrichment tags (`[]` before enrichment), or says why the row breaks the contracts.
- */
-export function toCandidate(
-  row: CandidateRow,
-  sourceTopicIds: readonly string[],
-  tags: readonly string[],
-): CandidateResult {
-  const item = itemSchema.safeParse({
+/** The item contract without the raw payload, for rows selected with `CANDIDATE_COLUMNS`. */
+const rankedItemSchema = itemSchema.omit({ rawPayload: true });
+
+function itemFields(row: CandidateRow) {
+  return {
     id: row.id,
     userId: row.user_id,
     sourceId: row.source_id,
@@ -152,8 +163,20 @@ export function toCandidate(
     publishedAt: row.published_at?.toISOString() ?? null,
     fetchedAt: row.fetched_at.toISOString(),
     durationSeconds: row.duration_seconds,
-    rawPayload: { format: row.raw_payload_format, body: row.raw_payload_body },
-  });
+  };
+}
+
+/**
+ * Checks the item (with `checkItem`), its source and its tags against the shared contracts
+ * and puts them together, or says why the row breaks them.
+ */
+function assemble<I extends RankingCandidate['item']>(
+  row: CandidateRow,
+  checkItem: () => { success: true; data: I } | { success: false; error: z.ZodError },
+  sourceTopicIds: readonly string[],
+  tags: readonly string[],
+): CandidateResult<RankingCandidate & { item: I }> {
+  const item = checkItem();
   const source = sourceSchema.safeParse({
     id: row.source_id,
     userId: row.user_id,
@@ -174,10 +197,37 @@ export function toCandidate(
     };
   }
   const issues = [
-    ...(item.error?.issues ?? []),
+    ...(item.success ? [] : item.error.issues),
     ...(source.error?.issues ?? []),
     ...(parsedTags.error?.issues.map((issue) => ({ ...issue, path: ['tags', ...issue.path] })) ??
       []),
   ];
   return { ok: false, unusable: { itemId: row.id, reason: describeIssues(issues) } };
+}
+
+/**
+ * Builds a ranking candidate from a row selected with `CANDIDATE_COLUMNS`, its source's
+ * topic ids and its enrichment tags (`[]` before enrichment), or says why the row breaks
+ * the contracts.
+ */
+export function toCandidate(
+  row: CandidateRow,
+  sourceTopicIds: readonly string[],
+  tags: readonly string[],
+): CandidateResult {
+  return assemble(row, () => rankedItemSchema.safeParse(itemFields(row)), sourceTopicIds, tags);
+}
+
+/** As `toCandidate`, for a row selected with `CANDIDATE_COLUMNS_WITH_PAYLOAD`. */
+export function toEnrichmentCandidate(
+  row: CandidateRow,
+  sourceTopicIds: readonly string[],
+  tags: readonly string[],
+): CandidateResult<EnrichmentCandidate> {
+  const checkItem = () =>
+    itemSchema.safeParse({
+      ...itemFields(row),
+      rawPayload: { format: row.raw_payload_format, body: row.raw_payload_body },
+    });
+  return assemble(row, checkItem, sourceTopicIds, tags);
 }

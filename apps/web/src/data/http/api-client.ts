@@ -62,7 +62,9 @@ export function createApiClient({
     for (const [name, value] of Object.entries(query)) {
       if (value !== undefined) params.set(name, String(value));
     }
-    const search = params.size === 0 ? '' : `?${params.toString()}`;
+    // Not `params.size`: Safari before 17 lacks it.
+    const text = params.toString();
+    const search = text === '' ? '' : `?${text}`;
     return `${baseUrl}${path}${search}`;
   };
 
@@ -70,7 +72,7 @@ export function createApiClient({
     url,
     request: async ({ method, path, query, body, schema, signal }) => {
       const timeout = AbortSignal.timeout(timeoutMs);
-      const combined = signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+      const combined = signal === undefined ? timeout : eitherSignal(signal, timeout);
       let response: Response;
       try {
         response = await fetchImpl(url(path, query), {
@@ -98,6 +100,29 @@ export function createApiClient({
   };
 }
 
+/**
+ * A signal that aborts when either does. `AbortSignal.any` is used where it exists; Safari
+ * before 17.4 lacks it, and the app must still load its batch on those phones.
+ */
+export function eitherSignal(first: AbortSignal, second: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.any === 'function') return AbortSignal.any([first, second]);
+  const controller = new AbortController();
+  for (const signal of [first, second]) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+      break;
+    }
+    signal.addEventListener(
+      'abort',
+      () => {
+        controller.abort(signal.reason);
+      },
+      { once: true },
+    );
+  }
+  return controller.signal;
+}
+
 async function readResponse<Schema extends z.ZodType>(
   response: Response,
   schema: Schema,
@@ -112,15 +137,16 @@ async function readResponse<Schema extends z.ZodType>(
       cause === undefined ? undefined : { cause },
     );
 
-  // 401: no valid session. 403: a valid session for an account that is no longer the
-  // allowed one. Either way the way forward is signing in again.
+  // 401: no valid session. 403: a valid session for an account that is not the allowed
+  // one. Either way the way forward is signing in, with another account for a 403.
   const needsSignIn = response.status === HTTP_UNAUTHORIZED || response.status === HTTP_FORBIDDEN;
+  const reason = response.status === HTTP_FORBIDDEN ? 'not_allowed' : 'signed_out';
 
   let json: unknown;
   try {
     json = await response.json();
   } catch (error) {
-    if (needsSignIn) throw new UnauthenticatedError();
+    if (needsSignIn) throw new UnauthenticatedError(undefined, reason);
     throw unexpected(`answered ${String(response.status)} without a JSON body`, error);
   }
 
@@ -132,7 +158,10 @@ async function readResponse<Schema extends z.ZodType>(
 
   const apiError = apiErrorResponseSchema.safeParse(json);
   if (needsSignIn) {
-    throw new UnauthenticatedError(apiError.success ? apiError.data.error.message : undefined);
+    throw new UnauthenticatedError(
+      apiError.success ? apiError.data.error.message : undefined,
+      reason,
+    );
   }
   if (response.status >= HTTP_SERVER_ERROR_MIN || response.status < HTTP_CLIENT_ERROR_MIN) {
     throw unexpected(`answered ${String(response.status)}`);
