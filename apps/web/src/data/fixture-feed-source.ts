@@ -1,6 +1,7 @@
 import { todayResponseSchema } from '@learning-feed/shared';
 import { sourceFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
 import { listAllTopics, onboardingOptionsSchema, type FeedSource } from './feed-source.js';
+import { createFixtureSettings } from './fixture-settings.js';
 import { createFixtureSources } from './fixture-sources.js';
 import { createFixtureTopics } from './fixture-topics.js';
 import { offeredTopics } from './onboarding-catalogue.js';
@@ -18,6 +19,7 @@ export function createFixtureFeedSource(): FeedSource {
   return {
     ...topics,
     ...createFixtureSources(),
+    ...createFixtureSettings(),
     getToday: (_date, signal) => {
       signal.throwIfAborted();
       return Promise.resolve(todayResponseSchema.parse(todayResponseFixtures.ready));

@@ -22,3 +22,4 @@ export * from './batches/today-api.js';
 export * from './interactions/interaction.js';
 export * from './interactions/interactions-api.js';
 export * from './auth/me.js';
+export * from './settings/settings-api.js';

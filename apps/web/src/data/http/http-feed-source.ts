@@ -6,6 +6,7 @@ import {
   recordInteractionsResponseSchema,
   todayResponseSchema,
   updateSourceResponseSchema,
+  userSettingsSchema,
 } from '@learning-feed/shared';
 import type { InteractionSender } from '../../features/actions/outbox.js';
 import { listAllTopics, onboardingOptionsSchema, type FeedSource } from '../feed-source.js';
@@ -21,6 +22,7 @@ export const API_PATHS = {
   topics: '/v1/topics',
   sources: '/v1/sources',
   interactions: '/v1/interactions',
+  settings: '/v1/settings',
 } as const;
 
 /**
@@ -82,6 +84,15 @@ export function createHttpFeedSource(api: ApiClient): FeedSource {
         schema: createSourceResponseSchema,
       }),
 
+    getSettings: (signal) =>
+      api.request({ method: 'GET', path: API_PATHS.settings, schema: userSettingsSchema, signal }),
+    updateSettings: (change) =>
+      api.request({
+        method: 'PATCH',
+        path: API_PATHS.settings,
+        body: change,
+        schema: userSettingsSchema,
+      }),
     updateSource: (id, changes) =>
       api.request({
         method: 'PATCH',

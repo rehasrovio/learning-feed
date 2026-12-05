@@ -7,6 +7,8 @@ import { NetworkError, RejectedRequestError } from '../../data/request-errors.js
 import { applyOnboarding } from './apply-onboarding.js';
 
 const signal = new AbortController().signal;
+/** A settings change that keeps the defaults' batch size; these tests are about topics and sources. */
+const NO_SETTINGS = { batchSize: 10 } as const;
 const newStarter: StarterSource = {
   name: 'Julia Evans',
   url: 'https://jvns.ca/atom.xml',
@@ -37,6 +39,7 @@ describe('applying the onboarding picks', () => {
           { id: null, name: 'Security' },
         ],
         sources: [],
+        settings: NO_SETTINGS,
       },
       signal,
     );
@@ -53,7 +56,7 @@ describe('applying the onboarding picks', () => {
 
     const { topicIds } = await applyOnboarding(
       feedSource,
-      { topics: [{ id: null, name: 'databases' }], sources: [] },
+      { topics: [{ id: null, name: 'databases' }], sources: [], settings: NO_SETTINGS },
       signal,
     );
 
@@ -66,7 +69,7 @@ describe('applying the onboarding picks', () => {
 
     await applyOnboarding(
       feedSource,
-      { topics: [], sources: [newStarter, followedStarter] },
+      { topics: [], sources: [newStarter, followedStarter], settings: NO_SETTINGS },
       signal,
     );
 
@@ -83,7 +86,11 @@ describe('applying the onboarding picks', () => {
     };
 
     await expect(
-      applyOnboarding(feedSource, { topics: [], sources: [newStarter] }, signal),
+      applyOnboarding(
+        feedSource,
+        { topics: [], sources: [newStarter], settings: NO_SETTINGS },
+        signal,
+      ),
     ).rejects.toThrow('Could not add Julia Evans: No feed was found at this address.');
   });
 
@@ -95,7 +102,27 @@ describe('applying the onboarding picks', () => {
     };
 
     await expect(
-      applyOnboarding(feedSource, { topics: [{ id: null, name: 'Rust' }], sources: [] }, signal),
+      applyOnboarding(
+        feedSource,
+        { topics: [{ id: null, name: 'Rust' }], sources: [], settings: NO_SETTINGS },
+        signal,
+      ),
     ).rejects.toBe(offline);
+  });
+
+  it('saves the batch size and time zone on the server', async () => {
+    const feedSource = createFixtureFeedSource();
+
+    await applyOnboarding(
+      feedSource,
+      { topics: [], sources: [], settings: { batchSize: 20, timeZone: 'Asia/Kolkata' } },
+      signal,
+    );
+
+    expect(await feedSource.getSettings(signal)).toEqual({
+      batchSize: 20,
+      refreshMinuteOfDay: 420,
+      timeZone: 'Asia/Kolkata',
+    });
   });
 });

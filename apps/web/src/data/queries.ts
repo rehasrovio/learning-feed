@@ -3,6 +3,7 @@ import type {
   ListSourcesResponse,
   LocalDate,
   SourceView,
+  UpdateSettingsRequest,
   UpdateSourceRequest,
 } from '@learning-feed/shared';
 import {
@@ -25,6 +26,7 @@ export const queryKeys = {
   onboardingOptions: ['onboarding-options'] as const,
   topics: ['topics'] as const,
   sources: ['sources'] as const,
+  settings: ['settings'] as const,
 };
 
 /** Sources per page on the Sources screen; the API allows up to 100. */
@@ -132,6 +134,27 @@ export function useUpdateSourceMutation() {
         queryKeys.sources,
         (data) => replaceSource(data, updated),
       );
+    },
+  });
+}
+
+/** The user's batch settings (`GET /v1/settings`). */
+export function useSettingsQuery() {
+  const { feedSource } = useServices();
+  return useQuery({
+    queryKey: queryKeys.settings,
+    queryFn: ({ signal }) => feedSource.getSettings(signal),
+  });
+}
+
+/** Changes some settings and keeps the cached copy in step with the server's answer. */
+export function useUpdateSettingsMutation() {
+  const { feedSource } = useServices();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: UpdateSettingsRequest) => feedSource.updateSettings(change),
+    onSuccess: (settings) => {
+      queryClient.setQueryData(queryKeys.settings, settings);
     },
   });
 }

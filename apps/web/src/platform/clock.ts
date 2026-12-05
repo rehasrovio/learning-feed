@@ -1,4 +1,9 @@
-import type { LocalDate, UtcTimestamp } from '@learning-feed/shared';
+import {
+  timeZoneSchema,
+  type LocalDate,
+  type TimeZone,
+  type UtcTimestamp,
+} from '@learning-feed/shared';
 
 /** The current time, injected so screens and tests agree on "now". */
 export interface Clock {
@@ -24,4 +29,14 @@ export function toLocalDate(date: Date): LocalDate {
 /** `date` as an ISO 8601 UTC timestamp, the format every stored time uses. */
 export function toUtcTimestamp(date: Date): UtcTimestamp {
   return date.toISOString();
+}
+
+/**
+ * The device's IANA time zone as a settings change, or nothing when the browser does not
+ * report one the shared schema accepts (the server then keeps its current zone).
+ */
+export function deviceTimeZoneSetting(): { timeZone?: TimeZone } {
+  const reported = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const parsed = timeZoneSchema.safeParse(reported);
+  return parsed.success ? { timeZone: parsed.data } : {};
 }

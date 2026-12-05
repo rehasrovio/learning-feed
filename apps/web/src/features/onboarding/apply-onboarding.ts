@@ -5,23 +5,27 @@ import {
   type SuggestedTopic,
 } from '../../data/feed-source.js';
 import { RejectedRequestError } from '../../data/request-errors.js';
+import type { UpdateSettingsRequest } from '@learning-feed/shared';
 
 export interface PickedOnboarding {
   readonly topics: readonly SuggestedTopic[];
   readonly sources: readonly StarterSource[];
+  /** Batch size and the device's time zone, saved so the server builds the right batch. */
+  readonly settings: UpdateSettingsRequest;
 }
 
 /**
  * Stores the first-run picks on the server and returns the ids of the picked topics.
- * Suggested topics are created (`POST /v1/topics`) and starter sources added
- * (`POST /v1/sources`), all at once since there are at most a handful.
+ * Suggested topics are created (`POST /v1/topics`), starter sources added
+ * (`POST /v1/sources`) and the batch settings saved (`PATCH /v1/settings`), all at once
+ * since there are at most a handful.
  *
  * Safe to run again after a partial failure: a topic name the user already has (`conflict`)
  * is looked up instead of created, and a source already followed counts as added. Any
  * other failure is passed on, so the screen can say what went wrong and offer a retry.
  */
 export async function applyOnboarding(
-  source: Pick<FeedSource, 'createTopic' | 'listTopics' | 'addSource'>,
+  source: Pick<FeedSource, 'createTopic' | 'listTopics' | 'addSource' | 'updateSettings'>,
   picked: PickedOnboarding,
   signal: AbortSignal,
 ): Promise<{ topicIds: string[] }> {
@@ -32,6 +36,7 @@ export async function applyOnboarding(
       ),
     ),
     Promise.all(picked.sources.map((starter) => addOrKeepSource(source, starter))),
+    source.updateSettings(picked.settings),
   ]);
   return { topicIds };
 }
