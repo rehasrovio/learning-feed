@@ -34,8 +34,17 @@ export const MAX_RETRY_DELAY_MS = 60_000;
  * the lowest free-tier rate Google has published for Flash models.
  */
 export const DEFAULT_MIN_INTERVAL_MS = 6_000;
-/** Room for two sentences and a few tags as JSON; stops a runaway answer. */
-const MAX_OUTPUT_TOKENS = 512;
+/**
+ * Thinking level asked for. Gemini 3 Flash models differ in which levels they accept;
+ * gemini-3.8-flash refuses "minimal" with HTTP 400, and "low" is accepted by all of them
+ * (https://ai.google.dev/gemini-api/docs/thinking, read 2026-12-07).
+ */
+export const THINKING_LEVEL = 'low';
+/**
+ * Room for the model's brief thinking plus two sentences and a few tags as JSON (thinking
+ * tokens count towards this limit); still stops a runaway answer.
+ */
+const MAX_OUTPUT_TOKENS = 2048;
 /** Longest error message from Google kept in our errors and logs. */
 const ERROR_MESSAGE_MAX_CHARS = 300;
 const MS_PER_SECOND = 1000;
@@ -284,7 +293,10 @@ export function createGeminiSummarizer(options: GeminiSummarizerOptions): Summar
             mime_type: 'application/json',
             schema: ANSWER_JSON_SCHEMA,
           },
-          generation_config: { thinking_level: 'minimal', max_output_tokens: MAX_OUTPUT_TOKENS },
+          generation_config: {
+            thinking_level: THINKING_LEVEL,
+            max_output_tokens: MAX_OUTPUT_TOKENS,
+          },
           store: false,
         }),
       });
