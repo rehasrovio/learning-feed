@@ -35,12 +35,12 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
 }
 
 /**
- * Default Gemini model: the current stable Flash model on the free tier
- * (https://aistudio.google.com/docs/models and /docs/pricing, read 2026-12-04; the
- * Gemini 2.5 models are deprecated there). Override with `GEMINI_MODEL` when Google
- * retires it, without a code change.
+ * Default Gemini model: a free-tier Flash-Lite model, which answers a summary in about a
+ * second. On the first live run (2026-12-07) gemini-3.8-flash hung or answered 503 "high
+ * demand" for free-tier keys, and Google points new users from 2.5 to this model. Override
+ * with `GEMINI_MODEL` when Google retires it, without a code change.
  */
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 /** Shortest plausible API key. Google's keys are 39 characters; this only stops blanks. */
 const GEMINI_API_KEY_MIN_CHARS = 20;
@@ -56,7 +56,7 @@ const enrichmentConfigSchema = z.object({
     .string()
     .regex(
       /^gemini-[a-z0-9][a-z0-9.-]{0,90}$/,
-      'must be a Gemini model code, such as gemini-3.8-flash',
+      'must be a Gemini model code, such as gemini-3.5-flash-lite',
     )
     .default(DEFAULT_GEMINI_MODEL),
 });
@@ -65,7 +65,7 @@ const enrichmentConfigSchema = z.object({
 export interface EnrichmentConfig {
   /** Gemini API key from Google AI Studio. Never logged. */
   readonly geminiApiKey: string;
-  /** Gemini model code, for example `gemini-3.8-flash`. */
+  /** Gemini model code, for example `gemini-3.5-flash-lite`. */
   readonly geminiModel: string;
 }
 
