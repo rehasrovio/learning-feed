@@ -50,7 +50,7 @@ Rerunning is always safe. Logs are JSON lines on standard output with `sourceId`
 | 5xx, timeouts, network errors after retries       | Nothing stored for this item and the rest; the next run picks them up         | succeeds |
 | Another 4xx (bad key, unknown model, bad request) | Nothing stored; logged as `jobs.failed`                                       | fails    |
 
-The model is `GEMINI_MODEL`, default `gemini-3.8-flash`, the current stable Flash model on Google's free tier when this was written (Gemini 2.5 models are deprecated). When Google retires it, set the `GEMINI_MODEL` repository variable to another model code from https://aistudio.google.com/docs/models; no code change. The key belongs to an AI Studio project without billing, so running out of quota stops requests rather than costing money.
+The model is `GEMINI_MODEL`, default `gemini-3.5-flash-lite`, a free-tier Flash-Lite model that answers a summary in about a second (on the first live run the larger `gemini-3.8-flash` hung or answered 503 "high demand" for free-tier keys, and Gemini 2.5 models are closed to new users). When Google retires it, set the `GEMINI_MODEL` repository variable to another model code from https://aistudio.google.com/docs/models; no code change. The key belongs to an AI Studio project without billing, so running out of quota stops requests rather than costing money.
 
 Logs: `enrichment.item_enriched` (method, model, tag count, duration), `enrichment.answer_quarantined`, `enrichment.model_quota_exhausted`, `enrichment.model_unavailable`, `enrichment.daily_limit_reached`, and `enrichment.run_finished` with the counts. The API key is never logged.
 

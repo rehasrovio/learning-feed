@@ -57,6 +57,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- The default Gemini model is `gemini-3.5-flash-lite` (LF-4): on the first live run `gemini-3.8-flash` hung or answered 503 for the free-tier key, while Flash-Lite answered in about a second.
 - Enrichment asks Gemini for the `low` thinking level instead of `minimal`, which `gemini-3.8-flash` refuses with HTTP 400 and which stopped the first live run (LF-4); the output limit is 2,048 tokens so the model's thinking fits.
 - Go-live hardening (LF-13): a pooled Neon connection no longer sends `statement_timeout`, which the pooler refuses; `migrate.yml` refuses to run from any branch but `main`; every response, including a 404 outside `/api`, carries a request id; the outbox no longer drops or wrongly warns about queued actions when the app remounts or storage fails once; a signed-in account that is not allowed sees its own screen with "Sign in with another account"; the batch build reads items without their raw payload; and the daily batch opens two and a half hours before the refresh time so a late hourly run still finishes an hour early.
 
