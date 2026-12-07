@@ -120,6 +120,21 @@ describe('Gemini summarizer', () => {
     expect(body['input']).toContain('Backpressure beat bigger queues.');
   });
 
+  it('asks for the low thinking level, which every Gemini 3 Flash model accepts', async () => {
+    // gemini-3.8-flash answers HTTP 400 to thinking_level "minimal" (first live run, 2026-12-05).
+    const server = fakeServer([{ fixture: 'interaction-completed.json', status: 200 }]);
+    const { summarizer } = summarizerWith(server);
+
+    await summarizer.summarize(request, signal);
+
+    const sentBody = server.calls[0]?.init?.body;
+    const body = JSON.parse(typeof sentBody === 'string' ? sentBody : '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(body['generation_config']).toMatchObject({ thinking_level: 'low' });
+  });
+
   it('returns an empty answer, with its status, when the model wrote nothing', async () => {
     const server = fakeServer([{ fixture: 'interaction-incomplete.json', status: 200 }]);
     const { summarizer } = summarizerWith(server);
