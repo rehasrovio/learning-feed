@@ -59,6 +59,8 @@ export interface ContentGenerationSummary {
 
 interface Candidate {
   readonly itemId: string;
+  /** The draft being regenerated, replaced in place; `null` for a first draft. */
+  readonly draftId: string | null;
   readonly type: ContentType;
   readonly request: DraftRequest;
   readonly sourceIds: readonly string[];
@@ -81,44 +83,77 @@ function sha256(text: string): string {
 
 /** Backlog items with no version yet, no reference still pending and one collected. */
 async function dueItems(db: Kysely<Database>) {
-  return db
-    .selectFrom('content_items as i')
-    .innerJoin('concepts as c', 'c.id', 'i.concept_id')
-    .select(['i.id', 'i.type', 'i.difficulty', 'c.subject', 'c.subtopic', 'c.name'])
-    .where('i.status', '=', 'draft')
-    .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom('content_versions as v')
-            .select('v.id')
-            .whereRef('v.content_item_id', '=', 'i.id'),
+  return (
+    db
+      .selectFrom('content_items as i')
+      .innerJoin('concepts as c', 'c.id', 'i.concept_id')
+      .leftJoin('content_versions as d', (join) =>
+        join.onRef('d.content_item_id', '=', 'i.id').on('d.version', 'is', null),
+      )
+      .select([
+        'i.id',
+        'i.type',
+        'i.difficulty',
+        'c.subject',
+        'c.subtopic',
+        'c.name',
+        'd.id as draft_id',
+        'd.regeneration_note',
+      ])
+      .where('i.status', '<>', 'archived')
+      // Never drafted, or an editor sent the draft back for regeneration (LF-41).
+      .where((eb) =>
+        eb.or([
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('content_versions as v')
+                .select('v.id')
+                .whereRef('v.content_item_id', '=', 'i.id'),
+            ),
+          ),
+          eb('d.review_state', '=', 'regeneration_requested'),
+        ]),
+      )
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('content_references as r')
+              .select('r.url')
+              .whereRef('r.content_item_id', '=', 'i.id')
+              .where('r.status', '=', 'pending'),
+          ),
         ),
-      ),
-    )
-    .where((eb) =>
-      eb.not(
+      )
+      .where((eb) =>
         eb.exists(
           eb
             .selectFrom('content_references as r')
             .select('r.url')
             .whereRef('r.content_item_id', '=', 'i.id')
-            .where('r.status', '=', 'pending'),
+            .where('r.status', '=', 'collected'),
         ),
-      ),
-    )
-    .where((eb) =>
-      eb.exists(
-        eb
-          .selectFrom('content_references as r')
-          .select('r.url')
-          .whereRef('r.content_item_id', '=', 'i.id')
-          .where('r.status', '=', 'collected'),
-      ),
-    )
-    .orderBy('i.created_at')
-    .limit(GENERATION_RUN_LIMIT)
-    .execute();
+      )
+      .orderBy('i.created_at')
+      .limit(GENERATION_RUN_LIMIT)
+      .execute()
+  );
+}
+
+/** The id of the latest regeneration request on a draft, or `null`. */
+async function latestRegenerationRequest(
+  db: Kysely<Database>,
+  draftId: string,
+): Promise<string | null> {
+  const review = await db
+    .selectFrom('content_reviews')
+    .select('id')
+    .where('content_version_id', '=', draftId)
+    .where('decision', '=', 'regenerate')
+    .orderBy('created_at', 'desc')
+    .executeTakeFirst();
+  return review?.id ?? null;
 }
 
 async function toCandidate(
@@ -139,6 +174,7 @@ async function toCandidate(
     subject: item.subject,
     subtopic: item.subtopic,
     concept: item.name,
+    editorNote: item.regeneration_note,
     sources: sources.map((source, index) => ({
       label: sourceLabel(index),
       title: source.title,
@@ -153,9 +189,13 @@ async function toCandidate(
     subtopic: item.subtopic,
     concept: item.name,
     sources: sources.map((source) => source.text_sha256),
+    // Each regeneration request is a new input, even with the same note as before.
+    regenerationRequest:
+      item.draft_id === null ? null : await latestRegenerationRequest(db, item.draft_id),
   };
   return {
     itemId: item.id,
+    draftId: item.draft_id,
     type: item.type,
     request,
     sourceIds: sources.map((source) => source.id),
@@ -300,17 +340,32 @@ async function generate(candidate: Candidate, context: RunContext): Promise<void
   }
 
   await db.transaction().execute(async (trx) => {
-    const versionId = newId();
-    await trx
-      .insertInto('content_versions')
-      .values({
-        id: versionId,
-        content_item_id: candidate.itemId,
-        document: JSON.stringify(draft.document),
-        claims: JSON.stringify(draft.claims),
-        read_time_minutes: documentReadTimeMinutes(draft.document),
-      })
-      .execute();
+    const text = {
+      document: JSON.stringify(draft.document),
+      claims: JSON.stringify(draft.claims),
+      read_time_minutes: documentReadTimeMinutes(draft.document),
+    };
+    let versionId: string;
+    if (candidate.draftId === null) {
+      versionId = newId();
+      await trx
+        .insertInto('content_versions')
+        .values({ id: versionId, content_item_id: candidate.itemId, ...text })
+        .execute();
+    } else {
+      // Regeneration replaces the draft's text in place, back in the review queue.
+      versionId = candidate.draftId;
+      await trx
+        .updateTable('content_versions')
+        .set({ ...text, review_state: 'awaiting_review', regeneration_note: null })
+        .where('id', '=', versionId)
+        .where('version', 'is', null)
+        .execute();
+      await trx
+        .deleteFrom('content_version_sources')
+        .where('content_version_id', '=', versionId)
+        .execute();
+    }
     await trx
       .insertInto('content_version_sources')
       .values(
@@ -329,6 +384,14 @@ async function generate(candidate: Candidate, context: RunContext): Promise<void
         report: JSON.stringify(report),
         checked_at: now(),
       })
+      .onConflict((conflict) =>
+        conflict.column('content_version_id').doUpdateSet({
+          checks_version: report.version,
+          outcome: report.outcome,
+          report: JSON.stringify(report),
+          checked_at: now(),
+        }),
+      )
       .execute();
     await trx
       .updateTable('generation_runs')

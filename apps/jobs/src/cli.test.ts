@@ -130,6 +130,8 @@ describe('jobs CLI', () => {
     });
 
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(24);
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(23);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(23);

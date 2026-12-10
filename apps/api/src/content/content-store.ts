@@ -314,7 +314,7 @@ export function createContentLibraryStore(db: Kysely<Database>): ContentLibraryS
         const next = (item.published_version ?? 0) + 1;
         await trx
           .updateTable('content_versions')
-          .set({ version: next, published_at: now })
+          .set({ version: next, published_at: now, review_state: null, regeneration_note: null })
           .where('id', '=', versionId)
           .execute();
         await trx

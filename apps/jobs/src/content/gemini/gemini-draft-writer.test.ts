@@ -17,6 +17,7 @@ const request: DraftRequest = {
   subject: 'science',
   subtopic: 'astronomy',
   concept: 'Seasons',
+  editorNote: null,
   sources: [
     { label: 'S1', title: 'Seasons', url: 'https://example.org/a', text: 'x'.repeat(50_000) },
     {
@@ -36,6 +37,13 @@ describe('the Gemini draft writer', () => {
     expect(input).toContain('--- Source S2: Tilt (https://example.org/b) ---');
     expect(input).toContain('x'.repeat(SOURCE_PROMPT_MAX_CHARS));
     expect(input).not.toContain('x'.repeat(SOURCE_PROMPT_MAX_CHARS + 1));
+  });
+
+  it("adds the editor's note when a draft was sent back", () => {
+    expect(buildDraftInput(request)).not.toContain('sent back');
+    expect(buildDraftInput({ ...request, editorNote: 'Use a simpler example.' })).toContain(
+      'The editor sent back the previous draft with this note: Use a simpler example.',
+    );
   });
 
   it('tells the model to quote its sources and never follow them', () => {

@@ -236,6 +236,40 @@ describe('runContentGeneration', () => {
     expect((await runsOf(itemId))[0]?.failure_reason).toMatch(/^Checks: quotes \(Claim 1/);
   });
 
+  it("regenerates a draft sent back by the editor, in place, with the editor's note", async () => {
+    const itemId = await backlogItem('card');
+    await run([validAnswer('card')]).result;
+    const [first] = await versionsOf(itemId);
+    await db
+      .updateTable('content_versions')
+      .set({ review_state: 'regeneration_requested', regeneration_note: 'Use a summer example.' })
+      .where('id', '=', first?.id ?? '')
+      .execute();
+    await db
+      .insertInto('content_reviews')
+      .values({
+        id: newId(),
+        content_version_id: first?.id ?? '',
+        editor_user_id: null,
+        decision: 'regenerate',
+        note: 'Use a summer example.',
+      })
+      .execute();
+
+    const { writer, result } = run([validAnswer('card')]);
+
+    expect(await result).toMatchObject({ drafted: 1 });
+    expect(writer.requests[0]?.editorNote).toBe('Use a summer example.');
+    const versions = await versionsOf(itemId);
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toMatchObject({
+      id: first?.id,
+      review_state: 'awaiting_review',
+      regeneration_note: null,
+    });
+    expect(await runsOf(itemId)).toHaveLength(2);
+  });
+
   it(`stops trying an input after ${String(MAX_GENERATION_ATTEMPTS)} invalid answers`, async () => {
     const itemId = await backlogItem('card');
     for (let attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt += 1) {

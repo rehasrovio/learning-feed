@@ -7,6 +7,7 @@ import { userRolesAndAudit } from './20261210130000_user_roles_and_audit.js';
 import { contentReferences } from './20261210140000_content_references.js';
 import { generationRunAttempts } from './20261210150000_generation_run_attempts.js';
 import { contentVersionChecks } from './20261210160000_content_version_checks.js';
+import { draftReviewState } from './20261210170000_draft_review_state.js';
 
 /**
  * Every migration, keyed by its name: the UTC time it was written (`YYYYMMDDHHMMSS`) and
@@ -24,4 +25,5 @@ export const migrations: Readonly<Record<string, Migration>> = {
   '20261210140000_content_references': contentReferences,
   '20261210150000_generation_run_attempts': generationRunAttempts,
   '20261210160000_content_version_checks': contentVersionChecks,
+  '20261210170000_draft_review_state': draftReviewState,
 };
