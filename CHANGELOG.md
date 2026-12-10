@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Product direction recorded (LF-18): Learning Feed becomes a knowledge platform built on its own reviewed cards and lessons ([decision 0003](docs/decisions/0003-own-content-knowledge-platform.md)), with one shared, versioned content library whose items reach each user as an `items` row ([decision 0004](docs/decisions/0004-content-library-data-model.md)). README and AGENTS.md product sections updated.
 - Batch settings saved on the server (LF-12): `GET` and `PATCH /v1/settings` for batch size, refresh time and time zone; Onboarding saves the batch size and the device's time zone, and the Sources screen has a "Your daily batch" form. Before this the server built every batch with 10 cards at 07:00 UTC.
 - Nx workspace on npm workspaces with `apps/web`, `apps/api` and `libs/shared`, strict TypeScript, ESLint with module boundaries, Prettier and Vitest.
 - API liveness endpoint `GET /health`, with its response schema shared through `libs/shared`.
