@@ -5,6 +5,7 @@ import { dailyBatches } from './20261204200000_daily_batches.js';
 import { contentLibrary } from './20261210120000_content_library.js';
 import { userRolesAndAudit } from './20261210130000_user_roles_and_audit.js';
 import { contentReferences } from './20261210140000_content_references.js';
+import { generationRunAttempts } from './20261210150000_generation_run_attempts.js';
 
 /**
  * Every migration, keyed by its name: the UTC time it was written (`YYYYMMDDHHMMSS`) and
@@ -20,4 +21,5 @@ export const migrations: Readonly<Record<string, Migration>> = {
   '20261210120000_content_library': contentLibrary,
   '20261210130000_user_roles_and_audit': userRolesAndAudit,
   '20261210140000_content_references': contentReferences,
+  '20261210150000_generation_run_attempts': generationRunAttempts,
 };

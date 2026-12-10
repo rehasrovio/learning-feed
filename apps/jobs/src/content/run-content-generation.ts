@@ -1,0 +1,308 @@
+import { isUniqueViolation, newId, type Database } from '@learning-feed/db';
+import { documentReadTimeMinutes, type ContentType } from '@learning-feed/shared';
+import { createHash } from 'node:crypto';
+import type { Kysely } from 'kysely';
+import { mapWithConcurrency } from '../common/map-with-concurrency.js';
+import { SummarizerError } from '../enrichment/summarizer.js';
+import type { Logger } from '../observability/logger.js';
+import { parseDraftAnswer } from './draft-answer.js';
+import { sourceLabel, type DraftRequest, type DraftWriter } from './draft-writer.js';
+
+/**
+ * The generate-content job (LF-39): for each backlog item whose references are all
+ * settled and at least one collected, asks the model for a draft and saves it as a draft
+ * version, never published. Each attempt is a `generation_runs` row, unique per item,
+ * prompt version and input hash:
+ *
+ * - a succeeded run for the same input is never repeated;
+ * - an invalid answer is quarantined with the reason and the item stays in the backlog;
+ * - a timeout or outage marks the run failed; both are tried again on later runs, up to
+ *   `MAX_GENERATION_ATTEMPTS` for the same input.
+ */
+
+/** Items drafted at once. The client paces requests anyway; two keeps a run short. */
+export const GENERATION_CONCURRENCY = 2;
+/** Most items drafted in one run, so a run stays well inside the job's time limit. */
+export const GENERATION_RUN_LIMIT = 10;
+/** Tries for one input before the item is left for an editor to look at. */
+export const MAX_GENERATION_ATTEMPTS = 3;
+
+const ONE_RUN_PER_INPUT = 'generation_runs_input_unique';
+const FAILURE_REASON_MAX_CHARS = 500;
+
+export interface ContentGenerationDependencies {
+  readonly db: Kysely<Database>;
+  readonly writer: DraftWriter;
+  readonly logger: Logger;
+  readonly now?: () => Date;
+  readonly signal?: AbortSignal;
+}
+
+export interface ContentGenerationSummary {
+  readonly drafted: number;
+  readonly quarantined: number;
+  readonly failed: number;
+  /** Items passed over: already drafted for this input, or out of attempts. */
+  readonly skipped: number;
+  /** Why the model stopped being asked, or `null` when it never did. */
+  readonly modelStopped: 'quota_exhausted' | 'unavailable' | null;
+  readonly cancelled: boolean;
+}
+
+interface Candidate {
+  readonly itemId: string;
+  readonly type: ContentType;
+  readonly request: DraftRequest;
+  readonly sourceIds: readonly string[];
+  readonly inputSha256: string;
+}
+
+interface RunContext extends Required<ContentGenerationDependencies> {
+  readonly state: {
+    drafted: number;
+    quarantined: number;
+    failed: number;
+    skipped: number;
+    modelStopped: ContentGenerationSummary['modelStopped'];
+  };
+}
+
+function sha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+/** Backlog items with no version yet, no reference still pending and one collected. */
+async function dueItems(db: Kysely<Database>) {
+  return db
+    .selectFrom('content_items as i')
+    .innerJoin('concepts as c', 'c.id', 'i.concept_id')
+    .select(['i.id', 'i.type', 'i.difficulty', 'c.subject', 'c.subtopic', 'c.name'])
+    .where('i.status', '=', 'draft')
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('content_versions as v')
+            .select('v.id')
+            .whereRef('v.content_item_id', '=', 'i.id'),
+        ),
+      ),
+    )
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('content_references as r')
+            .select('r.url')
+            .whereRef('r.content_item_id', '=', 'i.id')
+            .where('r.status', '=', 'pending'),
+        ),
+      ),
+    )
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('content_references as r')
+          .select('r.url')
+          .whereRef('r.content_item_id', '=', 'i.id')
+          .where('r.status', '=', 'collected'),
+      ),
+    )
+    .orderBy('i.created_at')
+    .limit(GENERATION_RUN_LIMIT)
+    .execute();
+}
+
+async function toCandidate(
+  db: Kysely<Database>,
+  item: Awaited<ReturnType<typeof dueItems>>[number],
+): Promise<Candidate> {
+  const sources = await db
+    .selectFrom('content_references as r')
+    .innerJoin('content_sources as s', 's.id', 'r.content_source_id')
+    .select(['s.id', 's.title', 's.url', 's.extracted_text', 's.text_sha256'])
+    .where('r.content_item_id', '=', item.id)
+    .where('r.status', '=', 'collected')
+    .orderBy('r.position')
+    .execute();
+  const request: DraftRequest = {
+    type: item.type,
+    difficulty: item.difficulty,
+    subject: item.subject,
+    subtopic: item.subtopic,
+    concept: item.name,
+    sources: sources.map((source, index) => ({
+      label: sourceLabel(index),
+      title: source.title,
+      url: source.url,
+      text: source.extracted_text,
+    })),
+  };
+  const input = {
+    type: item.type,
+    difficulty: item.difficulty,
+    subject: item.subject,
+    subtopic: item.subtopic,
+    concept: item.name,
+    sources: sources.map((source) => source.text_sha256),
+  };
+  return {
+    itemId: item.id,
+    type: item.type,
+    request,
+    sourceIds: sources.map((source) => source.id),
+    inputSha256: sha256(JSON.stringify(input)),
+  };
+}
+
+/**
+ * Claims the run for this input: inserts it, or restarts a failed or quarantined one
+ * with tries left. Returns its id, or `null` when the item is to be passed over.
+ */
+async function startRun(candidate: Candidate, context: RunContext): Promise<string | null> {
+  const { db, writer, now } = context;
+  const existing = await db
+    .selectFrom('generation_runs')
+    .select(['id', 'status', 'attempts'])
+    .where('content_item_id', '=', candidate.itemId)
+    .where('prompt_version', '=', writer.promptVersion)
+    .where('input_sha256', '=', candidate.inputSha256)
+    .executeTakeFirst();
+  if (existing === undefined) {
+    const id = newId();
+    try {
+      await db
+        .insertInto('generation_runs')
+        .values({
+          id,
+          content_item_id: candidate.itemId,
+          model: writer.model,
+          prompt_version: writer.promptVersion,
+          input_sha256: candidate.inputSha256,
+          status: 'running',
+          started_at: now(),
+        })
+        .execute();
+    } catch (error) {
+      // Another run claimed the same input a moment ago; it does the work.
+      if (isUniqueViolation(error, ONE_RUN_PER_INPUT)) return null;
+      throw error;
+    }
+    return id;
+  }
+  if (existing.status === 'succeeded' || existing.attempts >= MAX_GENERATION_ATTEMPTS) return null;
+  const restarted = await db
+    .updateTable('generation_runs')
+    .set({
+      status: 'running',
+      model: writer.model,
+      attempts: existing.attempts + 1,
+      failure_reason: null,
+      content_version_id: null,
+      started_at: now(),
+      finished_at: null,
+    })
+    .where('id', '=', existing.id)
+    // Only if nobody restarted it since it was read (optimistic concurrency).
+    .where('attempts', '=', existing.attempts)
+    .executeTakeFirst();
+  return restarted.numUpdatedRows === 1n ? existing.id : null;
+}
+
+async function finishRun(
+  db: Kysely<Database>,
+  runId: string,
+  status: 'failed' | 'quarantined',
+  reason: string,
+  at: Date,
+): Promise<void> {
+  await db
+    .updateTable('generation_runs')
+    .set({ status, failure_reason: reason.slice(0, FAILURE_REASON_MAX_CHARS), finished_at: at })
+    .where('id', '=', runId)
+    .execute();
+}
+
+async function generate(candidate: Candidate, context: RunContext): Promise<void> {
+  const { db, writer, logger, now, signal, state } = context;
+  if (signal.aborted || state.modelStopped !== null) return;
+  const runId = await startRun(candidate, context);
+  if (runId === null) {
+    state.skipped += 1;
+    return;
+  }
+  const fields = { contentItemId: candidate.itemId, generationRunId: runId };
+
+  let answer;
+  try {
+    answer = await writer.write(candidate.request, signal);
+  } catch (error) {
+    if (!(error instanceof SummarizerError)) throw error;
+    await finishRun(db, runId, 'failed', `${error.failure}: ${error.message}`, now());
+    state.failed += 1;
+    logger.log('warn', 'content.generation_failed', { ...fields, failure: error.failure });
+    if (error.failure === 'misconfigured') throw error;
+    if (error.failure !== 'cancelled') state.modelStopped = error.failure;
+    return;
+  }
+
+  const draft = parseDraftAnswer(candidate.type, answer, candidate.sourceIds);
+  if (!draft.ok) {
+    await finishRun(db, runId, 'quarantined', draft.reason, now());
+    state.quarantined += 1;
+    logger.log('warn', 'content.draft_quarantined', { ...fields, reason: draft.reason });
+    return;
+  }
+
+  await db.transaction().execute(async (trx) => {
+    const versionId = newId();
+    await trx
+      .insertInto('content_versions')
+      .values({
+        id: versionId,
+        content_item_id: candidate.itemId,
+        document: JSON.stringify(draft.document),
+        claims: JSON.stringify(draft.claims),
+        read_time_minutes: documentReadTimeMinutes(draft.document),
+      })
+      .execute();
+    await trx
+      .insertInto('content_version_sources')
+      .values(
+        candidate.sourceIds.map((sourceId) => ({
+          content_version_id: versionId,
+          content_source_id: sourceId,
+        })),
+      )
+      .execute();
+    await trx
+      .updateTable('generation_runs')
+      .set({ status: 'succeeded', content_version_id: versionId, finished_at: now() })
+      .where('id', '=', runId)
+      .execute();
+  });
+  state.drafted += 1;
+  logger.log('info', 'content.drafted', { ...fields, claims: draft.claims.length });
+}
+
+export async function runContentGeneration(
+  dependencies: ContentGenerationDependencies,
+): Promise<ContentGenerationSummary> {
+  const context: RunContext = {
+    now: () => new Date(),
+    signal: new AbortController().signal,
+    ...dependencies,
+    state: { drafted: 0, quarantined: 0, failed: 0, skipped: 0, modelStopped: null },
+  };
+  const { db, logger, signal, state } = context;
+
+  const items = await dueItems(db);
+  const candidates = await Promise.all(items.map((item) => toCandidate(db, item)));
+  await mapWithConcurrency(candidates, GENERATION_CONCURRENCY, (candidate) =>
+    generate(candidate, context),
+  );
+
+  const summary: ContentGenerationSummary = { ...state, cancelled: signal.aborted };
+  logger.log('info', 'content.generation_finished', { ...summary, due: items.length });
+  return summary;
+}

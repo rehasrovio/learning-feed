@@ -10,8 +10,12 @@ import {
   ConfigError,
   loadConfig,
   loadEnrichmentConfig,
+  loadGenerationConfig,
   type EnrichmentConfig,
+  type GenerationConfig,
 } from './config/config.js';
+import type { DraftWriter } from './content/draft-writer.js';
+import { runContentGeneration } from './content/run-content-generation.js';
 import { runBatchBuild } from './batches/run-batch-build.js';
 import { runSourceCollection } from './content/run-source-collection.js';
 import type { HttpClient } from './http/http-client.js';
@@ -29,6 +33,7 @@ export const COMMANDS = [
   'enrich',
   'build-batch',
   'collect-sources',
+  'generate-content',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -46,6 +51,8 @@ export interface CliDependencies {
   readonly createHttpClient: () => HttpClient;
   /** Builds the summarizer for `enrich`; production talks to Gemini, tests use a fake. */
   readonly createSummarizer: (config: EnrichmentConfig) => Summarizer;
+  /** Builds the draft writer for `generate-content`; production talks to Gemini. */
+  readonly createDraftWriter: (config: GenerationConfig) => DraftWriter;
   /** Aborted when the process is asked to stop (SIGTERM, SIGINT). */
   readonly signal: AbortSignal;
   /** The current time for `build-batch`; tests pass a fixed clock. */
@@ -67,7 +74,7 @@ async function runCommand(
   command: Command,
   db: Kysely<Database>,
   dependencies: CliDependencies,
-  enrichmentConfig: EnrichmentConfig | null,
+  { enrichment: enrichmentConfig, generation: generationConfig }: CommandConfig,
 ): Promise<ExitCode> {
   switch (command) {
     case 'migrate':
@@ -128,33 +135,59 @@ async function runCommand(
         summary.failed > 0 && summary.collected === 0 && summary.reused === 0;
       return summary.cancelled || everyReferenceFailed ? EXIT_CODES.failure : EXIT_CODES.success;
     }
+    case 'generate-content': {
+      if (generationConfig === null) {
+        // runCli loads it for `generate-content` before opening the database.
+        throw new ConfigError(['GEMINI_API_KEY: not loaded']);
+      }
+      // A used-up quota or an outage leaves the rest for the next run; a refused request
+      // (bad key, unknown model) throws and fails it.
+      const summary = await runContentGeneration({
+        db,
+        writer: dependencies.createDraftWriter(generationConfig),
+        logger: dependencies.logger,
+        signal: dependencies.signal,
+        ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
+      });
+      return summary.cancelled ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
   }
 }
 
-/** Loads the configuration a command needs; `enrichment` is `null` unless it is `enrich`. */
-function loadCommandConfig(
-  command: Command,
-  environment: CliDependencies['environment'],
-): { databaseUrl: string; enrichment: EnrichmentConfig | null } {
-  const issues: string[] = [];
-  let databaseUrl = '';
-  let enrichment: EnrichmentConfig | null = null;
+interface CommandConfig {
+  readonly databaseUrl: string;
+  /** Loaded for `enrich` only. */
+  readonly enrichment: EnrichmentConfig | null;
+  /** Loaded for `generate-content` only. */
+  readonly generation: GenerationConfig | null;
+}
+
+/** Runs `load`, adding its issues to `issues` instead of throwing; `null` on failure. */
+function collectIssues<T>(issues: string[], load: () => T): T | null {
   try {
-    databaseUrl = loadConfig(environment).databaseUrl;
+    return load();
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     issues.push(...error.issues);
+    return null;
   }
-  if (command === 'enrich') {
-    try {
-      enrichment = loadEnrichmentConfig(environment);
-    } catch (error) {
-      if (!(error instanceof ConfigError)) throw error;
-      issues.push(...error.issues);
-    }
-  }
-  if (issues.length > 0) throw new ConfigError(issues);
-  return { databaseUrl, enrichment };
+}
+
+/** Loads the configuration a command needs, reporting every problem at once. */
+function loadCommandConfig(
+  command: Command,
+  environment: CliDependencies['environment'],
+): CommandConfig {
+  const issues: string[] = [];
+  const jobs = collectIssues(issues, () => loadConfig(environment));
+  const enrichment =
+    command === 'enrich' ? collectIssues(issues, () => loadEnrichmentConfig(environment)) : null;
+  const generation =
+    command === 'generate-content'
+      ? collectIssues(issues, () => loadGenerationConfig(environment))
+      : null;
+  if (issues.length > 0 || jobs === null) throw new ConfigError(issues);
+  return { databaseUrl: jobs.databaseUrl, enrichment, generation };
 }
 
 /**
@@ -184,7 +217,7 @@ export async function runCli(
   const db = dependencies.openDatabase(config.databaseUrl);
   try {
     logger.log('info', 'jobs.started', { command });
-    return await runCommand(command, db, dependencies, config.enrichment);
+    return await runCommand(command, db, dependencies, config);
   } catch (error) {
     logger.log('error', 'jobs.failed', {
       command,
