@@ -294,8 +294,11 @@ describe('runContentGeneration', () => {
     expect(await result).toMatchObject({ failed: 2, modelStopped: 'unavailable' });
     expect(writer.requests).toHaveLength(GENERATION_CONCURRENCY);
     const runs = await Promise.all(items.map((itemId) => runsOf(itemId)));
-    expect(runs.map((itemRuns) => itemRuns[0]?.status)).toEqual(['failed', 'failed', undefined]);
-    expect(runs[0]?.[0]?.failure_reason).toMatch(/^unavailable: /);
+    const statuses = runs.map((itemRuns) => itemRuns[0]?.status ?? 'never asked');
+    expect(statuses.sort()).toEqual(['failed', 'failed', 'never asked']);
+    for (const itemRuns of runs.filter((list) => list.length > 0)) {
+      expect(itemRuns[0]?.failure_reason).toMatch(/^unavailable: /);
+    }
   });
 
   it('fails the run when the request is refused (a bad key)', async () => {
