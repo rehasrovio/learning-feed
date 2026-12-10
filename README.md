@@ -26,19 +26,20 @@ npm run check          # lint, typecheck, test and build every project
 
 ## Commands
 
-| Task                                       | Command                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------- |
-| Run the web app locally                    | `npx nx dev @learning-feed/web`                                     |
-| Lint / typecheck / test / build everything | `npm run lint` · `npm run typecheck` · `npm test` · `npm run build` |
-| End-to-end journeys (Playwright)           | `npm run e2e` (first time: `npx playwright install chromium`)       |
-| Only what a branch changed                 | `npm run affected`                                                  |
-| Format / check formatting                  | `npm run format` · `npm run format:check`                           |
-| Scan for secrets                           | `npm run secrets:check`                                             |
-| Apply / revert the latest migration (Neon) | `npm run db:migrate` · `npm run db:migrate:down`                    |
-| Fetch every active source once (Neon)      | `npm run ingest`                                                    |
-| Summarise and tag new items once (Neon)    | `npm run enrich`                                                    |
-| Build every due daily batch once (Neon)    | `npm run build-batch`                                               |
-| Build the Vercel deployment locally        | `npm run vercel-build` (writes `.vercel/output`)                    |
+| Task                                       | Command                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------- |
+| Run the web app locally                    | `npx nx dev @learning-feed/web`                                                  |
+| Lint / typecheck / test / build everything | `npm run lint` · `npm run typecheck` · `npm test` · `npm run build`              |
+| End-to-end journeys (Playwright)           | `npm run e2e` (first time: `npx playwright install chromium`)                    |
+| Only what a branch changed                 | `npm run affected`                                                               |
+| Format / check formatting                  | `npm run format` · `npm run format:check`                                        |
+| Scan for secrets                           | `npm run secrets:check`                                                          |
+| Apply / revert the latest migration (Neon) | `npm run db:migrate` · `npm run db:migrate:down`                                 |
+| Fetch every active source once (Neon)      | `npm run ingest`                                                                 |
+| Summarise and tag new items once (Neon)    | `npm run enrich`                                                                 |
+| Build every due daily batch once (Neon)    | `npm run build-batch`                                                            |
+| Collect backlog reference pages (Neon)     | `npm run collect-sources` (reads each pending reference URL and stores its text) |
+| Build the Vercel deployment locally        | `npm run vercel-build` (writes `.vercel/output`)                                 |
 
 Nx caches results, so a second run of an unchanged project is instant.
 

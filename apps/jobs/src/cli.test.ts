@@ -72,6 +72,12 @@ describe('jobs CLI', () => {
             resolveHost: resolveToPublicAddress,
           }),
         ),
+      createHttpClient: () =>
+        createHttpClient({
+          fetch: recordedFetch({}).fetch,
+          sleep: () => Promise.resolve(),
+          resolveHost: resolveToPublicAddress,
+        }),
       createSummarizer: () => fakeSummarizer([answer('A short summary.', ['queues'])]),
       signal: new AbortController().signal,
       ...overrides,
@@ -111,7 +117,7 @@ describe('jobs CLI', () => {
 
   it('migrates up, does nothing on a rerun, and migrates back down', async () => {
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
-    expect(await tableCount()).toBe(22);
+    expect(await tableCount()).toBe(23);
     expect(openedUrls).toEqual([DATABASE_URL]);
 
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
@@ -121,6 +127,8 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(22);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(21);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);

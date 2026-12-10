@@ -36,9 +36,11 @@ import { createInteractionsService } from './interactions/interactions-service.j
 import { createInteractionsStore } from './interactions/interactions-store.js';
 import { todayRoutes } from './today/today-routes.js';
 import { currentUserRoutes } from './users/current-user-route.js';
-import { requireEditor } from './users/require-editor.js';
 import { createContentReaderStore } from './content/content-reader-store.js';
 import { contentRoutes } from './content/content-routes.js';
+import { createAuditStore } from './audit/audit-store.js';
+import { createBacklogStore } from './content/backlog-store.js';
+import { studioRoutes } from './content/studio-routes.js';
 import { createTodayService } from './today/today-service.js';
 import { createTodayStore } from './today/today-store.js';
 
@@ -193,16 +195,6 @@ function withBodyLimit(maxBytes: number, routes: Hono<UserEnv>): Hono<UserEnv> {
 }
 
 /**
- * The Content Studio (editors only, decision 0004). Its review routes arrive with LF-41;
- * the guard is in place first so no studio route can ever be mounted without it.
- */
-function studioRoutes(): Hono<UserEnv> {
-  const studio = new Hono<UserEnv>();
-  studio.use(requireEditor());
-  return studio;
-}
-
-/**
  * The versioned data routes. Each request's session is resolved to the caller's `users`
  * row, whose id scopes every query below, and each feature has a body size limit.
  */
@@ -212,7 +204,18 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
   const clock = now ?? (() => new Date());
 
   v1.route('/me', currentUserRoutes());
-  v1.route('/studio', studioRoutes());
+  v1.route(
+    '/studio',
+    withBodyLimit(
+      REQUEST_BODY_MAX_BYTES,
+      studioRoutes({
+        backlog: createBacklogStore(db),
+        audit: createAuditStore(db),
+        logger,
+        now: clock,
+      }),
+    ),
+  );
   v1.route(
     '/content',
     withBodyLimit(REQUEST_BODY_MAX_BYTES, contentRoutes({ content: createContentReaderStore(db) })),

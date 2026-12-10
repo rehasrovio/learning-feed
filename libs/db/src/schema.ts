@@ -349,6 +349,31 @@ export interface AuditEventsTable {
   occurred_at: Timestamp;
 }
 
+/** Why collecting a reference failed (`content_references.failure_reason`). */
+export type ReferenceFailureReason =
+  | 'timeout'
+  | 'network'
+  | 'http_status'
+  | 'too_large'
+  | 'not_html'
+  | 'too_little_text'
+  | 'cancelled'
+  | 'unexpected';
+
+/** A reference URL an editor gave for an item, and how collecting it went (LF-38). */
+export interface ContentReferencesTable {
+  content_item_id: string;
+  url: string;
+  /** The editor's order, 1 to 5. */
+  position: number;
+  status: Defaulted<'pending' | 'collected' | 'failed'>;
+  content_source_id: string | null;
+  failure_reason: ReferenceFailureReason | null;
+  attempts: Defaulted<number>;
+  last_attempt_at: Date | null;
+  created_at: DefaultedTimestamp;
+}
+
 export interface Database {
   users: UsersTable;
   topics: TopicsTable;
@@ -372,6 +397,7 @@ export interface Database {
   content_reviews: ContentReviewsTable;
   generation_runs: GenerationRunsTable;
   audit_events: AuditEventsTable;
+  content_references: ContentReferencesTable;
 }
 
 export type UserRow = Selectable<UsersTable>;

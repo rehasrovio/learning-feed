@@ -23,6 +23,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
   logger: stdoutLogger,
   openDatabase: createPostgresDatabase,
   createFetchers: () => createFetchers(createHttpClient()),
+  createHttpClient: () => createHttpClient(),
   createSummarizer: (config) =>
     createGeminiSummarizer({ apiKey: config.geminiApiKey, model: config.geminiModel }),
   signal: shutdown.signal,

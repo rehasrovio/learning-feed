@@ -9,6 +9,7 @@ const CONTENT_LIBRARY_TABLES = [
   'audit_events',
   'concepts',
   'content_items',
+  'content_references',
   'content_relationships',
   'content_reviews',
   'content_sources',
@@ -89,6 +90,7 @@ describe('migrations', () => {
       { migrationName: '20261204200000_daily_batches', direction: 'Up' },
       { migrationName: '20261210120000_content_library', direction: 'Up' },
       { migrationName: '20261210130000_user_roles_and_audit', direction: 'Up' },
+      { migrationName: '20261210140000_content_references', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
   });
@@ -104,10 +106,19 @@ describe('migrations', () => {
     db = await createTestDatabase();
 
     expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261210140000_content_references', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(
+      APPLICATION_TABLES.filter((table) => table !== 'content_references'),
+    );
+
+    expect(await migrateDown(db)).toEqual([
       { migrationName: '20261210130000_user_roles_and_audit', direction: 'Down' },
     ]);
     expect(await tableNames(db)).toEqual(
-      APPLICATION_TABLES.filter((table) => table !== 'audit_events'),
+      APPLICATION_TABLES.filter(
+        (table) => table !== 'audit_events' && table !== 'content_references',
+      ),
     );
     expect(await userColumns(db)).not.toContain('role');
 

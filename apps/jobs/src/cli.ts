@@ -13,6 +13,8 @@ import {
   type EnrichmentConfig,
 } from './config/config.js';
 import { runBatchBuild } from './batches/run-batch-build.js';
+import { runSourceCollection } from './content/run-source-collection.js';
+import type { HttpClient } from './http/http-client.js';
 import { runEnrichment } from './enrichment/run-enrichment.js';
 import type { Summarizer } from './enrichment/summarizer.js';
 import type { Fetchers } from './ingestion/fetchers/fetcher.js';
@@ -20,7 +22,14 @@ import { runIngestion } from './ingestion/run-ingestion.js';
 import type { Logger } from './observability/logger.js';
 
 /** What the jobs CLI can do: `node apps/jobs/dist/main.js <command>`. */
-export const COMMANDS = ['migrate', 'migrate:down', 'ingest', 'enrich', 'build-batch'] as const;
+export const COMMANDS = [
+  'migrate',
+  'migrate:down',
+  'ingest',
+  'enrich',
+  'build-batch',
+  'collect-sources',
+] as const;
 export type Command = (typeof COMMANDS)[number];
 
 /** Process exit codes. A failed run turns the GitHub Actions job red. */
@@ -33,6 +42,8 @@ export interface CliDependencies {
   /** Opens the database; production connects to Neon, tests to PGlite. */
   readonly openDatabase: (databaseUrl: string) => Kysely<Database>;
   readonly createFetchers: () => Fetchers;
+  /** The guarded HTTP client `collect-sources` reads reference pages with. */
+  readonly createHttpClient: () => HttpClient;
   /** Builds the summarizer for `enrich`; production talks to Gemini, tests use a fake. */
   readonly createSummarizer: (config: EnrichmentConfig) => Summarizer;
   /** Aborted when the process is asked to stop (SIGTERM, SIGINT). */
@@ -102,6 +113,20 @@ async function runCommand(
         ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
       });
       return summary.cancelled || summary.failed > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
+    case 'collect-sources': {
+      // A broken reference is normal and recorded for the editor; only a cancelled run,
+      // or one where every reference failed, is marked failed.
+      const summary = await runSourceCollection({
+        db,
+        http: dependencies.createHttpClient(),
+        logger: dependencies.logger,
+        signal: dependencies.signal,
+        ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
+      });
+      const everyReferenceFailed =
+        summary.failed > 0 && summary.collected === 0 && summary.reused === 0;
+      return summary.cancelled || everyReferenceFailed ? EXIT_CODES.failure : EXIT_CODES.success;
     }
   }
 }
