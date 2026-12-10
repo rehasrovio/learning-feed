@@ -27,3 +27,4 @@ export * from './content/content.js';
 export * from './users/role.js';
 export * from './content/content-api.js';
 export * from './content/studio-api.js';
+export * from './content/quality.js';

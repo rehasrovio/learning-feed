@@ -10,6 +10,7 @@ const CONTENT_LIBRARY_TABLES = [
   'concepts',
   'content_items',
   'content_references',
+  'content_version_checks',
   'content_relationships',
   'content_reviews',
   'content_sources',
@@ -92,6 +93,7 @@ describe('migrations', () => {
       { migrationName: '20261210130000_user_roles_and_audit', direction: 'Up' },
       { migrationName: '20261210140000_content_references', direction: 'Up' },
       { migrationName: '20261210150000_generation_run_attempts', direction: 'Up' },
+      { migrationName: '20261210160000_content_version_checks', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
   });
@@ -107,15 +109,23 @@ describe('migrations', () => {
     db = await createTestDatabase();
 
     expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261210160000_content_version_checks', direction: 'Down' },
+    ]);
+    const beforeChecks = APPLICATION_TABLES.filter((table) => table !== 'content_version_checks');
+    expect(await tableNames(db)).toEqual(beforeChecks);
+
+    expect(await migrateDown(db)).toEqual([
       { migrationName: '20261210150000_generation_run_attempts', direction: 'Down' },
     ]);
-    expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
+    expect(await tableNames(db)).toEqual(beforeChecks);
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261210140000_content_references', direction: 'Down' },
     ]);
     expect(await tableNames(db)).toEqual(
-      APPLICATION_TABLES.filter((table) => table !== 'content_references'),
+      APPLICATION_TABLES.filter(
+        (table) => table !== 'content_references' && table !== 'content_version_checks',
+      ),
     );
 
     expect(await migrateDown(db)).toEqual([
@@ -123,7 +133,10 @@ describe('migrations', () => {
     ]);
     expect(await tableNames(db)).toEqual(
       APPLICATION_TABLES.filter(
-        (table) => table !== 'audit_events' && table !== 'content_references',
+        (table) =>
+          table !== 'audit_events' &&
+          table !== 'content_references' &&
+          table !== 'content_version_checks',
       ),
     );
     expect(await userColumns(db)).not.toContain('role');

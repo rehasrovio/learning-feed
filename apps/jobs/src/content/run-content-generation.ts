@@ -1,7 +1,12 @@
 import { isUniqueViolation, newId, type Database } from '@learning-feed/db';
-import { documentReadTimeMinutes, type ContentType } from '@learning-feed/shared';
+import {
+  checkDraft,
+  documentReadTimeMinutes,
+  type ContentType,
+  type ExistingContent,
+} from '@learning-feed/shared';
 import { createHash } from 'node:crypto';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { mapWithConcurrency } from '../common/map-with-concurrency.js';
 import { SummarizerError } from '../enrichment/summarizer.js';
 import type { Logger } from '../observability/logger.js';
@@ -15,6 +20,9 @@ import { sourceLabel, type DraftRequest, type DraftWriter } from './draft-writer
  * prompt version and input hash:
  *
  * - a succeeded run for the same input is never repeated;
+ * - a draft that fails a blocking automated check (LF-40) is quarantined like an invalid
+ *   answer and goes back for regeneration, never to review; one that passes is saved
+ *   with its check report;
  * - an invalid answer is quarantined with the reason and the item stays in the backlog;
  * - a timeout or outage marks the run failed; both are tried again on later runs, up to
  *   `MAX_GENERATION_ATTEMPTS` for the same input.
@@ -209,6 +217,20 @@ async function startRun(candidate: Candidate, context: RunContext): Promise<stri
   return restarted.numUpdatedRows === 1n ? existing.id : null;
 }
 
+/** Titles and concepts of every other item's draft or published version, archived excluded. */
+async function existingContent(db: Kysely<Database>, itemId: string): Promise<ExistingContent[]> {
+  const rows = await db
+    .selectFrom('content_versions as v')
+    .innerJoin('content_items as i', 'i.id', 'v.content_item_id')
+    .innerJoin('concepts as c', 'c.id', 'i.concept_id')
+    // Only the title is read from each document, not whole lessons.
+    .select([sql<string>`v.document->>'title'`.as('title'), 'c.name'])
+    .where('i.id', '<>', itemId)
+    .where('i.status', '<>', 'archived')
+    .execute();
+  return rows.map((row) => ({ title: row.title, concept: row.name }));
+}
+
 async function finishRun(
   db: Kysely<Database>,
   runId: string,
@@ -254,6 +276,29 @@ async function generate(candidate: Candidate, context: RunContext): Promise<void
     return;
   }
 
+  const report = checkDraft({
+    document: draft.document,
+    claims: draft.claims,
+    concept: candidate.request.concept,
+    difficulty: candidate.request.difficulty,
+    sources: candidate.request.sources.map((source, index) => ({
+      id: candidate.sourceIds[index] ?? source.label,
+      text: source.text,
+    })),
+    existing: await existingContent(db, candidate.itemId),
+  });
+  if (report.outcome === 'blocked') {
+    // Back for regeneration on a later run, never to review.
+    const reason = `Checks: ${report.results
+      .filter((check) => check.severity === 'blocking' && !check.passed)
+      .map((check) => `${check.name} (${check.detail})`)
+      .join('; ')}`;
+    await finishRun(db, runId, 'quarantined', reason, now());
+    state.quarantined += 1;
+    logger.log('warn', 'content.draft_blocked', { ...fields, reason });
+    return;
+  }
+
   await db.transaction().execute(async (trx) => {
     const versionId = newId();
     await trx
@@ -274,6 +319,16 @@ async function generate(candidate: Candidate, context: RunContext): Promise<void
           content_source_id: sourceId,
         })),
       )
+      .execute();
+    await trx
+      .insertInto('content_version_checks')
+      .values({
+        content_version_id: versionId,
+        checks_version: report.version,
+        outcome: report.outcome,
+        report: JSON.stringify(report),
+        checked_at: now(),
+      })
       .execute();
     await trx
       .updateTable('generation_runs')

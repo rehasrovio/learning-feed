@@ -1,6 +1,11 @@
 import { newId, type Database } from '@learning-feed/db';
 import { createTestDatabase } from '@learning-feed/db/testing';
-import { contentDocumentSchema, type ContentType } from '@learning-feed/shared';
+import {
+  CONTENT_CHECKS_VERSION,
+  contentCheckReportSchema,
+  contentDocumentSchema,
+  type ContentType,
+} from '@learning-feed/shared';
 import { contentVersionFixtures } from '@learning-feed/shared/fixtures';
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -195,6 +200,40 @@ describe('runContentGeneration', () => {
 
     expect(await run([validAnswer('card')]).result).toMatchObject({ drafted: 1 });
     expect((await runsOf(itemId))[0]).toMatchObject({ status: 'succeeded', attempts: 2 });
+  });
+
+  it('stores the check report with a draft that passes', async () => {
+    const itemId = await backlogItem('card');
+
+    await run([validAnswer('card')]).result;
+
+    const [version] = await versionsOf(itemId);
+    const checks = await db
+      .selectFrom('content_version_checks')
+      .selectAll()
+      .where('content_version_id', '=', version?.id ?? '')
+      .executeTakeFirstOrThrow();
+    expect(checks).toMatchObject({ outcome: 'passed', checks_version: CONTENT_CHECKS_VERSION });
+    expect(contentCheckReportSchema.parse(checks.report).results).toHaveLength(6);
+  });
+
+  it('sends a draft whose quote is not in its source back for regeneration', async () => {
+    const itemId = await backlogItem('card');
+    const { document } = contentVersionFixtures.science.card;
+    const madeUp = {
+      text: JSON.stringify({
+        title: document.title,
+        body: document.body,
+        claims: [
+          { text: 'Made up.', source: 'S1', quote: 'The Moon is made of green cheese entirely' },
+        ],
+      }),
+    };
+
+    expect(await run([madeUp]).result).toMatchObject({ quarantined: 1, drafted: 0 });
+
+    expect(await versionsOf(itemId)).toEqual([]);
+    expect((await runsOf(itemId))[0]?.failure_reason).toMatch(/^Checks: quotes \(Claim 1/);
   });
 
   it(`stops trying an input after ${String(MAX_GENERATION_ATTEMPTS)} invalid answers`, async () => {
