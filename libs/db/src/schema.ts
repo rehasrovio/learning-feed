@@ -2,9 +2,14 @@ import type {
   BatchSize,
   CardKind,
   CardReasonCode,
+  ContentRelationshipKind,
+  ContentStatus,
+  ContentType,
+  Difficulty,
   InteractionType,
   ItemKind,
   SourceType,
+  SubjectSlug,
 } from '@learning-feed/shared';
 import type { ColumnType, Insertable, Selectable } from 'kysely';
 
@@ -225,6 +230,108 @@ export interface InteractionsTable {
   received_at: Timestamp;
 }
 
+/** A starting subject; seeded by the migration to match `SUBJECTS` in libs/shared. */
+export interface SubjectsTable {
+  slug: SubjectSlug;
+  name: string;
+  created_at: DefaultedTimestamp;
+}
+
+/** One idea the library explains; unique per subject by name, ignoring case. */
+export interface ConceptsTable {
+  id: string;
+  subject: SubjectSlug;
+  subtopic: string | null;
+  name: string;
+  created_at: DefaultedTimestamp;
+}
+
+/** A card or lesson with a stable id. Shared by every user: no `user_id` (decision 0004). */
+export interface ContentItemsTable {
+  id: string;
+  type: ContentType;
+  concept_id: string;
+  difficulty: Difficulty;
+  status: Defaulted<ContentStatus>;
+  /** The version readers are served; `null` until the first approval. */
+  published_version: number | null;
+  created_at: DefaultedTimestamp;
+  updated_at: DefaultedTimestamp;
+}
+
+/**
+ * One version of an item's text. A draft has `version` and `published_at` null (one per
+ * item at most); a published row can never change or be deleted (database trigger).
+ * `document` and `claims` hold JSON validated with libs/shared schemas before insert and
+ * after read.
+ */
+export interface ContentVersionsTable {
+  id: string;
+  content_item_id: string;
+  version: number | null;
+  document: ColumnType<unknown, string, string>;
+  claims: ColumnType<unknown, string | undefined, string>;
+  read_time_minutes: number;
+  created_at: DefaultedTimestamp;
+  published_at: Date | null;
+}
+
+/** A reference a version was grounded in, with the text the checks search. */
+export interface ContentSourcesTable {
+  id: string;
+  url: string;
+  title: string;
+  publisher: string | null;
+  retrieved_at: Timestamp;
+  extracted_text: string;
+  /** SHA-256 of `extracted_text`, lower-case hex. */
+  text_sha256: string;
+  created_at: DefaultedTimestamp;
+}
+
+export interface ContentVersionSourcesTable {
+  content_version_id: string;
+  content_source_id: string;
+}
+
+/** `prerequisite`: read `to_id` before `from_id`. `related`: worth reading together. */
+export interface ContentRelationshipsTable {
+  from_id: string;
+  to_id: string;
+  kind: ContentRelationshipKind;
+  created_at: DefaultedTimestamp;
+}
+
+export type ContentReviewDecision = 'approved' | 'rejected' | 'regenerate';
+
+/** An editor's decision on a version; a rejection or regeneration request has a note. */
+export interface ContentReviewsTable {
+  id: string;
+  content_version_id: string;
+  /** `null` once the editor's account is deleted; the review itself is kept. */
+  editor_user_id: string | null;
+  decision: ContentReviewDecision;
+  note: string | null;
+  created_at: DefaultedTimestamp;
+}
+
+export type GenerationRunStatus = 'running' | 'succeeded' | 'failed' | 'quarantined';
+
+/** One AI generation attempt; unique per item, prompt version and input hash. */
+export interface GenerationRunsTable {
+  id: string;
+  content_item_id: string;
+  model: string;
+  prompt_version: string;
+  /** SHA-256 of the concept and source texts the prompt was built from. */
+  input_sha256: string;
+  status: GenerationRunStatus;
+  content_version_id: string | null;
+  failure_reason: string | null;
+  started_at: Timestamp;
+  finished_at: Date | null;
+}
+
 export interface Database {
   users: UsersTable;
   topics: TopicsTable;
@@ -238,6 +345,15 @@ export interface Database {
   daily_batches: DailyBatchesTable;
   batch_items: BatchItemsTable;
   interactions: InteractionsTable;
+  subjects: SubjectsTable;
+  concepts: ConceptsTable;
+  content_items: ContentItemsTable;
+  content_versions: ContentVersionsTable;
+  content_sources: ContentSourcesTable;
+  content_version_sources: ContentVersionSourcesTable;
+  content_relationships: ContentRelationshipsTable;
+  content_reviews: ContentReviewsTable;
+  generation_runs: GenerationRunsTable;
 }
 
 export type UserRow = Selectable<UsersTable>;
@@ -256,3 +372,10 @@ export type BatchItemRow = Selectable<BatchItemsTable>;
 export type NewBatchItemRow = Insertable<BatchItemsTable>;
 export type InteractionRow = Selectable<InteractionsTable>;
 export type NewInteractionRow = Insertable<InteractionsTable>;
+export type ConceptRow = Selectable<ConceptsTable>;
+export type ContentItemRow = Selectable<ContentItemsTable>;
+export type ContentVersionRow = Selectable<ContentVersionsTable>;
+export type NewContentVersionRow = Insertable<ContentVersionsTable>;
+export type ContentSourceRow = Selectable<ContentSourcesTable>;
+export type ContentReviewRow = Selectable<ContentReviewsTable>;
+export type GenerationRunRow = Selectable<GenerationRunsTable>;
