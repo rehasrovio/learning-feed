@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { FeedSource } from '../data/feed-source.js';
 import type { SessionClient, SessionState } from '../data/session.js';
+import type { StudioSource } from '../data/studio-source.js';
 import type { TodayCache } from '../data/today-cache.js';
 import type { OutboxSync } from '../features/actions/outbox-sync.js';
 import type { Outbox } from '../features/actions/outbox.js';
@@ -16,6 +17,8 @@ import type { KeyValueStore } from '../platform/storage.js';
  */
 export interface AppServices {
   feedSource: FeedSource;
+  /** The Content Studio's data; only editors reach the screens that use it. */
+  studioSource: StudioSource;
   sessionClient: SessionClient;
   /** Whether the user is signed in, as far as the app knows. */
   session: SessionState;

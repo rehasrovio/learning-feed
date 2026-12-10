@@ -5,8 +5,10 @@ import { AppProviders, createQueryClient } from './app/AppProviders.js';
 import { createServices } from './app/create-services.js';
 import { readWebConfig } from './app/web-config.js';
 import { createFixtureFeedSource } from './data/fixture-feed-source.js';
+import { createFixtureStudioSource } from './data/fixture-studio-source.js';
 import { createApiClient } from './data/http/api-client.js';
 import { createHttpFeedSource, createHttpInteractionSender } from './data/http/http-feed-source.js';
+import { createHttpStudioSource } from './data/http/http-studio-source.js';
 import { createHttpSessionClient, fixtureSessionClient } from './data/session.js';
 import { fixtureInteractionSender } from './features/actions/outbox-sync.js';
 import { systemClock } from './platform/clock.js';
@@ -26,6 +28,7 @@ function dataServices() {
   if (config.dataSource === 'fixtures') {
     return {
       feedSource: createFixtureFeedSource(),
+      studioSource: createFixtureStudioSource(),
       interactionSender: fixtureInteractionSender,
       sessionClient: fixtureSessionClient,
     };
@@ -34,6 +37,7 @@ function dataServices() {
   const api = createApiClient({ baseUrl: config.apiBaseUrl, fetch: window.fetch.bind(window) });
   return {
     feedSource: createHttpFeedSource(api),
+    studioSource: createHttpStudioSource(api),
     interactionSender: createHttpInteractionSender(api),
     sessionClient: createHttpSessionClient(api),
   };

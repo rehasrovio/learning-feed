@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useRoleQuery } from '../data/queries.js';
 import { loadOnboarding } from '../features/onboarding/onboarding-store.js';
 import { OnboardingScreen } from '../features/onboarding/OnboardingScreen.js';
 import { SignedOutScreen } from '../features/session/SignedOutScreen.js';
 import { useSession } from '../features/session/use-session.js';
 import { SourcesScreen } from '../features/sources/SourcesScreen.js';
 import { TodayScreen } from '../features/today/TodayScreen.js';
-import { BottomNav, type Tab } from './BottomNav.js';
+import { BottomNav, EDITOR_TABS, TABS, type Tab } from './BottomNav.js';
 import { PlaceholderScreen } from './PlaceholderScreen.js';
 import { useServices } from './services.js';
+import { StatusPanel } from '../ui/StatusPanel.js';
+
+/** Its own chunk: fetched only when an editor opens the Studio, never by readers. */
+const StudioScreen = lazy(() => import('../features/studio/StudioScreen.js'));
 import './app.css';
 
 /** Where sign-in returns to: the app's start page, which always opens on Today. */
@@ -24,6 +29,9 @@ export function App() {
   const session = useSession();
   const [onboarded, setOnboarded] = useState(() => loadOnboarding(store) !== null);
   const [tab, setTab] = useState<Tab>('today');
+  // Only a hint for which tabs to show; the server checks the role on every Studio call.
+  const role = useRoleQuery();
+  const isEditor = role.data === 'editor';
 
   useEffect(() => outboxSync.start(), [outboxSync]);
 
@@ -60,8 +68,13 @@ export function App() {
           </PlaceholderScreen>
         ) : null}
         {tab === 'sources' ? <SourcesScreen /> : null}
+        {tab === 'studio' && isEditor ? (
+          <Suspense fallback={<StatusPanel tone="loading" title="Opening the Studio…" />}>
+            <StudioScreen />
+          </Suspense>
+        ) : null}
       </main>
-      <BottomNav current={tab} onSelect={setTab} />
+      <BottomNav current={tab} onSelect={setTab} tabs={isEditor ? EDITOR_TABS : TABS} />
     </div>
   );
 }

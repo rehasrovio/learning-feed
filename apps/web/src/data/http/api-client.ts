@@ -30,6 +30,8 @@ export interface ApiRequest<Schema extends z.ZodType> {
   readonly query?: Readonly<Record<string, QueryValue>>;
   /** Sent as JSON. */
   readonly body?: unknown;
+  /** Extra request headers, such as `If-Match` for an edit that must not overwrite another. */
+  readonly headers?: Readonly<Record<string, string>>;
   /** The shared schema the successful response must match. */
   readonly schema: Schema;
   /** Cancels the request (a screen unmounting); the timeout applies on top of it. */
@@ -70,7 +72,7 @@ export function createApiClient({
 
   return {
     url,
-    request: async ({ method, path, query, body, schema, signal }) => {
+    request: async ({ method, path, query, body, headers, schema, signal }) => {
       const timeout = AbortSignal.timeout(timeoutMs);
       const combined = signal === undefined ? timeout : eitherSignal(signal, timeout);
       let response: Response;
@@ -83,6 +85,7 @@ export function createApiClient({
           headers: {
             Accept: 'application/json',
             ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            ...headers,
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           signal: combined,

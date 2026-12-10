@@ -1,5 +1,6 @@
 import type { FeedSource } from '../data/feed-source.js';
 import { createSessionState, type SessionClient } from '../data/session.js';
+import type { StudioSource } from '../data/studio-source.js';
 import { createTodayCache, withTodayCache } from '../data/today-cache.js';
 import { createOutboxSync, withSyncOnEnqueue } from '../features/actions/outbox-sync.js';
 import { createOutbox, type InteractionSender } from '../features/actions/outbox.js';
@@ -11,6 +12,7 @@ import type { AppServices } from './services.js';
 export interface ServiceInputs {
   /** The raw data source; today's answers are cached on the device on top of it. */
   feedSource: FeedSource;
+  studioSource: StudioSource;
   /** Where queued actions are sent. */
   interactionSender: InteractionSender;
   sessionClient: SessionClient;
@@ -24,6 +26,7 @@ export interface ServiceInputs {
 
 export function createServices({
   feedSource,
+  studioSource,
   interactionSender,
   sessionClient,
   store,
@@ -45,6 +48,7 @@ export function createServices({
   });
   return {
     feedSource: withTodayCache(feedSource, todayCache),
+    studioSource,
     sessionClient,
     session,
     todayCache,

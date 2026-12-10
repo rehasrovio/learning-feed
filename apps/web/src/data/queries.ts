@@ -27,6 +27,7 @@ export const queryKeys = {
   topics: ['topics'] as const,
   sources: ['sources'] as const,
   settings: ['settings'] as const,
+  role: ['role'] as const,
 };
 
 /** Sources per page on the Sources screen; the API allows up to 100. */
@@ -156,5 +157,18 @@ export function useUpdateSettingsMutation() {
     onSuccess: (settings) => {
       queryClient.setQueryData(queryKeys.settings, settings);
     },
+  });
+}
+
+/**
+ * The caller's role, to decide whether to offer the Studio. Only a hint for the screen:
+ * the server checks the role on every Studio request. Kept for the session.
+ */
+export function useRoleQuery() {
+  const { studioSource } = useServices();
+  return useQuery({
+    queryKey: queryKeys.role,
+    queryFn: ({ signal }) => studioSource.getRole(signal),
+    staleTime: Number.POSITIVE_INFINITY,
   });
 }
