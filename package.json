@@ -30,6 +30,7 @@
     "ingest": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js ingest",
     "enrich": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js enrich",
     "build-batch": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js build-batch",
+    "collect-sources": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js collect-sources",
     "prepare": "husky"
   },
   "lint-staged": {
