@@ -32,6 +32,7 @@
     "build-batch": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js build-batch",
     "collect-sources": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js collect-sources",
     "generate-content": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js generate-content",
+    "content-report": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-report",
     "prepare": "husky"
   },
   "lint-staged": {

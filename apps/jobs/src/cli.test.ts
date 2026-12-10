@@ -149,6 +149,19 @@ describe('jobs CLI', () => {
     expect(await tableCount()).toBe(0);
   });
 
+  it('reports the editorial pipeline, with no rates before any review', async () => {
+    await runCli(['migrate'], dependencies());
+
+    await expect(runCli(['content-report'], dependencies())).resolves.toBe(0);
+
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        event: 'content.report',
+        fields: expect.objectContaining({ reviewed: 0, approvalRate: null }) as unknown,
+      }),
+    );
+  });
+
   it('ingests the active sources and succeeds', async () => {
     await runCli(['migrate'], dependencies());
     await addFeedSource(FEED_URL);

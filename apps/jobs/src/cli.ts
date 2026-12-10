@@ -15,6 +15,7 @@ import {
   type GenerationConfig,
 } from './config/config.js';
 import type { DraftWriter } from './content/draft-writer.js';
+import { contentReport, loadReportFacts } from './content/content-report.js';
 import { runContentGeneration } from './content/run-content-generation.js';
 import { runBatchBuild } from './batches/run-batch-build.js';
 import { runSourceCollection } from './content/run-source-collection.js';
@@ -34,6 +35,7 @@ export const COMMANDS = [
   'build-batch',
   'collect-sources',
   'generate-content',
+  'content-report',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -150,6 +152,12 @@ async function runCommand(
         ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
       });
       return summary.cancelled ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
+    case 'content-report': {
+      dependencies.logger.log('info', 'content.report', {
+        ...contentReport(await loadReportFacts(db)),
+      });
+      return EXIT_CODES.success;
     }
   }
 }
