@@ -24,3 +24,4 @@ export * from './interactions/interactions-api.js';
 export * from './auth/me.js';
 export * from './settings/settings-api.js';
 export * from './content/content.js';
+export * from './users/role.js';

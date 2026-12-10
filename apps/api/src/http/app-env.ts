@@ -1,3 +1,4 @@
+import type { UserRole } from '@learning-feed/shared';
 import type { RequestIdVariables } from 'hono/request-id';
 
 /**
@@ -20,6 +21,8 @@ export interface AppEnv {
 export interface CurrentUser {
   readonly id: string;
   readonly email: string;
+  /** Read on every request, so a change of role applies from the next request on. */
+  readonly role: UserRole;
 }
 
 /**
