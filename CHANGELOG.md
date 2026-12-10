@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Content Studio review API (LF-41): editor-only `/v1/studio` routes:
+  - the queue (paginated, by review state or backlog, published, archived) and an item's full review detail;
+  - draft edits with `If-Match` (a stale ETag answers 409), which re-run the automated checks;
+  - approve, which publishes the next immutable version and is refused while a blocking check fails;
+  - reject (reason required), regenerate (a note that `generate-content` adds to the prompt, prompt `draft-v2`, as it rewrites the draft in place), and archive.
+
+  Every action is audited. Migration `20261210170000_draft_review_state` adds `content_versions.review_state` and `regeneration_note`.
+
 - Automated content checks (LF-40): `checkDraft` in `libs/shared/src/content/quality.ts` runs pure, deterministic checks on every draft. Blocking: schema and lengths, sources listed with collected text, each claim's quote found in its source (case, whitespace, quotes and dashes normalised), and near-duplicates of existing content (word Jaccard ≥ 0.75). Warning: Flesch–Kincaid grade above the difficulty's ceiling. Flag: medical, legal or personal-finance wording. `generate-content` sends a blocked draft back for regeneration (quarantined run) and saves a passing one with its report in `content_version_checks` (migration `20261210160000_content_version_checks`).
 - Draft generation (LF-39): `npm run generate-content` asks Gemini (`GEMINI_CONTENT_MODEL`, default `gemini-3.8-flash`) for a card or lesson for each backlog item whose references are collected. The answer schema is derived from the zod contracts, and every claim carries its source and an exact quote. Valid answers are saved as unpublished drafts; invalid ones are quarantined with the reason. Runs are unique per item, prompt version (`draft-v1`) and input hash, and are retried at most three times. The Gemini transport is now shared by enrichment and generation (`apps/jobs/src/gemini/gemini-client.ts`). Migration `20261210150000_generation_run_attempts`.
 - Concept backlog and source collection (LF-38): `POST /v1/studio/backlog` (editors) adds a card or lesson to write with 1–5 reference URLs; `npm run collect-sources` reads each pending reference through the guarded HTTP client, keeps the page's readable text (article, else main, else body; at least 500 characters) as a content source, links URLs already stored without fetching again, and records failures with a reason (retried up to three times, an hour apart). Migration `20261210140000_content_references`; at most one card and one lesson per concept.
