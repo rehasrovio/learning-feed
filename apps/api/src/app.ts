@@ -41,6 +41,7 @@ import { contentRoutes } from './content/content-routes.js';
 import { createAuditStore } from './audit/audit-store.js';
 import { createBacklogStore } from './content/backlog-store.js';
 import { studioRoutes } from './content/studio-routes.js';
+import { createStudioStore } from './content/studio-store.js';
 import { createTodayService } from './today/today-service.js';
 import { createTodayStore } from './today/today-store.js';
 
@@ -210,6 +211,7 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
       REQUEST_BODY_MAX_BYTES,
       studioRoutes({
         backlog: createBacklogStore(db),
+        studio: createStudioStore(db),
         audit: createAuditStore(db),
         logger,
         now: clock,

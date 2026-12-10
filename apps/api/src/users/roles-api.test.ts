@@ -78,7 +78,6 @@ describe('/v1/studio', () => {
 
     const response = await get('/v1/studio/queue');
 
-    // No review routes exist until LF-41: past the guard, the path is simply unknown.
-    expect(response.status).toBe(404);
+    expect(response.status).toBe(200);
   });
 });

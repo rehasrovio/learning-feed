@@ -40,6 +40,8 @@ export interface DraftRequest {
   readonly subject: SubjectSlug;
   readonly subtopic: string | null;
   readonly concept: string;
+  /** The editor's note when the previous draft was sent back for regeneration (LF-41). */
+  readonly editorNote: string | null;
   readonly sources: readonly DraftSource[];
 }
 

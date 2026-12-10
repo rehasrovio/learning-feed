@@ -6,7 +6,7 @@ import { DRAFT_ANSWER_SCHEMAS, type DraftRequest, type DraftWriter } from '../dr
  * Bump when the instruction or input format changes: every concept becomes eligible for
  * a new draft under the new version, and runs record which version wrote what.
  */
-export const DRAFT_PROMPT_VERSION = 'draft-v1';
+export const DRAFT_PROMPT_VERSION = 'draft-v2';
 
 /** Most of each source given to the model: the substance of an article, not a book. */
 export const SOURCE_PROMPT_MAX_CHARS = 30_000;
@@ -43,6 +43,9 @@ export function buildDraftInput(request: DraftRequest): string {
     ...(request.subtopic === null ? [] : [`Subtopic: ${request.subtopic}`]),
     `Concept: ${request.concept}`,
     `Write a ${request.type}.`,
+    ...(request.editorNote === null
+      ? []
+      : [`The editor sent back the previous draft with this note: ${request.editorNote}`]),
   ];
   for (const source of request.sources) {
     lines.push(

@@ -274,6 +274,14 @@ export interface ContentVersionsTable {
   version: number | null;
   document: ColumnType<unknown, string, string>;
   claims: ColumnType<unknown, string | undefined, string>;
+  /** A draft's place in review (LF-41); null once published. */
+  review_state: ColumnType<
+    DraftReviewState | null,
+    DraftReviewState | undefined,
+    DraftReviewState | null
+  >;
+  /** The editor's note while a regeneration is requested. */
+  regeneration_note: ColumnType<string | null, string | null | undefined, string | null>;
   read_time_minutes: number;
   created_at: DefaultedTimestamp;
   published_at: Date | null;
@@ -385,6 +393,9 @@ export interface ContentVersionChecksTable {
   report: ColumnType<unknown, string, string>;
   checked_at: Date;
 }
+
+/** Where a draft stands in review (`content_versions.review_state`). */
+export type DraftReviewState = 'awaiting_review' | 'rejected' | 'regeneration_requested';
 
 export interface Database {
   users: UsersTable;
