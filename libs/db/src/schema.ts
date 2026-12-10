@@ -10,6 +10,7 @@ import type {
   ItemKind,
   SourceType,
   SubjectSlug,
+  UserRole,
 } from '@learning-feed/shared';
 import type { ColumnType, Insertable, Selectable } from 'kysely';
 
@@ -38,6 +39,8 @@ export interface UsersTable {
   refresh_minute_of_day: Defaulted<number>;
   /** IANA time zone the local day and refresh time are read in (default `UTC`). */
   time_zone: Defaulted<string>;
+  /** `reader` (default) or `editor`, who can also reach the Content Studio. */
+  role: Defaulted<UserRole>;
 }
 
 export interface TopicsTable {
@@ -332,6 +335,20 @@ export interface GenerationRunsTable {
   finished_at: Date | null;
 }
 
+/** One security-relevant or editorial action; rows are only ever inserted (LF-37). */
+export interface AuditEventsTable {
+  id: string;
+  /** `null` once the actor's account is deleted; the record is kept. */
+  actor_user_id: string | null;
+  /** Dotted, lower-case, such as `content.published`. */
+  action: string;
+  /** The kind of record acted on, such as `content_item`. */
+  subject_type: string;
+  subject_id: string;
+  details: ColumnType<unknown, string | undefined, never>;
+  occurred_at: Timestamp;
+}
+
 export interface Database {
   users: UsersTable;
   topics: TopicsTable;
@@ -354,6 +371,7 @@ export interface Database {
   content_relationships: ContentRelationshipsTable;
   content_reviews: ContentReviewsTable;
   generation_runs: GenerationRunsTable;
+  audit_events: AuditEventsTable;
 }
 
 export type UserRow = Selectable<UsersTable>;

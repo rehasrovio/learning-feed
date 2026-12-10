@@ -6,6 +6,7 @@ import type { Database } from './schema.js';
 import { createTestDatabase } from './testing/index.js';
 
 const CONTENT_LIBRARY_TABLES = [
+  'audit_events',
   'concepts',
   'content_items',
   'content_relationships',
@@ -87,6 +88,7 @@ describe('migrations', () => {
       { migrationName: '20261204160000_item_enrichments', direction: 'Up' },
       { migrationName: '20261204200000_daily_batches', direction: 'Up' },
       { migrationName: '20261210120000_content_library', direction: 'Up' },
+      { migrationName: '20261210130000_user_roles_and_audit', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
   });
@@ -100,6 +102,14 @@ describe('migrations', () => {
 
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
+
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261210130000_user_roles_and_audit', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(
+      APPLICATION_TABLES.filter((table) => table !== 'audit_events'),
+    );
+    expect(await userColumns(db)).not.toContain('role');
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261210120000_content_library', direction: 'Down' },

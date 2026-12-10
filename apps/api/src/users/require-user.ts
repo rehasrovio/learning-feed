@@ -10,8 +10,8 @@ import type { UsersStore } from './users-store.js';
 export function requireUser(users: UsersStore): MiddlewareHandler<UserEnv> {
   return async (context, next) => {
     const { email } = context.var.identity;
-    const id = await users.findOrCreateIdByEmail(email);
-    context.set('user', { id, email });
+    const { id, role } = await users.findOrCreateByEmail(email);
+    context.set('user', { id, email, role });
     await next();
   };
 }
