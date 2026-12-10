@@ -6,6 +6,8 @@ import { createServices } from './app/create-services.js';
 import type { AppServices } from './app/services.js';
 import type { FeedSource } from './data/feed-source.js';
 import { createFixtureFeedSource } from './data/fixture-feed-source.js';
+import { createFixtureStudioSource } from './data/fixture-studio-source.js';
+import type { StudioSource } from './data/studio-source.js';
 import { fixtureSessionClient, type SessionClient } from './data/session.js';
 import { NetworkError } from './data/request-errors.js';
 import type { InteractionSender } from './features/actions/outbox.js';
@@ -46,6 +48,7 @@ export const unreachableInteractionSender: InteractionSender = {
 
 export interface RenderAppOptions {
   feedSource?: FeedSource;
+  studioSource?: StudioSource;
   interactionSender?: InteractionSender;
   sessionClient?: SessionClient;
   store?: KeyValueStore;
@@ -60,6 +63,7 @@ export interface RenderedApp {
 
 export function renderApp({
   feedSource = createFixtureFeedSource(),
+  studioSource = createFixtureStudioSource(),
   interactionSender = unreachableInteractionSender,
   sessionClient = fixtureSessionClient,
   store = onboardedStore(),
@@ -68,6 +72,7 @@ export function renderApp({
   const connectivity = new EventTarget();
   const services = createServices({
     feedSource,
+    studioSource,
     interactionSender,
     sessionClient,
     connectivity,

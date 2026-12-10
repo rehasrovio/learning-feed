@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Content Studio screen (LF-42): a Studio tab for editors only, loaded as its own chunk and left out of the service worker precache, so readers never download it. It has:
+  - the queue with state and subject filters;
+  - an "Add a concept" form;
+  - a review view: the draft editor with field-level errors, the automated check results, the sources with each claim's quote highlighted, and the history;
+  - approve and archive behind a confirmation, reject with a reason, and send back for a rewrite with a note.
+
+  A stale edit offers to reload. On fixtures the caller is an editor, and adding a concept writes a fixture draft at once. Playwright journey: add, edit, approve, published.
+
 - Content Studio review API (LF-41): editor-only `/v1/studio` routes:
   - the queue (paginated, by review state or backlog, published, archived) and an item's full review detail;
   - draft edits with `If-Match` (a stale ETag answers 409), which re-run the automated checks;

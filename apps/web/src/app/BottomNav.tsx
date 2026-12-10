@@ -1,12 +1,15 @@
 import type { ReactElement } from 'react';
 
 export const TABS = ['today', 'library', 'sources'] as const;
-export type Tab = (typeof TABS)[number];
+/** The Content Studio's tab, offered to editors only. */
+export const EDITOR_TABS = [...TABS, 'studio'] as const;
+export type Tab = (typeof EDITOR_TABS)[number];
 
 const TAB_LABELS: Record<Tab, string> = {
   today: 'Today',
   library: 'Library',
   sources: 'Sources',
+  studio: 'Studio',
 };
 
 /** Stroke icons, decorative: every tab also has a text label. */
@@ -24,18 +27,26 @@ const TAB_ICONS: Record<Tab, ReactElement> = {
       <circle cx="6" cy="18" r="1.5" />
     </>
   ),
+  studio: (
+    <>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13 7l4 4" />
+    </>
+  ),
 };
 
 interface BottomNavProps {
   current: Tab;
   onSelect: (tab: Tab) => void;
+  /** The tabs to offer: Today, Library and Sources, plus Studio for editors. */
+  tabs?: readonly Tab[];
 }
 
-/** Three tabs only: Today, Library, Sources. */
-export function BottomNav({ current, onSelect }: BottomNavProps) {
+/** Three tabs for readers: Today, Library, Sources. Editors also get Studio. */
+export function BottomNav({ current, onSelect, tabs = TABS }: BottomNavProps) {
   return (
     <nav className="bottom-nav" aria-label="Main">
-      {TABS.map((tab) => (
+      {tabs.map((tab) => (
         <button
           key={tab}
           type="button"

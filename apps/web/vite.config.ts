@@ -43,6 +43,9 @@ export default defineConfig({
         // by the service worker: today's batch is kept on the device by the app itself
         // (src/data/today-cache.ts), and every other answer must be fresh.
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // The Content Studio is for editors only (LF-42): it is fetched when an editor
+        // opens it, never precached onto every reader's device.
+        globIgnores: ['**/StudioScreen-*'],
         navigateFallback: '/index.html',
         // When the API shares the app's origin, a visit to sign-in (or any API path) must
         // reach the server, not be answered with the app shell.
