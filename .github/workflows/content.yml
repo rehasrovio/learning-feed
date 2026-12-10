@@ -1,0 +1,83 @@
+name: Content
+
+# The editorial pipeline (LF-38, LF-39, LF-44): collect the reference pages of backlog
+# items, draft the items whose pages are in, then log the pipeline report. Drafts are
+# never published here: they wait in the Studio for an editor. Hourly, so a concept added
+# in the Studio has a draft within the hour, and on demand from the Actions tab.
+on:
+  schedule:
+    - cron: '37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time; a run that is still going is never cancelled by the next one.
+concurrency:
+  group: content
+  cancel-in-progress: false
+
+jobs:
+  # Until both repository secrets exist the run ends green with a notice and the pipeline
+  # is skipped; it starts working by itself once they are added.
+  secrets:
+    name: Check the database and Gemini secrets are set
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          configured=true
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::notice title=Content pipeline skipped::The DATABASE_URL repository secret is not set."
+            configured=false
+          fi
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::notice title=Content pipeline skipped::The GEMINI_API_KEY repository secret is not set, so no draft can be written."
+            configured=false
+          fi
+          echo "configured=$configured" >> "$GITHUB_OUTPUT"
+
+  content:
+    name: Migrate, collect sources, draft and report
+    needs: secrets
+    if: needs.secrets.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    # Ten drafts at up to three minutes each, plus collection.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx nx build @learning-feed/jobs --outputStyle=static
+
+      # Secrets are given only to the steps that need them, never to npm install scripts.
+      - name: Apply database migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node apps/jobs/dist/main.js migrate
+      - name: Collect reference pages
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node apps/jobs/dist/main.js collect-sources
+      - name: Draft cards and lessons
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Optional repository variable to switch the drafting model without a code
+          # change; empty means the default in apps/jobs/src/config/config.ts.
+          GEMINI_CONTENT_MODEL: ${{ vars.GEMINI_CONTENT_MODEL }}
+        run: node apps/jobs/dist/main.js generate-content
+      - name: Report the pipeline
+        if: always()
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node apps/jobs/dist/main.js content-report

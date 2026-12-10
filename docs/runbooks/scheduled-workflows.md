@@ -22,6 +22,14 @@ Summarises and tags the most promising new items with Gemini.
 - **Effect**: cards show the feed's own text instead of a summary; the batch still builds.
 - **Do**: a refused key: replace it ([rotate-keys.md](rotate-keys.md#gemini-api-key-gemini_api_key)). An unknown model (Google retired it): set the `GEMINI_MODEL` repository variable to a current free-tier model (apps/jobs/README.md). Then rerun.
 
+## Content (`content.yml`, every hour at :37)
+
+Collects the reference pages of backlog items (`collect-sources`), drafts up to ten items whose pages are in (`generate-content`), and logs the pipeline report (`content-report`). Nothing is published here; drafts wait in the Studio.
+
+- **Fails when** Gemini refuses the request (bad key, unknown model), every reference in the run failed, migrations fail, or the database is unreachable. A used-up quota or an unavailable model does **not** fail it: the remaining items wait for the next run. An invalid or blocked draft is quarantined with its reason and tried again (at most three times per input).
+- **Effect**: new concepts wait longer for a draft; published content is unaffected.
+- **Do**: a refused key: replace it ([rotate-keys.md](rotate-keys.md#gemini-api-key-gemini_api_key)). An unknown or overloaded model: set the `GEMINI_CONTENT_MODEL` repository variable. A reference that keeps failing shows its reason in the Studio; replace the page. Then rerun.
+
 ## Daily batch (`batch.yml`, every hour at :07)
 
 Builds each user's batch from two and a half hours before their refresh time, so it is ready at least an hour before even when GitHub starts the hourly run late.

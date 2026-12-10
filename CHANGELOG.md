@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Content pipeline operations (LF-44):
+  - `content.yml` runs collection and drafting hourly, and on demand from the Actions tab;
+  - `npm run content-report` logs the approval, correction and duplicate rates (`apps/jobs/src/content/content-report.ts`);
+  - runbook `docs/runbooks/content-pipeline.md` covers writing the library.
 - Content Studio screen (LF-42): a Studio tab for editors only, loaded as its own chunk and left out of the service worker precache, so readers never download it. It has:
   - the queue with state and subject filters;
   - an "Add a concept" form;
