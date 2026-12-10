@@ -37,6 +37,8 @@ import { createInteractionsStore } from './interactions/interactions-store.js';
 import { todayRoutes } from './today/today-routes.js';
 import { currentUserRoutes } from './users/current-user-route.js';
 import { requireEditor } from './users/require-editor.js';
+import { createContentReaderStore } from './content/content-reader-store.js';
+import { contentRoutes } from './content/content-routes.js';
 import { createTodayService } from './today/today-service.js';
 import { createTodayStore } from './today/today-store.js';
 
@@ -211,6 +213,10 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
 
   v1.route('/me', currentUserRoutes());
   v1.route('/studio', studioRoutes());
+  v1.route(
+    '/content',
+    withBodyLimit(REQUEST_BODY_MAX_BYTES, contentRoutes({ content: createContentReaderStore(db) })),
+  );
   v1.route(
     '/topics',
     withBodyLimit(

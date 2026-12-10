@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Reader content API (LF-43): `GET /v1/content` (published cards and lessons, newest first, filtered by subject or type, paginated) and `GET /v1/content/:id` (current published version with sources, related items and prerequisites, `ETag` and `304`). Drafts and archived items answer 404 like unknown ids.
 - Editor role and audit trail (LF-37): `users.role` (`reader` by default; the existing owner account becomes `editor`), `GET /v1/me` with the caller's role, an editor-only guard on `/v1/studio/*` (readers get 403), and an append-only `audit_events` table with a store for editorial actions.
 - Content library tables (LF-36), migration `20261210120000_content_library`: subjects (seeded with the four starting subjects), concepts, content items, versions, sources, relationships, reviews and generation runs, with no `user_id` (decision 0004). Published versions cannot be changed or deleted (database trigger); each item has at most one draft. A content library store in the API creates concepts, items, sources and drafts, and publishes a draft as the next version (a retried publish changes nothing).
 - Content contracts in `libs/shared` (LF-35): zod schemas and types for the shared library (subjects, concepts, cards, lessons, sources, claims with quotes, versions and relationships); reading time derived from word count at 238 words a minute; example cards and lessons for the four starting subjects under `@learning-feed/shared/fixtures`.
