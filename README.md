@@ -1,8 +1,14 @@
 # Learning Feed
 
-A short, finite daily feed of things worth knowing, built to replace the reflex to open LinkedIn. Sources are ones you chose; each day's batch has a real end; what you save comes back later so you keep it.
+Less scrolling. More learning. Learning Feed helps people discover, understand and retain something valuable every day, without an endless feed. It writes its own short knowledge cards and deeper lessons, checks them and has an editor approve them, then serves each person a short, finite daily selection from the subjects they follow. What they save comes back later, so they keep it.
 
-Status: **experiment**, being built towards an MVP. Product and UX spec, screen designs and the ticket plan live outside this repository.
+Status: **experiment**, building towards a beta ([direction](docs/decisions/0003-own-content-knowledge-platform.md)). The first version was a feed assembled from sources the user follows (RSS, YouTube, Hacker News); those stay supported alongside the library.
+
+**Principles:** finite, not infinite · quality over quantity · personal relevance · understanding over headlines · retention over consumption · calm by design · trust through accuracy.
+
+**Starting subjects:** Technology, Psychology, Science, Business and Economics. More are added as demand shows.
+
+**Not now:** social features, user-generated content, comments, gamification, a chatbot per article, native apps.
 
 ## Requirements
 
