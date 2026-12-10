@@ -119,7 +119,7 @@ describe('jobs CLI', () => {
 
   it('migrates up, does nothing on a rerun, and migrates back down', async () => {
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
-    expect(await tableCount()).toBe(23);
+    expect(await tableCount()).toBe(24);
     expect(openedUrls).toEqual([DATABASE_URL]);
 
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
@@ -129,6 +129,8 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(23);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(23);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);

@@ -376,6 +376,16 @@ export interface ContentReferencesTable {
   created_at: DefaultedTimestamp;
 }
 
+/** The automated checks' report for a content version (LF-40). */
+export interface ContentVersionChecksTable {
+  content_version_id: string;
+  checks_version: string;
+  outcome: 'passed' | 'blocked';
+  /** `contentCheckReportSchema` JSON from libs/shared. */
+  report: ColumnType<unknown, string, string>;
+  checked_at: Date;
+}
+
 export interface Database {
   users: UsersTable;
   topics: TopicsTable;
@@ -400,6 +410,7 @@ export interface Database {
   generation_runs: GenerationRunsTable;
   audit_events: AuditEventsTable;
   content_references: ContentReferencesTable;
+  content_version_checks: ContentVersionChecksTable;
 }
 
 export type UserRow = Selectable<UsersTable>;
