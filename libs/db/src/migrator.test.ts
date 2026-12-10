@@ -5,7 +5,20 @@ import { migrations } from './migrations/index.js';
 import type { Database } from './schema.js';
 import { createTestDatabase } from './testing/index.js';
 
-const APPLICATION_TABLES = [
+const CONTENT_LIBRARY_TABLES = [
+  'concepts',
+  'content_items',
+  'content_relationships',
+  'content_reviews',
+  'content_sources',
+  'content_version_sources',
+  'content_versions',
+  'generation_runs',
+  'subjects',
+];
+
+/** What the first three migrations create, so reverting the content library leaves these. */
+const BATCH_SCHEMA_TABLES = [
   'batch_items',
   'daily_batches',
   'enrichment_quarantine',
@@ -20,8 +33,10 @@ const APPLICATION_TABLES = [
   'users',
 ];
 
+const APPLICATION_TABLES = [...BATCH_SCHEMA_TABLES, ...CONTENT_LIBRARY_TABLES].sort();
+
 /** What the first two migrations create, so reverting the third leaves exactly these. */
-const ENRICHMENT_SCHEMA_TABLES = APPLICATION_TABLES.filter(
+const ENRICHMENT_SCHEMA_TABLES = BATCH_SCHEMA_TABLES.filter(
   (table) => !['batch_items', 'daily_batches', 'interactions'].includes(table),
 );
 
@@ -71,6 +86,7 @@ describe('migrations', () => {
       { migrationName: '20261204120000_initial_schema', direction: 'Up' },
       { migrationName: '20261204160000_item_enrichments', direction: 'Up' },
       { migrationName: '20261204200000_daily_batches', direction: 'Up' },
+      { migrationName: '20261210120000_content_library', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
   });
@@ -84,6 +100,11 @@ describe('migrations', () => {
 
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
+
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261210120000_content_library', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(BATCH_SCHEMA_TABLES);
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261204200000_daily_batches', direction: 'Down' },
