@@ -331,6 +331,8 @@ export interface GenerationRunsTable {
   status: GenerationRunStatus;
   content_version_id: string | null;
   failure_reason: string | null;
+  /** Tries so far; a retry of the same input updates this row (LF-39). */
+  attempts: Defaulted<number>;
   started_at: Timestamp;
   finished_at: Date | null;
 }

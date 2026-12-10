@@ -1,0 +1,81 @@
+import {
+  CONTENT_SOURCES_MAX,
+  CONTENT_TITLE_MAX_CHARS,
+  cardBodySchema,
+  contentClaimSchema,
+  lessonBodySchema,
+  type ContentType,
+  type Difficulty,
+  type SubjectSlug,
+} from '@learning-feed/shared';
+import { z } from 'zod';
+import type { ModelAnswer } from '../gemini/gemini-client.js';
+
+/**
+ * Writes a draft card or lesson from collected sources (LF-39). The inner layer owns this
+ * interface; the Gemini adapter implements it and tests use a fake. The answer is
+ * untrusted: `parseDraftAnswer` validates it.
+ */
+export interface DraftWriter {
+  /** Stored with every run, so a bad draft can be traced to the model that wrote it. */
+  readonly model: string;
+  /** Version of the prompt; a new version makes every concept eligible again. */
+  readonly promptVersion: string;
+  /** Throws `SummarizerError` when no answer can be had. */
+  write(request: DraftRequest, signal: AbortSignal): Promise<ModelAnswer>;
+}
+
+/** A source as the model sees it: a short label in place of our id. */
+export interface DraftSource {
+  /** `S1` to `S5`, in the editor's order. */
+  readonly label: string;
+  readonly title: string;
+  readonly url: string;
+  readonly text: string;
+}
+
+export interface DraftRequest {
+  readonly type: ContentType;
+  readonly difficulty: Difficulty;
+  readonly subject: SubjectSlug;
+  readonly subtopic: string | null;
+  readonly concept: string;
+  readonly sources: readonly DraftSource[];
+}
+
+/** Most claims a draft lists. Enough for a lesson; a card needs three to six. */
+export const DRAFT_CLAIMS_MAX = 30;
+
+/** The label of the source at `index` (0-based). */
+export function sourceLabel(index: number): string {
+  return `S${String(index + 1)}`;
+}
+
+const sourceLabelSchema = z
+  .string()
+  .regex(new RegExp(`^S[1-${String(CONTENT_SOURCES_MAX)}]$`))
+  .describe('The label of the source the claim rests on, such as S1');
+
+const claimAnswerSchema = z.object({
+  text: contentClaimSchema.shape.text.describe('One factual statement the draft makes'),
+  source: sourceLabelSchema,
+  quote: contentClaimSchema.shape.quote.describe(
+    'Words copied exactly from that source that support the claim',
+  ),
+});
+
+const titleAnswerSchema = z.string().trim().min(1).max(CONTENT_TITLE_MAX_CHARS);
+
+/** What the model must answer for each content type; refinements are checked on parse. */
+export const DRAFT_ANSWER_SCHEMAS = {
+  card: z.object({
+    title: titleAnswerSchema,
+    body: cardBodySchema,
+    claims: z.array(claimAnswerSchema).min(1).max(DRAFT_CLAIMS_MAX),
+  }),
+  lesson: z.object({
+    title: titleAnswerSchema,
+    body: lessonBodySchema,
+    claims: z.array(claimAnswerSchema).min(1).max(DRAFT_CLAIMS_MAX),
+  }),
+} as const;

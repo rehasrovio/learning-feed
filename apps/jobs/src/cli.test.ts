@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCli, type CliDependencies } from './cli.js';
 import { SummarizerError } from './enrichment/summarizer.js';
 import { answer, fakeSummarizer } from './enrichment/testing/fake-summarizer.js';
+import { fakeDraftWriter } from './content/testing/fake-draft-writer.js';
 import { createHttpClient } from './http/http-client.js';
 import { createFetchers } from './ingestion/fetchers/fetchers.js';
 import type { LogFields, LogLevel } from './observability/logger.js';
@@ -78,6 +79,7 @@ describe('jobs CLI', () => {
           sleep: () => Promise.resolve(),
           resolveHost: resolveToPublicAddress,
         }),
+      createDraftWriter: () => fakeDraftWriter([]),
       createSummarizer: () => fakeSummarizer([answer('A short summary.', ['queues'])]),
       signal: new AbortController().signal,
       ...overrides,
@@ -127,6 +129,8 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(23);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(22);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);

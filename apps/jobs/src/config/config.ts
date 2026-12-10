@@ -89,3 +89,43 @@ export function loadEnrichmentConfig(
   }
   return { geminiApiKey: result.data.GEMINI_API_KEY, geminiModel: result.data.GEMINI_MODEL };
 }
+
+/**
+ * Default model for drafting cards and lessons (LF-39). A lesson is 1,200 to 2,400 words
+ * with quoted claims, which needs a stronger model than a two-sentence summary. Override
+ * with `GEMINI_CONTENT_MODEL`.
+ */
+export const DEFAULT_GEMINI_CONTENT_MODEL = 'gemini-3.8-flash';
+
+/** Configuration the `generate-content` command needs on top of `JobsConfig`. */
+export interface GenerationConfig {
+  /** Gemini API key from Google AI Studio. Never logged. */
+  readonly geminiApiKey: string;
+  readonly geminiContentModel: string;
+}
+
+/**
+ * Reads and validates the generation configuration: `GEMINI_API_KEY` and the optional
+ * `GEMINI_CONTENT_MODEL` (empty counts as unset, as with `GEMINI_MODEL`).
+ */
+export function loadGenerationConfig(
+  environment: Readonly<Record<string, string | undefined>>,
+): GenerationConfig {
+  const model = environment['GEMINI_CONTENT_MODEL'];
+  const result = enrichmentConfigSchema.safeParse({
+    GEMINI_API_KEY: environment['GEMINI_API_KEY'],
+    GEMINI_MODEL: model === '' || model === undefined ? DEFAULT_GEMINI_CONTENT_MODEL : model,
+  });
+  if (!result.success) {
+    throw new ConfigError(
+      result.error.issues.map(
+        (issue) =>
+          `${issue.path.join('.').replace('GEMINI_MODEL', 'GEMINI_CONTENT_MODEL')}: ${issue.message}`,
+      ),
+    );
+  }
+  return {
+    geminiApiKey: result.data.GEMINI_API_KEY,
+    geminiContentModel: result.data.GEMINI_MODEL,
+  };
+}
