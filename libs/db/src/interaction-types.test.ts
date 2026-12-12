@@ -53,6 +53,8 @@ describe('the unsave and done interactions', () => {
   it('rolling back LF-19 keeps unsave rows, refuses new ones, and still accepts done', async () => {
     await insertInteraction('unsave');
 
+    await migrateDown(db); // LF-62: content covers
+
     await migrateDown(db); // LF-61: open sign-in
     await migrateDown(db);
 
@@ -63,6 +65,8 @@ describe('the unsave and done interactions', () => {
 
   it('rolling back LF-46 too keeps done rows and refuses new ones', async () => {
     await insertInteraction('done');
+
+    await migrateDown(db); // LF-62: content covers
 
     await migrateDown(db); // LF-61: open sign-in
     await migrateDown(db);

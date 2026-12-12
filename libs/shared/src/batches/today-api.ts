@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { hasNoDuplicates, idSchema, localDateSchema } from '../common/primitives.js';
 import { tagsSchema, SUMMARY_MAX_CHARS } from '../enrichment/enrichment.js';
 import { contentTypeSchema, difficultySchema, subjectSlugSchema } from '../content/content.js';
+import { coverSchema } from '../content/cover.js';
 import { itemSchema } from '../items/item.js';
 import { sourceSchema } from '../sources/source.js';
 import { topicSchema } from '../topics/topic.js';
@@ -36,6 +37,8 @@ export const todayContentSchema = z.object({
   subject: subjectSlugSchema,
   difficulty: difficultySchema,
   readTimeMinutes: z.number().int().min(1),
+  /** The version's cover (LF-62), or `null` when it has none: the app draws its subject's. */
+  cover: coverSchema.nullable().default(null),
 });
 export type TodayContent = z.infer<typeof todayContentSchema>;
 

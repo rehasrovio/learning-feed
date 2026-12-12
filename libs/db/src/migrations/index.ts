@@ -12,6 +12,7 @@ import { libraryItemsAndFollowedSubjects } from './20261212120000_library_items_
 import { interactionDone } from './20261212150000_interaction_done.js';
 import { interactionUnsave } from './20261212200000_interaction_unsave.js';
 import { openSignIn } from './20261213090000_open_sign_in.js';
+import { contentCovers } from './20261213120000_content_covers.js';
 
 /**
  * Every migration, keyed by its name: the UTC time it was written (`YYYYMMDDHHMMSS`) and
@@ -34,4 +35,5 @@ export const migrations: Readonly<Record<string, Migration>> = {
   '20261212150000_interaction_done': interactionDone,
   '20261212200000_interaction_unsave': interactionUnsave,
   '20261213090000_open_sign_in': openSignIn,
+  '20261213120000_content_covers': contentCovers,
 };

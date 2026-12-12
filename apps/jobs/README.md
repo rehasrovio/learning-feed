@@ -16,10 +16,12 @@ node apps/jobs/dist/main.js content-import [--dir content-work]               # 
 node apps/jobs/dist/main.js content-backlog-import --file backlog.json      # add backlog concepts in bulk
 node apps/jobs/dist/main.js content-auto-approve # publish waiting drafts whose checks passed
 node apps/jobs/dist/main.js content-report   # log the editorial pipeline report
+node apps/jobs/dist/main.js cover-export [--dir content-work] [--limit 20]    # write items without a cover as cover requests
+node apps/jobs/dist/main.js cover-import [--dir content-work]                 # store cover files (LF-62)
 npx nx test @learning-feed/jobs
 ```
 
-`npm run db:migrate`, `npm run db:migrate:down`, `npm run build-batch` and the `content:*` scripts at the repository root build first and read `.env.local`. Every command needs `DATABASE_URL`; `generate-content` also needs `GEMINI_API_KEY` and takes an optional `GEMINI_CONTENT_MODEL`. A command refuses to start (exit code 2) without valid configuration. `content-export` and `content-import` need only `DATABASE_URL` (the file contract and the loop are in [the content pipeline runbook](../../docs/runbooks/content-pipeline.md#drafting-outside-the-app)); an unknown option or a `--limit` outside 1–100 is a usage error (exit code 2). Exit code 1 means the run failed: a migration failed, the database was unreachable, every reference page failed, Gemini refused the request (bad key or model), a user's batch could not be built, an import met a file that is not an answer file, or the run was stopped.
+`npm run db:migrate`, `npm run db:migrate:down`, `npm run build-batch` and the `content:*` scripts at the repository root build first and read `.env.local`. Every command needs `DATABASE_URL`; `generate-content` also needs `GEMINI_API_KEY` and takes an optional `GEMINI_CONTENT_MODEL`. A command refuses to start (exit code 2) without valid configuration. `content-export` and `content-import` need only `DATABASE_URL` (the file contract and the loop are in [the content pipeline runbook](../../docs/runbooks/content-pipeline.md#drafting-outside-the-app)); an unknown option or a `--limit` outside 1–100 is a usage error (exit code 2). Exit code 1 means the run failed: a migration failed, the database was unreachable, every reference page failed, Gemini refused the request (bad key or model), a user's batch could not be built, an import met a file that is not an answer file, a cover import met a file outside the cover contract, or the run was stopped.
 
 ## Daily batch
 

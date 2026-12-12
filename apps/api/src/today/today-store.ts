@@ -1,8 +1,10 @@
 import type { Database } from '@learning-feed/db';
 import {
   SUMMARY_MAX_CHARS,
+  coverSchema,
   truncateText,
   type ContentType,
+  type Cover,
   type Difficulty,
   type LocalDate,
   type SourceType,
@@ -24,6 +26,18 @@ interface OriginColumns {
   readonly content_subject: SubjectSlug | null;
   readonly content_difficulty: Difficulty | null;
   readonly read_time_minutes: number | null;
+  readonly cover: unknown;
+}
+
+/**
+ * The item's cover (LF-62), from `content_covers`. Covers are validated when stored, so
+ * one that no longer parses is a stored-data defect; the card then shows its subject's
+ * cover rather than failing the whole batch.
+ */
+function coverOf(stored: unknown): Cover | null {
+  if (stored === null || stored === undefined) return null;
+  const parsed = coverSchema.safeParse(stored);
+  return parsed.success ? parsed.data : null;
 }
 
 /**
@@ -52,6 +66,7 @@ function originOf(row: OriginColumns): Pick<TodayCard, 'source' | 'content'> {
         subject: row.content_subject,
         difficulty: row.content_difficulty,
         readTimeMinutes: row.read_time_minutes,
+        cover: coverOf(row.cover),
       },
     };
   }
@@ -129,6 +144,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
         // is the latest published one, or the one served if the item was archived since.
         .leftJoin('content_items as ci', 'ci.id', 'i.content_item_id')
         .leftJoin('concepts as c', 'c.id', 'ci.concept_id')
+        .leftJoin('content_covers as cover', 'cover.content_item_id', 'ci.id')
         .leftJoin('content_versions as served', 'served.id', 'i.content_version_id')
         .leftJoin('content_versions as latest', (join) =>
           join
@@ -167,6 +183,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
           >`coalesce(latest.document, served.document)->'body'->>'learningObjective'`.as(
             'learning_objective',
           ),
+          'cover.cover',
           't.id as topic_id',
           't.name as topic_name',
           'e.summary',

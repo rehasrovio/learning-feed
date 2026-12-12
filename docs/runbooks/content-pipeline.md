@@ -74,6 +74,16 @@ Any writer can draft: a person, an AI coding assistant, another model. It never 
 
 Delete the folder's files once the import is clean.
 
+## Covers
+
+Each card and lesson can have a cover (LF-62): slow abstract art shown above its title on Today. Published content without one shows its subject's cover. A cover is presentation, not content, so it is kept in `content_covers` beside the versions, needs no review, and can be replaced at any time.
+
+1. `npm run content:cover-export -- [--dir <d>] [--limit <n>]` writes `<itemId>.cover-request.json` for each published item without a cover (oldest first, 20 by default, at most 100). Each request has the concept, title, learning objective, the design rules and the cover's JSON Schema.
+2. Write `<itemId>.cover.json` beside each request: `{"format":"learning-feed/cover@1","itemId":…,"writer":"claude-code/<model>","cover":{…}}`. The cover is a motif name, a background and 1–16 shapes (circles, lines, rectangles) in the palette, each with at most one slow motion (spin 18–48 s, breathe 4–12 s, drift up to 12 px). Gold, the warm accent, paints at most three shapes.
+3. `npm run content:cover-import -- [--dir <d>]` stores every valid cover, replacing an item's earlier one. A file outside the contract is logged as `cover.file_invalid` with the reason, stores nothing and fails the run; fix it and import again. Then delete the files.
+
+To redraw one cover, write its file again and import it.
+
 ## The pipeline report
 
 Every `content.yml` run ends with a `content.report` log line, and `npm run content-report` prints the same.

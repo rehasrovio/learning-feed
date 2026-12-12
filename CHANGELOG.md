@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Card covers (LF-62): slow abstract art above each library card's title on Today, after the design's Cover card (a 320 ms fade-in, the title rising after it; still with reduced motion). A cover is data validated by `coverSchema` in `libs/shared` (shapes, the palette, motions of at most 12 px and 18–48 s spins) and drawn as SVG. Covers live in the new `content_covers` table (migration `20261213120000_content_covers`), come with `GET /v1/today` as `content.cover`, and are drafted with `content:cover-export` / `content:cover-import`. Content without one shows its subject's cover.
+
 ### Changed
 
 - A new user reads straight after onboarding (LF-63): `GET /v1/today` builds the first batch of a user who never had one, for their today, with the same code as the hourly job. That code moved from `apps/jobs/src/batches` to the new `libs/batches` (`scope:batches`, decision 0007), which the API and the jobs both use.
