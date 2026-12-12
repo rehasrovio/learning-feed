@@ -1,6 +1,14 @@
 import { newId, type Database } from '@learning-feed/db';
-import type { RankedCard, RankingCandidate } from '@learning-feed/ranking';
-import type { BatchSize, LocalDate, Topic } from '@learning-feed/shared';
+import type { LibraryCandidate, RankedCard, RankingCandidate } from '@learning-feed/ranking';
+import {
+  contentDocumentSchema,
+  SUBJECT_SLUGS,
+  type BatchSize,
+  type CardReason,
+  type LocalDate,
+  type SubjectSlug,
+  type Topic,
+} from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
 import {
   CANDIDATE_COLUMNS,
@@ -79,6 +87,108 @@ export async function hasSources(db: Kysely<Database>, userId: string): Promise<
   return row !== undefined;
 }
 
+/** The subjects the user follows (LF-45), in catalogue order. */
+export async function loadFollowedSubjects(
+  db: Kysely<Database>,
+  userId: string,
+): Promise<SubjectSlug[]> {
+  const rows = await db
+    .selectFrom('user_subjects')
+    .select('subject')
+    .where('user_id', '=', userId)
+    .execute();
+  const followed = new Set(rows.map((row) => row.subject));
+  return SUBJECT_SLUGS.filter((slug) => followed.has(slug));
+}
+
+/**
+ * Published library content in the followed subjects that the user has never been served
+ * (no `items` row for it), with its current version and its prerequisites. At most
+ * `BATCH_CANDIDATE_POOL_MAX`, longest-published first. A version whose document breaks
+ * the content contract is reported in `unusable` rather than served.
+ */
+export async function loadLibraryCandidates(
+  db: Kysely<Database>,
+  userId: string,
+  subjects: readonly SubjectSlug[],
+): Promise<{ readonly candidates: LibraryCandidate[]; readonly unusable: UnusableRow[] }> {
+  if (subjects.length === 0) return { candidates: [], unusable: [] };
+  const rows = await db
+    .selectFrom('content_items as ci')
+    .innerJoin('concepts as c', 'c.id', 'ci.concept_id')
+    .innerJoin('content_versions as v', (join) =>
+      join.onRef('v.content_item_id', '=', 'ci.id').onRef('v.version', '=', 'ci.published_version'),
+    )
+    .select([
+      'ci.id',
+      'ci.type',
+      'ci.difficulty',
+      'c.subject',
+      'v.id as version_id',
+      'v.document',
+      'v.published_at',
+    ])
+    .where('ci.status', '=', 'published')
+    .where('c.subject', 'in', subjects)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('items as served')
+            .select('served.id')
+            .where('served.user_id', '=', userId)
+            .whereRef('served.content_item_id', '=', 'ci.id'),
+        ),
+      ),
+    )
+    .orderBy('v.published_at')
+    .orderBy('ci.id')
+    .limit(BATCH_CANDIDATE_POOL_MAX)
+    .execute();
+
+  const prerequisites = new Map<string, string[]>();
+  if (rows.length > 0) {
+    const links = await db
+      .selectFrom('content_relationships')
+      .select(['from_id', 'to_id'])
+      .where('kind', '=', 'prerequisite')
+      .where(
+        'from_id',
+        'in',
+        rows.map((row) => row.id),
+      )
+      .execute();
+    // `prerequisite`: `to_id` is read before `from_id`.
+    for (const link of links) {
+      prerequisites.set(link.from_id, [...(prerequisites.get(link.from_id) ?? []), link.to_id]);
+    }
+  }
+
+  const candidates: LibraryCandidate[] = [];
+  const unusable: UnusableRow[] = [];
+  for (const row of rows) {
+    const document = contentDocumentSchema.safeParse(row.document);
+    if (!document.success || row.published_at === null) {
+      unusable.push({
+        itemId: row.id,
+        reason: 'The published version breaks the content contract',
+      });
+      continue;
+    }
+    candidates.push({
+      contentItemId: row.id,
+      versionId: row.version_id,
+      type: row.type,
+      subject: row.subject,
+      difficulty: row.difficulty,
+      title: document.data.title,
+      publishedAt: row.published_at,
+      prerequisiteIds: prerequisites.get(row.id) ?? [],
+    });
+  }
+  return { candidates, unusable };
+}
+
 export interface BatchCandidates {
   readonly topics: readonly Topic[];
   readonly candidates: readonly RankingCandidate[];
@@ -143,13 +253,35 @@ export async function loadBatchCandidates(
   return { topics, candidates, unusable };
 }
 
+/** A library card to serve (LF-45): its `items` row is created as the batch is stored. */
+export interface LibraryBatchCard {
+  readonly origin: 'library';
+  readonly position: number;
+  /** The id of the user's new `items` row for it. */
+  readonly itemId: string;
+  readonly candidate: LibraryCandidate;
+  readonly reason: CardReason;
+}
+
+/** A card from a followed source, as ranking chose it. */
+export interface SourceBatchCard {
+  readonly origin: 'source';
+  readonly card: RankedCard;
+}
+
+export type PlannedCard = LibraryBatchCard | SourceBatchCard;
+
 export interface NewBatch {
   readonly userId: string;
   readonly batchDate: LocalDate;
   readonly size: BatchSize;
   readonly generatedAt: Date;
-  readonly cards: readonly RankedCard[];
+  /** In position order, 1, 2, 3 … */
+  readonly cards: readonly PlannedCard[];
 }
+
+/** Score stored for a library card; ranking scores apply to source cards only. */
+const LIBRARY_CARD_SCORE = 1;
 
 /**
  * Stores a day's batch and its cards in one transaction. Returns `false`, storing
@@ -174,20 +306,57 @@ export async function saveBatch(db: Kysely<Database>, batch: NewBatch): Promise<
     if (inserted === undefined) return false;
     if (batch.cards.length === 0) return true;
 
+    // The user's copy of each library card (decision 0004). The batch row above is unique
+    // per user and day, so an overlapping run stopped there and never reaches this insert.
+    const libraryCards = batch.cards.filter((card) => card.origin === 'library');
+    if (libraryCards.length > 0) {
+      await trx
+        .insertInto('items')
+        .values(
+          libraryCards.map((card) => ({
+            id: card.itemId,
+            user_id: batch.userId,
+            origin: 'library' as const,
+            content_item_id: card.candidate.contentItemId,
+            content_version_id: card.candidate.versionId,
+            title: card.candidate.title,
+            published_at: card.candidate.publishedAt,
+            fetched_at: batch.generatedAt,
+          })),
+        )
+        .execute();
+    }
+
     await trx
       .insertInto('batch_items')
       .values(
-        batch.cards.map((card) => ({
-          user_id: batch.userId,
-          batch_id: inserted.id,
-          position: card.position,
-          item_id: card.itemId,
-          kind: card.kind,
-          reason_code: card.reason.code,
-          reason_label: card.reason.label,
-          topic_id: card.topicId,
-          score: card.score,
-        })),
+        batch.cards.map((planned) => {
+          if (planned.origin === 'source') {
+            const { card } = planned;
+            return {
+              user_id: batch.userId,
+              batch_id: inserted.id,
+              position: card.position,
+              item_id: card.itemId,
+              kind: card.kind,
+              reason_code: card.reason.code,
+              reason_label: card.reason.label,
+              topic_id: card.topicId,
+              score: card.score,
+            };
+          }
+          return {
+            user_id: batch.userId,
+            batch_id: inserted.id,
+            position: planned.position,
+            item_id: planned.itemId,
+            kind: 'concept' as const,
+            reason_code: planned.reason.code,
+            reason_label: planned.reason.label,
+            topic_id: null,
+            score: LIBRARY_CARD_SCORE,
+          };
+        }),
       )
       .execute();
     return true;

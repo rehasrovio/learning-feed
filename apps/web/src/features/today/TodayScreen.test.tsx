@@ -190,6 +190,50 @@ describe('Today: reading', () => {
   });
 });
 
+describe('Today: library cards (LF-45)', () => {
+  const libraryReady: TodayResponse = {
+    ...todayResponseFixtures.ready,
+    cards: todayResponseFixtures.ready.cards.map((card, index) =>
+      index === 0
+        ? {
+            ...card,
+            kind: 'concept',
+            reason: { code: 'key_concept', label: 'New in Science' },
+            item: { ...card.item, url: null, title: 'Why the Earth has seasons' },
+            source: null,
+            content: {
+              id: 'd0000000-0000-4000-8000-000000000001',
+              type: 'card',
+              subject: 'science',
+              difficulty: 'beginner',
+              readTimeMinutes: 2,
+            },
+            topic: null,
+            summary: 'Explain why the Earth has seasons.',
+            decision: null,
+            opened: false,
+          }
+        : { ...card, decision: 'save' as const },
+    ),
+  };
+
+  it('shows a library card with its subject and read time, and no link out', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { services } = renderApp({ feedSource: answering(libraryReady) });
+    const card = await currentCard();
+
+    expect(within(card).getByRole('heading', { name: 'Why the Earth has seasons' })).toBeDefined();
+    expect(within(card).getByText('Science · Card')).toBeDefined();
+    expect(within(card).getByText('2 min read')).toBeDefined();
+    expect(within(card).queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
+
+    press('Enter');
+    expect(open).not.toHaveBeenCalled();
+    expect(services.outbox.pending()).toEqual([]);
+  });
+});
+
 describe('Today: keyboard and gestures', () => {
   it('moves with j and k, saves with s and skips with x', async () => {
     const { services } = renderApp();

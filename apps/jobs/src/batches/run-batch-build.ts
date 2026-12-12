@@ -1,5 +1,5 @@
-import type { Database } from '@learning-feed/db';
-import { selectBatch } from '@learning-feed/ranking';
+import { newId, type Database } from '@learning-feed/db';
+import { selectBatch, selectLibraryCards } from '@learning-feed/ranking';
 import type { Kysely } from 'kysely';
 import type { Logger } from '../observability/logger.js';
 import { batchDateToBuild } from './batch-schedule.js';
@@ -8,9 +8,12 @@ import {
   hasSources,
   listBatchUsers,
   loadBatchCandidates,
+  loadFollowedSubjects,
+  loadLibraryCandidates,
   saveBatch,
   type BatchUser,
 } from './batch-store.js';
+import { composeBatch } from './compose-batch.js';
 
 export interface BatchBuildDependencies {
   readonly db: Kysely<Database>;
@@ -28,9 +31,9 @@ export interface BatchBuildSummary {
   readonly built: number;
   /** Users whose due batch already existed (an earlier or overlapping run built it). */
   readonly alreadyBuilt: number;
-  /** Users without any source: nothing to build from; Today shows onboarding. */
+  /** Users with no source and no followed subject: nothing to build from; Today shows onboarding. */
   readonly withoutSources: number;
-  /** Users with sources but no new item to show; the next run tries again. */
+  /** Users with sources or subjects but nothing new to show; the next run tries again. */
   readonly withoutCandidates: number;
   /** Users whose build failed (logged with the reason); the next run tries again. */
   readonly failed: number;
@@ -50,10 +53,15 @@ async function buildForUser(
   const batchDate = batchDateToBuild(now, user);
   if (batchDate === null) return 'notDue';
   if (await hasBatch(db, user.id, batchDate)) return 'alreadyBuilt';
-  if (!(await hasSources(db, user.id))) return 'withoutSources';
+  const followsSources = await hasSources(db, user.id);
+  const subjects = await loadFollowedSubjects(db, user.id);
+  if (!followsSources && subjects.length === 0) return 'withoutSources';
 
-  const { topics, candidates, unusable } = await loadBatchCandidates(db, user.id, now);
-  for (const row of unusable) {
+  const { topics, candidates, unusable } = followsSources
+    ? await loadBatchCandidates(db, user.id, now)
+    : { topics: [], candidates: [], unusable: [] };
+  const libraryPool = await loadLibraryCandidates(db, user.id, subjects);
+  for (const row of [...unusable, ...libraryPool.unusable]) {
     logger.log('warn', 'batch.candidate_unusable', {
       userId: user.id,
       itemId: row.itemId,
@@ -61,7 +69,12 @@ async function buildForUser(
     });
   }
 
-  const cards = selectBatch({ candidates, topics, size: user.batchSize, now });
+  const library = selectLibraryCards({
+    candidates: libraryPool.candidates,
+    count: user.batchSize,
+  });
+  const sources = selectBatch({ candidates, topics, size: user.batchSize, now });
+  const cards = composeBatch({ library, sources, size: user.batchSize, newItemId: () => newId() });
   if (cards.length === 0) {
     // An empty batch would be final for the day; leaving it unbuilt lets the next hourly
     // run use items that ingestion fetches in the meantime.
@@ -83,7 +96,9 @@ async function buildForUser(
     batchDate,
     size: user.batchSize,
     cards: cards.length,
+    libraryCards: cards.filter((card) => card.origin === 'library').length,
     candidates: candidates.length,
+    libraryCandidates: libraryPool.candidates.length,
     sources: new Set(candidates.map(({ source }) => source.id)).size,
     enrichedCandidates: candidates.filter(({ tags }) => tags.length > 0).length,
   });

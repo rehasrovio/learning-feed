@@ -1,4 +1,11 @@
-import type { CardKind, LocalDate, SourceType, UtcTimestamp } from '@learning-feed/shared';
+import {
+  SUBJECTS,
+  type CardKind,
+  type LocalDate,
+  type SourceType,
+  type SubjectSlug,
+  type UtcTimestamp,
+} from '@learning-feed/shared';
 
 /**
  * The one place the web app turns numbers, dates and units into text (AGENTS.md §11).
@@ -112,4 +119,14 @@ export function formatLastFetched(lastFetchedAt: UtcTimestamp | null, now: Date)
 /** A count with its noun, for example "1 item" or "1,204 items". */
 export function formatCount(count: number, singular: string, plural: string): string {
   return `${count.toLocaleString(LOCALE)} ${count === 1 ? singular : plural}`;
+}
+
+/** "3 min read": the reading time of library content. */
+export function formatReadTime(minutes: number): string {
+  return `${String(minutes)} min read`;
+}
+
+/** A subject's name from the catalogue, such as "Science". */
+export function formatSubject(slug: SubjectSlug): string {
+  return SUBJECTS.find((subject) => subject.slug === slug)?.name ?? slug;
 }

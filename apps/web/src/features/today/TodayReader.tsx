@@ -80,6 +80,8 @@ export function TodayReader({ batch, onReviewSaved }: TodayReaderProps) {
         }
         return;
       case 'open':
+        // A library card is read in the app (LF-46); until then it has nothing to open.
+        if (current.item.url === null) return;
         record(current, 'open');
         window.open(current.item.url, '_blank', 'noopener,noreferrer');
         return;
@@ -195,17 +197,19 @@ export function TodayReader({ batch, onReviewSaved }: TodayReaderProps) {
         >
           More like this
         </button>
-        <a
-          className="today__action"
-          href={current.item.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => {
-            record(current, 'open');
-          }}
-        >
-          Open
-        </a>
+        {current.item.url === null ? null : (
+          <a
+            className="today__action"
+            href={current.item.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              record(current, 'open');
+            }}
+          >
+            Open
+          </a>
+        )}
         <button
           type="button"
           className="today__action today__action--save"
