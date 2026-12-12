@@ -29,8 +29,8 @@ const storableEntrySchema = itemSchema.pick({
 /** Postgres `text` cannot hold U+0000, so a value containing it can never be stored. */
 const NUL_CHARACTER = '\u0000';
 
-function containsNul(value: string): boolean {
-  return value.includes(NUL_CHARACTER);
+function containsNul(value: string | null | undefined): boolean {
+  return value?.includes(NUL_CHARACTER) === true;
 }
 
 /**

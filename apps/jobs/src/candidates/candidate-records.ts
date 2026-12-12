@@ -8,7 +8,7 @@ import {
   type Item,
   type Topic,
 } from '@learning-feed/shared';
-import type { Kysely } from 'kysely';
+import type { Kysely, NotNull } from 'kysely';
 import type { z } from 'zod';
 
 /**
@@ -56,6 +56,24 @@ export const CANDIDATE_COLUMNS_WITH_PAYLOAD = [
   'i.raw_payload_format',
   'i.raw_payload_body',
 ] as const;
+
+/**
+ * Candidates are source items (`origin = 'source'`), whose source columns the database
+ * requires (`items_origin_shape`); queries filter on the origin and narrow these columns'
+ * types with `$narrowType<SourceItemColumns>()`.
+ */
+export interface SourceItemColumns {
+  source_id: NotNull;
+  dedupe_key: NotNull;
+  kind: NotNull;
+  url: NotNull;
+}
+
+/** `SourceItemColumns` plus the raw payload, for queries that select it. */
+export interface SourceItemColumnsWithPayload extends SourceItemColumns {
+  raw_payload_format: NotNull;
+  raw_payload_body: NotNull;
+}
 
 /** One row selected with `CANDIDATE_COLUMNS` (raw payload only with `..._WITH_PAYLOAD`). */
 export interface CandidateRow {

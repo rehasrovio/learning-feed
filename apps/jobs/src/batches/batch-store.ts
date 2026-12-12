@@ -7,6 +7,7 @@ import {
   loadSourceTopicIds,
   loadTopics,
   toCandidate,
+  type SourceItemColumns,
   type UnusableRow,
 } from '../candidates/candidate-records.js';
 
@@ -107,6 +108,8 @@ export async function loadBatchCandidates(
     )
     .select([...CANDIDATE_COLUMNS, 'e.tags'])
     .where('i.user_id', '=', userId)
+    .where('i.origin', '=', 'source')
+    .$narrowType<SourceItemColumns>()
     .where('s.muted', '=', false)
     .where('i.fetched_at', '>=', fetchedSince)
     .where((eb) =>

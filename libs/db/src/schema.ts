@@ -72,27 +72,43 @@ export interface SourceTopicsTable {
 /** Format of a stored raw payload, as in `rawPayloadSchema` (libs/shared). */
 export type RawPayloadFormat = 'xml' | 'json';
 
+/** Where a user's item came from (decision 0004). */
+export type ItemOrigin = 'source' | 'library';
+
+/**
+ * Something in a user's world to read. Two shapes, enforced by `items_origin_shape`:
+ * - `origin = 'source'`: an entry from a followed source; every source column is set and
+ *   the content columns are null.
+ * - `origin = 'library'` (LF-45): the user's copy of a published card or lesson, created
+ *   when it is first served; only `content_item_id` and `content_version_id` (the version
+ *   served) are set, with the title and time it was served.
+ */
 export interface ItemsTable {
   id: string;
   user_id: string;
-  source_id: string;
+  origin: Defaulted<ItemOrigin>;
+  source_id: string | null;
   /** `<source type>:<the entry's own id, or its canonical URL>`; unique per user. */
-  dedupe_key: string;
+  dedupe_key: string | null;
   /** `url` normalised (see the jobs app's `canonicalUrl`); unique per user. */
-  canonical_url: string;
+  canonical_url: string | null;
   /** SHA-256 (hex) of the normalised title and text; unique per user. */
-  content_hash: string;
-  kind: ItemKind;
+  content_hash: string | null;
+  kind: ItemKind | null;
   /** The link exactly as the source gave it. */
-  url: string;
+  url: string | null;
   title: string;
   author: string | null;
   published_at: Date | null;
   fetched_at: Timestamp;
   duration_seconds: number | null;
-  raw_payload_format: RawPayloadFormat;
+  raw_payload_format: RawPayloadFormat | null;
   /** The entry exactly as received, never re-serialised (AGENTS.md §16). */
-  raw_payload_body: string;
+  raw_payload_body: string | null;
+  /** The library content this row is a copy of; unique per user. */
+  content_item_id: string | null;
+  /** The version served first; the reader shows the latest published version. */
+  content_version_id: string | null;
 }
 
 export interface ItemTopicsTable {
@@ -234,6 +250,13 @@ export interface InteractionsTable {
 }
 
 /** A starting subject; seeded by the migration to match `SUBJECTS` in libs/shared. */
+/** A subject a user follows (LF-45); the batch build draws library content from it. */
+export interface UserSubjectsTable {
+  user_id: string;
+  subject: SubjectSlug;
+  created_at: DefaultedTimestamp;
+}
+
 export interface SubjectsTable {
   slug: SubjectSlug;
   name: string;
@@ -422,6 +445,7 @@ export interface Database {
   audit_events: AuditEventsTable;
   content_references: ContentReferencesTable;
   content_version_checks: ContentVersionChecksTable;
+  user_subjects: UserSubjectsTable;
 }
 
 export type UserRow = Selectable<UsersTable>;

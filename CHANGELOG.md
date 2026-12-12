@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Library items and followed subjects (LF-45, part 1):
+  - migration `20261212120000_library_items_and_followed_subjects`: `items` gains `origin` (`source` or `library`), `content_item_id` and `content_version_id`, with a check that each row has exactly one shape and a rule that a user gets each piece of content once (decision 0004); new table `user_subjects`;
+  - `GET` and `PUT /v1/subjects` read and replace the subjects the caller follows (`followedSubjectsSchema` in `libs/shared`);
+  - `insertTestPublishedContent` in `@learning-feed/db/testing`.
+
+  Source-only queries (batch candidates, enrichment, source stats, Today) now filter on `origin = 'source'`. Nothing serves library content yet.
+
 - Bulk backlog (LF-52): `npm run content:backlog -- --file <path>` adds many backlog items from a JSON file, each validated and created exactly as the Studio's "Add a concept" form does (`addBacklogItem`, now in `libs/db` and shared with the API). Concepts that already have that type are skipped, so a rerun is safe.
 - Drafting outside the app (LF-49):
   - `npm run content:export` writes each backlog item due for a draft to a request file (instruction, sources, answer schema);

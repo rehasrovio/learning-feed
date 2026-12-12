@@ -1,5 +1,12 @@
 import { PGlite } from '@electric-sql/pglite';
-import type { ItemKind, SourceType } from '@learning-feed/shared';
+import type {
+  ContentType,
+  Difficulty,
+  ItemKind,
+  SourceType,
+  SubjectSlug,
+} from '@learning-feed/shared';
+import { contentVersionFixtures } from '@learning-feed/shared/fixtures';
 import { Kysely, PGliteDialect } from 'kysely';
 import { POSTGRES_DATE_TYPE_ID, keepDateText } from '../date-type.js';
 import { newId } from '../ids.js';
@@ -121,4 +128,74 @@ export async function insertTestItem(
     })
     .returningAll()
     .executeTakeFirstOrThrow();
+}
+
+export interface TestPublishedContentValues {
+  readonly subject: SubjectSlug;
+  readonly type?: ContentType;
+  readonly difficulty?: Difficulty;
+  /** Unique per subject; defaults to a numbered name. */
+  readonly concept?: string;
+  readonly title?: string;
+  readonly publishedAt?: Date;
+}
+
+export interface TestPublishedContent {
+  readonly contentItemId: string;
+  readonly versionId: string;
+  readonly conceptId: string;
+}
+
+let contentCounter = 0;
+
+/**
+ * Inserts a published card or lesson (version 1) with its concept, as the Studio's
+ * approval leaves it. The document is the subject's fixture, retitled.
+ */
+export async function insertTestPublishedContent(
+  db: Kysely<Database>,
+  {
+    subject,
+    type = 'card',
+    difficulty = 'beginner',
+    concept,
+    title,
+    publishedAt = new Date('2026-12-10T09:00:00Z'),
+  }: TestPublishedContentValues,
+): Promise<TestPublishedContent> {
+  contentCounter += 1;
+  const n = String(contentCounter);
+  const conceptId = newId();
+  await db
+    .insertInto('concepts')
+    .values({ id: conceptId, subject, subtopic: null, name: concept ?? `Concept ${n}` })
+    .execute();
+  const contentItemId = newId();
+  await db
+    .insertInto('content_items')
+    .values({ id: contentItemId, type, concept_id: conceptId, difficulty })
+    .execute();
+  const fixture = contentVersionFixtures[subject][type].document;
+  const versionId = newId();
+  await db
+    .insertInto('content_versions')
+    .values({
+      id: versionId,
+      content_item_id: contentItemId,
+      document: JSON.stringify({ ...fixture, title: title ?? `${fixture.title} ${n}` }),
+      read_time_minutes: type === 'card' ? 1 : 8,
+    })
+    .execute();
+  // Saved as a draft, then published, as the Studio does.
+  await db
+    .updateTable('content_versions')
+    .set({ version: 1, published_at: publishedAt, review_state: null })
+    .where('id', '=', versionId)
+    .execute();
+  await db
+    .updateTable('content_items')
+    .set({ status: 'published', published_version: 1, updated_at: publishedAt })
+    .where('id', '=', contentItemId)
+    .execute();
+  return { contentItemId, versionId, conceptId };
 }

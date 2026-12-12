@@ -1,6 +1,6 @@
 import type { Database } from '@learning-feed/db';
 import type { LocalDate, TodayCard } from '@learning-feed/shared';
-import type { Kysely } from 'kysely';
+import type { Kysely, NotNull } from 'kysely';
 import type { StoredTodayBatch, TodayStore } from './today-service.js';
 
 type Decision = NonNullable<TodayCard['decision']>;
@@ -96,6 +96,8 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
         ])
         .where('bi.user_id', '=', userId)
         .where('bi.batch_id', '=', batch.id)
+        // Joined to its source, so a source item, whose link the database requires.
+        .$narrowType<{ url: NotNull }>()
         .orderBy('bi.position')
         .execute();
 
