@@ -1,6 +1,5 @@
-import { topicsApiFixtures } from '@learning-feed/shared/fixtures';
-import { listTopicsResponseSchema } from '@learning-feed/shared';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   NetworkError,
   RejectedRequestError,
@@ -11,7 +10,16 @@ import { createApiClient, eitherSignal } from './api-client.js';
 import { fakeFetch, jsonResponse } from './fake-fetch.js';
 
 const baseUrl = 'https://api.example.com';
-const listResponse = topicsApiFixtures.listResponse;
+/** A made-up list resource: the client is tested apart from any real route. */
+const noteSchema = z.object({ id: z.string(), name: z.string() });
+const listNotesSchema = z.object({ items: z.array(noteSchema), nextCursor: z.string().nullable() });
+const listResponse = {
+  items: [
+    { id: 'n1', name: 'First note' },
+    { id: 'n2', name: 'Second note' },
+  ],
+  nextCursor: null,
+};
 
 function apiError(type: string, message: string, fieldErrors?: Record<string, string[]>) {
   return {
@@ -24,12 +32,12 @@ function apiError(type: string, message: string, fieldErrors?: Record<string, st
   };
 }
 
-function listTopics(client: ReturnType<typeof createApiClient>, signal?: AbortSignal) {
+function listNotes(client: ReturnType<typeof createApiClient>, signal?: AbortSignal) {
   return client.request({
     method: 'GET',
-    path: '/v1/topics',
+    path: '/v1/notes',
     query: { limit: 20, cursor: undefined },
-    schema: listTopicsResponseSchema,
+    schema: listNotesSchema,
     ...(signal === undefined ? {} : { signal }),
   });
 }
@@ -39,10 +47,10 @@ describe('api client: successful answers', () => {
     const fetch = fakeFetch(() => jsonResponse(200, listResponse));
     const client = createApiClient({ baseUrl, fetch });
 
-    await expect(listTopics(client)).resolves.toEqual(listResponse);
+    await expect(listNotes(client)).resolves.toEqual(listResponse);
 
     const [call] = fetch.calls;
-    expect(call?.url).toBe('https://api.example.com/v1/topics?limit=20');
+    expect(call?.url).toBe('https://api.example.com/v1/notes?limit=20');
     expect(call?.init.method).toBe('GET');
     expect(call?.init.credentials).toBe('include');
     expect(call?.init.body).toBeUndefined();
@@ -55,9 +63,9 @@ describe('api client: successful answers', () => {
 
     await client.request({
       method: 'POST',
-      path: '/v1/topics',
+      path: '/v1/notes',
       body: { name: 'Rust' },
-      schema: listTopicsResponseSchema.shape.items.element,
+      schema: noteSchema,
     });
 
     const [call] = fetch.calls;
@@ -82,7 +90,7 @@ describe('api client: failures', () => {
     const fetch = fakeFetch(() => Promise.reject(new TypeError('Failed to fetch')));
     const client = createApiClient({ baseUrl, fetch });
 
-    const error = await listTopics(client).catch((caught: unknown) => caught);
+    const error = await listNotes(client).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(NetworkError);
     expect((error as NetworkError).message).toBe('Could not reach the server.');
@@ -92,7 +100,7 @@ describe('api client: failures', () => {
     const fetch = fakeFetch((_url, init) => neverAnswers(init.signal));
     const client = createApiClient({ baseUrl, fetch, timeoutMs: 10 });
 
-    const error = await listTopics(client).catch((caught: unknown) => caught);
+    const error = await listNotes(client).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(NetworkError);
     expect((error as NetworkError).message).toContain('within 10 ms');
@@ -103,7 +111,7 @@ describe('api client: failures', () => {
     const fetch = fakeFetch((_url, init) => neverAnswers(init.signal));
     const client = createApiClient({ baseUrl, fetch });
 
-    const pending = listTopics(client, controller.signal).catch((caught: unknown) => caught);
+    const pending = listNotes(client, controller.signal).catch((caught: unknown) => caught);
     controller.abort();
     const error = await pending;
 
@@ -121,9 +129,9 @@ describe('api client: failures', () => {
       fetch: fakeFetch(() => Promise.resolve(new Response('Unauthorized', { status: 401 }))),
     });
 
-    await expect(listTopics(withBody)).rejects.toThrow(UnauthenticatedError);
-    await expect(listTopics(withBody)).rejects.toThrow('Sign in first.');
-    await expect(listTopics(withoutBody)).rejects.toThrow(UnauthenticatedError);
+    await expect(listNotes(withBody)).rejects.toThrow(UnauthenticatedError);
+    await expect(listNotes(withBody)).rejects.toThrow('Sign in first.');
+    await expect(listNotes(withoutBody)).rejects.toThrow(UnauthenticatedError);
   });
 
   it('asks for sign-in again when the session belongs to an account no longer allowed (403)', async () => {
@@ -132,8 +140,8 @@ describe('api client: failures', () => {
       fetch: fakeFetch(() => jsonResponse(403, apiError('forbidden', 'Not allowed.'))),
     });
 
-    await expect(listTopics(client)).rejects.toThrow(UnauthenticatedError);
-    await expect(listTopics(client)).rejects.toMatchObject({ reason: 'not_allowed' });
+    await expect(listNotes(client)).rejects.toThrow(UnauthenticatedError);
+    await expect(listNotes(client)).rejects.toMatchObject({ reason: 'not_allowed' });
   });
 
   it('turns a refused request into a rejected-request error with its type and field errors', async () => {
@@ -144,7 +152,7 @@ describe('api client: failures', () => {
       ),
     });
 
-    const error = await listTopics(client).catch((caught: unknown) => caught);
+    const error = await listNotes(client).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(RejectedRequestError);
     expect(error).toMatchObject({
@@ -162,7 +170,7 @@ describe('api client: failures', () => {
       ),
     });
 
-    const error = await listTopics(client).catch((caught: unknown) => caught);
+    const error = await listNotes(client).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(UnexpectedResponseError);
     expect(error).toMatchObject({ status: 500, requestId: 'req-500' });
@@ -176,7 +184,7 @@ describe('api client: failures', () => {
       ),
     });
 
-    const error = await listTopics(client).catch((caught: unknown) => caught);
+    const error = await listNotes(client).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(UnexpectedResponseError);
     expect((error as Error).message).toContain('without a JSON body');
@@ -190,7 +198,7 @@ describe('api client: failures', () => {
       ),
     });
 
-    const error = await listTopics(client).catch((caught: unknown) => caught);
+    const error = await listNotes(client).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(UnexpectedResponseError);
     expect((error as Error).message).toContain('does not match the contract');
@@ -202,7 +210,7 @@ describe('api client: failures', () => {
       fetch: fakeFetch(() => jsonResponse(400, { message: 'bad' })),
     });
 
-    await expect(listTopics(client)).rejects.toThrow(UnexpectedResponseError);
+    await expect(listNotes(client)).rejects.toThrow(UnexpectedResponseError);
   });
 });
 

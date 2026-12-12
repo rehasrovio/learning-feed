@@ -11,7 +11,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function pickTopics(names: readonly string[]) {
+const signal = new AbortController().signal;
+
+async function pickSubjects(names: readonly string[]) {
   await screen.findByRole('heading', { name: 'What do you want to get good at?' });
   for (const name of names) {
     fireEvent.click(screen.getByRole('button', { name }));
@@ -19,84 +21,46 @@ async function pickTopics(names: readonly string[]) {
 }
 
 describe('Onboarding', () => {
-  it('needs at least three topics before moving on', async () => {
+  it('needs at least one subject before moving on', async () => {
     renderApp({ store: createMemoryStore() });
-    await pickTopics(['Systems design', 'AI research']);
+    await screen.findByRole('heading', { name: 'What do you want to get good at?' });
 
-    const next = screen.getByRole('button', { name: 'Continue to sources' });
+    const next = screen.getByRole('button', { name: 'Continue' });
     expect(next.hasAttribute('disabled')).toBe(true);
-    expect(screen.getByText('2 of 5 picked, at least 3 needed')).toBeDefined();
+    expect(screen.getByText('Pick at least one.')).toBeDefined();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Databases' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Science' }));
     expect(next.hasAttribute('disabled')).toBe(false);
-  });
-
-  it('stops at five topics', async () => {
-    renderApp({ store: createMemoryStore() });
-    await pickTopics(['Systems design', 'AI research', 'Databases', 'Security', 'Web performance']);
-
-    expect(screen.getByRole('button', { name: 'Developer tools' }).hasAttribute('disabled')).toBe(
-      true,
-    );
-    expect(screen.getByRole('button', { name: 'Security' }).getAttribute('aria-pressed')).toBe(
+    expect(screen.getByRole('button', { name: 'Science' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
   });
 
-  it('adds only the starter sources the user approves, and needs at least one', async () => {
+  it('follows the picked subjects on the server and opens Today', async () => {
     const store = createMemoryStore();
     const feedSource = createFixtureFeedSource();
-    const addSource = vi.spyOn(feedSource, 'addSource');
     renderApp({ store, feedSource });
-    await pickTopics(['Systems design', 'AI research', 'Databases']);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
-
-    const sources = screen.getAllByRole('checkbox');
-    expect(sources.every((box) => (box as HTMLInputElement).checked)).toBe(true);
-    for (const box of sources) {
-      fireEvent.click(box);
-    }
-    expect(screen.getByRole('button', { name: 'Continue' }).hasAttribute('disabled')).toBe(true);
-
-    fireEvent.click(screen.getByRole('checkbox', { name: /Example Talks/ }));
+    await pickSubjects(['Science', 'Psychology']);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
-    expect(addSource).toHaveBeenCalledOnce();
-    expect(addSource.mock.calls[0]?.[0].url).toContain('youtube.com');
-    expect(loadOnboarding(store)?.batchSize).toBe(10);
-  });
-
-  it('creates the picked topics on the server and keeps their ids', async () => {
-    const store = createMemoryStore();
-    const feedSource = createFixtureFeedSource();
-    renderApp({ store, feedSource });
-    await pickTopics(['Systems design', 'Databases', 'Security']);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
-    const topics = await feedSource.listTopics({ limit: 100 }, new AbortController().signal);
-    const byName = new Map(topics.items.map((topic) => [topic.name, topic.id]));
-    expect(loadOnboarding(store)?.topicIds).toEqual([
-      byName.get('Systems design'),
-      byName.get('Databases'),
-      byName.get('Security'),
+    expect((await feedSource.getSubjects(signal)).followed.toSorted()).toEqual([
+      'psychology',
+      'science',
     ]);
+    expect(loadOnboarding(store)?.batchSize).toBe(10);
   });
 
   it('says why the choices could not be saved and finishes on a second try', async () => {
     const working = createFixtureFeedSource();
-    const createTopic = vi
-      .fn<typeof working.createTopic>()
+    const updateSubjects = vi
+      .fn<typeof working.updateSubjects>()
       .mockRejectedValueOnce(new NetworkError('Could not reach the server.'))
-      .mockImplementation((request) => working.createTopic(request));
+      .mockImplementation((followed) => working.updateSubjects(followed));
     const store = createMemoryStore();
-    renderApp({ store, feedSource: { ...working, createTopic } });
-    await pickTopics(['Databases', 'Security', 'Developer tools']);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
+    renderApp({ store, feedSource: { ...working, updateSubjects } });
+    await pickSubjects(['Technology']);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
 
@@ -107,34 +71,29 @@ describe('Onboarding', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
-    expect(loadOnboarding(store)?.topicIds).toHaveLength(3);
+    expect(loadOnboarding(store)).not.toBeNull();
   });
 
   it('offers to add the app to the home screen', async () => {
     renderApp({ store: createMemoryStore() });
-    await pickTopics(['Systems design', 'AI research', 'Databases']);
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
+    await pickSubjects(['Science']);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(screen.getByRole('heading', { name: 'Put it where LinkedIn was' })).toBeDefined();
     expect(screen.getByText(/Add to Home Screen/)).toBeDefined();
   });
 
-  it('shows an error with a retry when the choices cannot load', async () => {
-    const working = createFixtureFeedSource();
-    const getOnboardingOptions = vi
-      .fn<typeof working.getOnboardingOptions>()
-      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-      .mockImplementation((signal) => working.getOnboardingOptions(signal));
-    renderApp({ store: createMemoryStore(), feedSource: { ...working, getOnboardingOptions } });
-
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      "Couldn't load the starting choices",
+  it('still counts as done for a device that onboarded with topics before LF-54', () => {
+    const store = createMemoryStore();
+    store.write(
+      'lf.onboarding.v1',
+      JSON.stringify({
+        topicIds: ['a0000000-0000-4000-8000-000000000001'],
+        batchSize: 10,
+        completedAt: '2026-12-01T08:00:00Z',
+      }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(
-      await screen.findByRole('heading', { name: 'What do you want to get good at?' }),
-    ).toBeDefined();
+    expect(loadOnboarding(store)).toEqual({ batchSize: 10, completedAt: '2026-12-01T08:00:00Z' });
   });
 });

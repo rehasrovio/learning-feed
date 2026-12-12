@@ -1,4 +1,4 @@
-import { SummarizerError } from '../../enrichment/summarizer.js';
+import { ModelError } from '../../gemini/model-error.js';
 import type { ModelAnswer } from '../../gemini/gemini-client.js';
 import type { DraftRequest, DraftWriter } from '../draft-writer.js';
 
@@ -7,7 +7,7 @@ import type { DraftRequest, DraftWriter } from '../draft-writer.js';
  * an answer text or a failure; once the script runs out, the last reply repeats.
  * `requests` records what it was asked, in order.
  */
-export type FakeDraftReply = { readonly text: string; readonly finish?: string } | SummarizerError;
+export type FakeDraftReply = { readonly text: string; readonly finish?: string } | ModelError;
 
 export function fakeDraftWriter(
   replies: readonly FakeDraftReply[],
@@ -22,7 +22,7 @@ export function fakeDraftWriter(
       requests.push(request);
       const reply = replies[Math.min(requests.length, replies.length) - 1];
       if (reply === undefined) return Promise.reject(new Error('fakeDraftWriter has no replies'));
-      if (reply instanceof SummarizerError) return Promise.reject(reply);
+      if (reply instanceof ModelError) return Promise.reject(reply);
       return Promise.resolve({ text: reply.text, finish: reply.finish ?? 'completed' });
     },
   };

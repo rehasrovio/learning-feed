@@ -4,7 +4,7 @@ import { loadOnboarding } from '../features/onboarding/onboarding-store.js';
 import { OnboardingScreen } from '../features/onboarding/OnboardingScreen.js';
 import { SignedOutScreen } from '../features/session/SignedOutScreen.js';
 import { useSession } from '../features/session/use-session.js';
-import { SourcesScreen } from '../features/sources/SourcesScreen.js';
+import { SubjectsScreen } from '../features/subjects/SubjectsScreen.js';
 import { TodayScreen } from '../features/today/TodayScreen.js';
 import { BottomNav, EDITOR_TABS, TABS, type Tab } from './BottomNav.js';
 import { PlaceholderScreen } from './PlaceholderScreen.js';
@@ -20,7 +20,7 @@ const START_PATH = '/';
 
 /**
  * The shell. First run shows onboarding; after that the app always opens on Today, with
- * Library and Sources one tap away. While it is open, queued actions are sent whenever
+ * Library and Subjects one tap away. While it is open, queued actions are sent whenever
  * there is a connection; if the server says the session is gone, the sign-in screen
  * replaces everything.
  */
@@ -67,7 +67,7 @@ export function App() {
             saves you make now are kept until then.
           </PlaceholderScreen>
         ) : null}
-        {tab === 'sources' ? <SourcesScreen /> : null}
+        {tab === 'subjects' ? <SubjectsScreen /> : null}
         {tab === 'studio' && isEditor ? (
           <Suspense fallback={<StatusPanel tone="loading" title="Opening the Studio…" />}>
             <StudioScreen />

@@ -6,22 +6,6 @@ GitHub turns schedules off in a public repository after 60 days without a commit
 
 To investigate: GitHub > Actions > the run > the failed step. Logs are JSON lines; the last one is usually `jobs.failed` with the reason. Exit code 2 means the configuration was invalid, 1 that the run failed. Every job is safe to rerun: **Re-run jobs**, or **Run workflow** for a fresh run.
 
-## Ingest (`ingest.yml`, every three hours at :17)
-
-Fetches every active source and stores new items.
-
-- **Fails when** every source failed (usually the network or a bug), migrations failed, or the database is unreachable. One broken source does not fail the run: it is recorded in `source_fetches` and shown on the Sources screen.
-- **Effect**: no new items until the next successful run. Today's batch is already built; tomorrow's has fewer fresh items.
-- **Do**: read the log. A database error: check Neon (compute hours used up, password changed; see [rotate-keys.md](rotate-keys.md)). Otherwise rerun; the next scheduled run also catches up by itself.
-
-## Enrich (`enrich.yml`, every three hours at :47)
-
-Summarises and tags the most promising new items with Gemini.
-
-- **Fails when** Gemini refuses the request (bad or revoked key, unknown model), migrations fail, or the database is unreachable. A used-up quota or an unavailable model does **not** fail the run: items get the extractive fallback or wait for the next run.
-- **Effect**: cards show the feed's own text instead of a summary; the batch still builds.
-- **Do**: a refused key: replace it ([rotate-keys.md](rotate-keys.md#gemini-api-key-gemini_api_key)). An unknown model (Google retired it): set the `GEMINI_MODEL` repository variable to a current free-tier model (apps/jobs/README.md). Then rerun.
-
 ## Content (`content.yml`, every hour at :37)
 
 Collects the reference pages of backlog items (`collect-sources`), drafts up to ten items whose pages are in (`generate-content`, only when the `CONTENT_DRAFTING` repository variable is `gemini`), and logs the pipeline report (`content-report`). Nothing is published here; drafts wait in the Studio. With Gemini drafting off, drafts are imported by hand ([content-pipeline.md](content-pipeline.md#drafting-outside-the-app)).

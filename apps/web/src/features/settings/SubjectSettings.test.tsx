@@ -9,7 +9,7 @@ import { renderApp } from '../../test-support.js';
 async function openSubjects(feedSource: FeedSource) {
   renderApp({ feedSource });
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  fireEvent.click(within(nav).getByRole('button', { name: 'Sources' }));
+  fireEvent.click(within(nav).getByRole('button', { name: 'Subjects' }));
   return screen.findByRole('form', { name: 'Subjects you follow' });
 }
 
@@ -73,7 +73,7 @@ describe('subject settings (LF-45)', () => {
     };
     renderApp({ feedSource });
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    fireEvent.click(within(nav).getByRole('button', { name: 'Sources' }));
+    fireEvent.click(within(nav).getByRole('button', { name: 'Subjects' }));
 
     expect(await screen.findByText("Couldn't load your subjects")).toBeDefined();
   });

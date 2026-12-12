@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { fixtureId, topicFixtures } from '@learning-feed/shared/fixtures';
+import { fixtureId } from '@learning-feed/shared/fixtures';
 import { App } from './app/App.js';
 import { AppProviders, createQueryClient } from './app/AppProviders.js';
 import { createServices } from './app/create-services.js';
@@ -31,7 +31,6 @@ export function fakeInstallPrompt(state: InstallState = 'manual'): InstallPrompt
 export function onboardedStore(): KeyValueStore {
   const store = createMemoryStore();
   saveOnboarding(store, {
-    topicIds: [topicFixtures.systemsDesign.id, topicFixtures.aiResearch.id, fixtureId('topic', 3)],
     batchSize: 10,
     completedAt: '2026-12-01T09:00:00Z',
   });

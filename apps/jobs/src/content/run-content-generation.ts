@@ -1,7 +1,7 @@
 import type { Database } from '@learning-feed/db';
 import type { Kysely } from 'kysely';
 import { mapWithConcurrency } from '../common/map-with-concurrency.js';
-import { SummarizerError } from '../enrichment/summarizer.js';
+import { ModelError } from '../gemini/model-error.js';
 import type { Logger } from '../observability/logger.js';
 import {
   acceptAnswer,
@@ -77,7 +77,7 @@ async function generate(candidate: DraftCandidate, context: RunContext): Promise
   try {
     answer = await writer.write(candidate.request, signal);
   } catch (error) {
-    if (!(error instanceof SummarizerError)) throw error;
+    if (!(error instanceof ModelError)) throw error;
     await finishRun(db, runId, 'failed', `${error.failure}: ${error.message}`, now());
     state.failed += 1;
     logger.log('warn', 'content.generation_failed', {

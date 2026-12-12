@@ -1,9 +1,7 @@
 import type { Database } from '@learning-feed/db';
 import {
   createTestDatabase,
-  insertTestItem,
   insertTestPublishedContent,
-  insertTestSource,
   insertTestUser,
 } from '@learning-feed/db/testing';
 import type { SubjectSlug } from '@learning-feed/shared';
@@ -17,7 +15,6 @@ import { runBatchBuild } from './run-batch-build.js';
 /** 06:10 UTC: after the build time of the default 07:00 UTC refresh. */
 const DAY_ONE = new Date('2026-12-04T06:10:00Z');
 const DAY_MS = 86_400_000;
-const HOUR_MS = 3_600_000;
 const silent: Logger = { log: () => undefined };
 
 let db: Kysely<Database>;
@@ -66,7 +63,7 @@ async function servedCards(owner = userId) {
 }
 
 describe('library content in the daily batch', () => {
-  it('serves published content from the followed subjects to a user without sources', async () => {
+  it('serves published content from the followed subjects', async () => {
     await follow('science');
     const card = await insertTestPublishedContent(db, { subject: 'science' });
     await insertTestPublishedContent(db, { subject: 'technology' });
@@ -185,34 +182,11 @@ describe('library content in the daily batch', () => {
     expect(cards[1]?.content_version_id).not.toBe(draftId);
   });
 
-  it('mixes library and source cards, library first, for a user who follows both', async () => {
-    await follow('science');
-    for (let n = 0; n < 10; n += 1) await insertTestPublishedContent(db, { subject: 'science' });
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    for (let n = 0; n < 10; n += 1) {
-      await insertTestItem(db, {
-        userId,
-        sourceId,
-        fetchedAt: new Date(DAY_ONE.getTime() - (n + 1) * HOUR_MS),
-      });
-    }
-
-    await buildDay(0);
-
-    const origins = (await servedCards()).map((card) => card.origin);
-    expect(origins).toHaveLength(10);
-    expect(origins.slice(0, 4)).toEqual(['library', 'source', 'library', 'source']);
-    expect(origins.filter((origin) => origin === 'library')).toHaveLength(5);
-  });
-
-  it('gives a user without subjects cards from their sources only', async () => {
+  it('builds nothing for a user who follows no subject', async () => {
     await insertTestPublishedContent(db, { subject: 'science' });
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await insertTestItem(db, { userId, sourceId, fetchedAt: DAY_ONE });
 
-    await buildDay(0);
-
-    expect((await servedCards()).map((card) => card.origin)).toEqual(['source']);
+    expect(await buildDay(0)).toMatchObject({ withoutSubjects: 1, built: 0 });
+    expect(await servedCards()).toEqual([]);
   });
 
   it("keeps each user's copies to that user", async () => {

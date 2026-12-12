@@ -42,10 +42,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'What do you want to get good at?' }),
     ).toBeDefined();
-    for (const topic of ['Systems design', 'AI research', 'Databases']) {
-      fireEvent.click(screen.getByRole('button', { name: topic }));
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Continue to sources' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Science' }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(screen.getByRole('radio', { name: '20 cards' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
@@ -68,7 +65,7 @@ describe('App', () => {
       within(nav)
         .getAllByRole('button')
         .map((tab) => tab.textContent),
-    ).toEqual(['Today', 'Library', 'Sources']);
+    ).toEqual(['Today', 'Library', 'Subjects']);
     fireEvent.click(within(nav).getByRole('button', { name: 'Library' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeDefined();
     expect(screen.getByText('Coming later')).toBeDefined();

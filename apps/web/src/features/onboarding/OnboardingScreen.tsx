@@ -1,20 +1,14 @@
 import {
   BATCH_SIZE_DEFAULT,
   BATCH_SIZES,
+  SUBJECTS,
   type BatchSize,
-  type SourceType,
+  type SubjectSlug,
 } from '@learning-feed/shared';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useServices } from '../../app/services.js';
-import {
-  ONBOARDING_TOPICS_MAX,
-  ONBOARDING_TOPICS_MIN,
-  type OnboardingOptions,
-} from '../../data/feed-source.js';
-import { useOnboardingOptionsQuery } from '../../data/queries.js';
 import { RejectedRequestError } from '../../data/request-errors.js';
 import { deviceTimeZoneSetting, toUtcTimestamp } from '../../platform/clock.js';
-import { StatusPanel } from '../../ui/StatusPanel.js';
 import { saveOnboarding, type OnboardingChoices } from './onboarding-store.js';
 import { useApplyOnboardingMutation } from './use-apply-onboarding.js';
 import './onboarding.css';
@@ -23,64 +17,14 @@ interface OnboardingScreenProps {
   onComplete: (choices: OnboardingChoices) => void;
 }
 
-/** First run only: topics, starter sources, batch size, then add to home screen. */
+const STEP_COUNT = 2;
+type Step = 1 | 2;
+
+/** First run only: the subjects to follow, then batch size and add to home screen. */
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
-  const query = useOnboardingOptionsQuery();
-  if (query.data !== undefined) {
-    return <OnboardingSteps options={query.data} onComplete={onComplete} />;
-  }
-  return (
-    <main className="onboarding">
-      <h1 className="visually-hidden">Welcome to Learning Feed</h1>
-      {query.isError ? (
-        <StatusPanel
-          tone="error"
-          title="Couldn't load the starting choices"
-          actions={
-            <button
-              type="button"
-              className="button button--primary"
-              onClick={() => {
-                void query.refetch();
-              }}
-            >
-              Try again
-            </button>
-          }
-        >
-          Check your connection and try again.
-        </StatusPanel>
-      ) : (
-        <StatusPanel tone="loading" title="Getting things ready…" />
-      )}
-    </main>
-  );
-}
-
-const STEP_COUNT = 3;
-type Step = 1 | 2 | 3;
-
-const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
-  rss: 'Blog or newsletter',
-  youtube: 'YouTube channel',
-  hn: 'Hacker News',
-};
-
-function OnboardingSteps({
-  options,
-  onComplete,
-}: {
-  options: OnboardingOptions;
-  onComplete: (choices: OnboardingChoices) => void;
-}) {
   const { store, clock } = useServices();
   const [step, setStep] = useState<Step>(1);
-  // Topics are picked by name (a suggestion has no id until it is created) and starter
-  // sources by address; both are unique within the options.
-  const [topicNames, setTopicNames] = useState<readonly string[]>([]);
-  const [sourceUrls, setSourceUrls] = useState<readonly string[]>(() =>
-    options.starterSources.map((source) => source.url),
-  );
+  const [subjects, setSubjects] = useState<readonly SubjectSlug[]>([]);
   const applyChoices = useApplyOnboardingMutation();
   const [batchSize, setBatchSize] = useState<BatchSize>(BATCH_SIZE_DEFAULT);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -96,22 +40,19 @@ function OnboardingSteps({
   }, [step]);
 
   function finish() {
-    const picked = {
-      topics: options.topics.filter((topic) => topicNames.includes(topic.name)),
-      sources: options.starterSources.filter((source) => sourceUrls.includes(source.url)),
-      settings: { batchSize, ...deviceTimeZoneSetting() },
-    };
-    applyChoices.mutate(picked, {
-      onSuccess: ({ topicIds }) => {
-        const choices: OnboardingChoices = {
-          topicIds,
-          batchSize,
-          completedAt: toUtcTimestamp(clock.now()),
-        };
-        saveOnboarding(store, choices);
-        onComplete(choices);
+    applyChoices.mutate(
+      { subjects, settings: { batchSize, ...deviceTimeZoneSetting() } },
+      {
+        onSuccess: () => {
+          const choices: OnboardingChoices = {
+            batchSize,
+            completedAt: toUtcTimestamp(clock.now()),
+          };
+          saveOnboarding(store, choices);
+          onComplete(choices);
+        },
       },
-    });
+    );
   }
 
   return (
@@ -120,31 +61,15 @@ function OnboardingSteps({
         Step {step} of {STEP_COUNT}
       </p>
       {step === 1 ? (
-        <TopicsStep
+        <SubjectsStep
           heading={heading}
-          options={options}
-          selected={topicNames}
-          onChange={setTopicNames}
+          selected={subjects}
+          onChange={setSubjects}
           onContinue={() => {
             setStep(2);
           }}
         />
-      ) : null}
-      {step === 2 ? (
-        <SourcesStep
-          heading={heading}
-          options={options}
-          selected={sourceUrls}
-          onChange={setSourceUrls}
-          onBack={() => {
-            setStep(1);
-          }}
-          onContinue={() => {
-            setStep(3);
-          }}
-        />
-      ) : null}
-      {step === 3 ? (
+      ) : (
         <BatchSizeStep
           heading={heading}
           batchSize={batchSize}
@@ -153,11 +78,11 @@ function OnboardingSteps({
           error={applyChoices.error === null ? null : finishErrorOf(applyChoices.error)}
           onBack={() => {
             applyChoices.reset();
-            setStep(2);
+            setStep(1);
           }}
           onFinish={finish}
         />
-      ) : null}
+      )}
     </main>
   );
 }
@@ -170,25 +95,17 @@ function finishErrorOf(error: Error): string {
   return 'Could not save your choices. Check your connection and try again.';
 }
 
-function toggled(keys: readonly string[], key: string): readonly string[] {
-  return keys.includes(key) ? keys.filter((candidate) => candidate !== key) : [...keys, key];
-}
-
-function TopicsStep({
+function SubjectsStep({
   heading,
-  options,
   selected,
   onChange,
   onContinue,
 }: {
   heading: HeadingRef;
-  options: OnboardingOptions;
-  selected: readonly string[];
-  onChange: (ids: readonly string[]) => void;
+  selected: readonly SubjectSlug[];
+  onChange: (subjects: readonly SubjectSlug[]) => void;
   onContinue: () => void;
 }) {
-  const atMax = selected.length >= ONBOARDING_TOPICS_MAX;
-  const enough = selected.length >= ONBOARDING_TOPICS_MIN;
   return (
     <>
       <div className="onboarding__intro">
@@ -196,109 +113,44 @@ function TopicsStep({
           What do you want to get good at?
         </h1>
         <p className="onboarding__lead">
-          Pick {ONBOARDING_TOPICS_MIN} to {ONBOARDING_TOPICS_MAX} topics. Your daily batch is built
-          only from these and the sources you approve next.
+          Pick one or more subjects. Your daily batch is made of short cards and lessons on them,
+          easiest first.
         </p>
       </div>
-      <div className="onboarding__topics" role="group" aria-label="Topics">
-        {options.topics.map((topic) => {
-          const isOn = selected.includes(topic.name);
+      <div className="onboarding__topics" role="group" aria-label="Subjects">
+        {SUBJECTS.map((subject) => {
+          const isOn = selected.includes(subject.slug);
           return (
             <button
-              key={topic.name}
+              key={subject.slug}
               type="button"
               className="onboarding__topic"
               aria-pressed={isOn}
-              disabled={!isOn && atMax}
               onClick={() => {
-                onChange(toggled(selected, topic.name));
+                onChange(
+                  isOn
+                    ? selected.filter((slug) => slug !== subject.slug)
+                    : [...selected, subject.slug],
+                );
               }}
             >
-              {topic.name}
+              {subject.name}
             </button>
           );
         })}
       </div>
       <div className="onboarding__footer">
         <p className="onboarding__count" role="status">
-          {selected.length} of {ONBOARDING_TOPICS_MAX} picked
-          {enough ? '' : `, at least ${String(ONBOARDING_TOPICS_MIN)} needed`}
+          {selected.length === 0 ? 'Pick at least one.' : `${String(selected.length)} picked`}
         </p>
         <button
           type="button"
           className="button button--primary"
-          disabled={!enough}
+          disabled={selected.length === 0}
           onClick={onContinue}
         >
-          Continue to sources
+          Continue
         </button>
-      </div>
-    </>
-  );
-}
-
-function SourcesStep({
-  heading,
-  options,
-  selected,
-  onChange,
-  onBack,
-  onContinue,
-}: {
-  heading: HeadingRef;
-  options: OnboardingOptions;
-  selected: readonly string[];
-  onChange: (ids: readonly string[]) => void;
-  onBack: () => void;
-  onContinue: () => void;
-}) {
-  return (
-    <>
-      <div className="onboarding__intro">
-        <h1 className="onboarding__title" tabIndex={-1} ref={heading}>
-          Approve your starter sources
-        </h1>
-        <p className="onboarding__lead">
-          Untick any you do not want. You can add your own sources later.
-        </p>
-      </div>
-      <fieldset className="onboarding__choices">
-        <legend className="visually-hidden">Starter sources</legend>
-        {options.starterSources.map((source) => (
-          <label key={source.url} className="onboarding__choice">
-            <input
-              type="checkbox"
-              checked={selected.includes(source.url)}
-              onChange={() => {
-                onChange(toggled(selected, source.url));
-              }}
-            />
-            <span className="onboarding__choice-text">
-              <span className="onboarding__choice-name">{source.name}</span>
-              <span className="onboarding__choice-detail">{SOURCE_TYPE_LABELS[source.type]}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <div className="onboarding__footer">
-        <p className="onboarding__count" role="status">
-          {selected.length === 0
-            ? 'Keep at least one source.'
-            : `${String(selected.length)} approved`}
-        </p>
-        <div className="onboarding__buttons">
-          <button type="button" className="button" onClick={onBack}>
-            Back
-          </button>
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={selected.length === 0}
-            onClick={onContinue}
-          >
-            Continue
-          </button>
-        </div>
       </div>
     </>
   );

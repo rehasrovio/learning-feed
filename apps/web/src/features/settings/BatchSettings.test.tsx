@@ -8,7 +8,7 @@ import { renderApp } from '../../test-support.js';
 async function openSettings(feedSource: FeedSource) {
   renderApp({ feedSource });
   const nav = await screen.findByRole('navigation', { name: 'Main' });
-  fireEvent.click(within(nav).getByRole('button', { name: 'Sources' }));
+  fireEvent.click(within(nav).getByRole('button', { name: 'Subjects' }));
   return screen.findByRole('form', { name: 'Your daily batch' });
 }
 
@@ -70,7 +70,7 @@ describe('batch settings', () => {
     };
     renderApp({ feedSource });
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    fireEvent.click(within(nav).getByRole('button', { name: 'Sources' }));
+    fireEvent.click(within(nav).getByRole('button', { name: 'Subjects' }));
 
     expect(await screen.findByText("Couldn't load your batch settings")).toBeDefined();
   });

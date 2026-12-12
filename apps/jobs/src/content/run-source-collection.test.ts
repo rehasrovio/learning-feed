@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createHttpClient, type HttpClient } from '../http/http-client.js';
 import { SourceFetchError } from '../http/source-fetch-error.js';
 import type { Logger } from '../observability/logger.js';
-import { resolveToPublicAddress } from '../testing/recorded-fetch.js';
+import { resolveToPublicAddress } from '../testing/fake-network.js';
 import { MAX_ATTEMPTS, RETRY_AFTER_MS, runSourceCollection } from './run-source-collection.js';
 
 const NOW = new Date('2026-12-10T12:00:00Z');

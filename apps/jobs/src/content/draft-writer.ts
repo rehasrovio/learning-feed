@@ -21,7 +21,7 @@ export interface DraftWriter {
   readonly model: string;
   /** Version of the prompt; a new version makes every concept eligible again. */
   readonly promptVersion: string;
-  /** Throws `SummarizerError` when no answer can be had. */
+  /** Throws `ModelError` when no answer can be had. */
   write(request: DraftRequest, signal: AbortSignal): Promise<ModelAnswer>;
 }
 

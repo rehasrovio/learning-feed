@@ -11,17 +11,7 @@ import {
 } from '../interactions/interactions-api.js';
 import { itemSchema } from '../items/item.js';
 import { sourceSchema } from '../sources/source.js';
-import {
-  createSourceRequestSchema,
-  listSourcesResponseSchema,
-  updateSourceRequestSchema,
-} from '../sources/sources-api.js';
 import { topicSchema } from '../topics/topic.js';
-import {
-  createTopicRequestSchema,
-  listTopicsResponseSchema,
-  updateTopicRequestSchema,
-} from '../topics/topics-api.js';
 import * as fixtures from './index.js';
 
 /** Each named fixture group and the schema every member must satisfy. */
@@ -37,47 +27,6 @@ const groups: [string, Record<string, unknown>, z.ZodType][] = [
 ];
 
 const singles: [string, unknown, z.ZodType][] = [
-  [
-    'sourcesApiFixtures.listResponse',
-    fixtures.sourcesApiFixtures.listResponse,
-    listSourcesResponseSchema,
-  ],
-  [
-    'sourcesApiFixtures.createMinimal',
-    fixtures.sourcesApiFixtures.createMinimal,
-    createSourceRequestSchema,
-  ],
-  [
-    'sourcesApiFixtures.createFull',
-    fixtures.sourcesApiFixtures.createFull,
-    createSourceRequestSchema,
-  ],
-  [
-    'sourcesApiFixtures.muteRequest',
-    fixtures.sourcesApiFixtures.muteRequest,
-    updateSourceRequestSchema,
-  ],
-  [
-    'sourcesApiFixtures.reweightRequest',
-    fixtures.sourcesApiFixtures.reweightRequest,
-    updateSourceRequestSchema,
-  ],
-  [
-    'topicsApiFixtures.listResponse',
-    fixtures.topicsApiFixtures.listResponse,
-    listTopicsResponseSchema,
-  ],
-  [
-    'topicsApiFixtures.createMinimal',
-    fixtures.topicsApiFixtures.createMinimal,
-    createTopicRequestSchema,
-  ],
-  ['topicsApiFixtures.createFull', fixtures.topicsApiFixtures.createFull, createTopicRequestSchema],
-  [
-    'topicsApiFixtures.renameRequest',
-    fixtures.topicsApiFixtures.renameRequest,
-    updateTopicRequestSchema,
-  ],
   [
     'interactionsApiFixtures.syncRequest',
     fixtures.interactionsApiFixtures.syncRequest,
@@ -105,12 +54,7 @@ describe('fixtures', () => {
   it.each(cases)('%s parses against its schema unchanged', (_name, value, schema) => {
     const result = schema.safeParse(value);
     expect(result.error).toBeUndefined();
-    // Request fixtures may rely on defaults; everything else must already be in final form.
-    const fillsDefaults =
-      schema === createSourceRequestSchema || schema === createTopicRequestSchema;
-    if (!fillsDefaults) {
-      expect(result.data).toEqual(value);
-    }
+    expect(result.data).toEqual(value);
   });
 
   it('covers every card kind in the full batch', () => {

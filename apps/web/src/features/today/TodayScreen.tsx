@@ -62,8 +62,8 @@ function TodayContent({
       <TodayFrame>
         {today.reason === 'no_sources' ? (
           <StatusPanel tone="empty" title="Nothing to build from yet">
-            Your daily batch is built from the subjects and sources you follow. Pick some under
-            Sources.
+            Your daily batch is made of cards and lessons on the subjects you follow. Pick some
+            under Subjects.
           </StatusPanel>
         ) : (
           <StatusPanel tone="empty" title="Today's batch isn't ready yet">

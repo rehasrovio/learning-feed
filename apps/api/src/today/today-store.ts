@@ -213,14 +213,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
       };
     },
 
-    async hasSourcesOrSubjects(userId) {
-      const source = await db
-        .selectFrom('sources')
-        .select('id')
-        .where('user_id', '=', userId)
-        .limit(1)
-        .executeTakeFirst();
-      if (source !== undefined) return true;
+    async followsSubjects(userId) {
       const subject = await db
         .selectFrom('user_subjects')
         .select('subject')

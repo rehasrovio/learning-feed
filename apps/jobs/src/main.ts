@@ -1,9 +1,7 @@
 import { createPostgresDatabase } from '@learning-feed/db';
 import { runCli } from './cli.js';
 import { createGeminiDraftWriter } from './content/gemini/gemini-draft-writer.js';
-import { createGeminiSummarizer } from './enrichment/gemini/gemini-summarizer.js';
 import { createHttpClient } from './http/http-client.js';
-import { createFetchers } from './ingestion/fetchers/fetchers.js';
 import { stdoutLogger } from './observability/logger.js';
 
 /**
@@ -23,10 +21,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
   environment: process.env,
   logger: stdoutLogger,
   openDatabase: createPostgresDatabase,
-  createFetchers: () => createFetchers(createHttpClient()),
   createHttpClient: () => createHttpClient(),
-  createSummarizer: (config) =>
-    createGeminiSummarizer({ apiKey: config.geminiApiKey, model: config.geminiModel }),
   createDraftWriter: (config) =>
     createGeminiDraftWriter({ apiKey: config.geminiApiKey, model: config.geminiContentModel }),
   signal: shutdown.signal,

@@ -9,7 +9,7 @@ import {
 import { contentVersionFixtures } from '@learning-feed/shared/fixtures';
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SummarizerError } from '../enrichment/summarizer.js';
+import { ModelError } from '../gemini/model-error.js';
 import type { Logger } from '../observability/logger.js';
 import {
   insertBacklogItem,
@@ -212,9 +212,7 @@ describe('runContentGeneration', () => {
   it('marks runs failed on a timeout and stops asking the model for the rest', async () => {
     const items = [await backlogItem('card'), await backlogItem('card'), await backlogItem('card')];
 
-    const { writer, result } = run([
-      new SummarizerError('unavailable', 'No answer within 180000 ms'),
-    ]);
+    const { writer, result } = run([new ModelError('unavailable', 'No answer within 180000 ms')]);
 
     // The first two were asked at once (GENERATION_CONCURRENCY); the third never was.
     expect(await result).toMatchObject({ failed: 2, modelStopped: 'unavailable' });
@@ -231,7 +229,7 @@ describe('runContentGeneration', () => {
     await backlogItem('card');
 
     await expect(
-      run([new SummarizerError('misconfigured', 'Gemini answered HTTP 400')]).result,
-    ).rejects.toThrow(SummarizerError);
+      run([new ModelError('misconfigured', 'Gemini answered HTTP 400')]).result,
+    ).rejects.toThrow(ModelError);
   });
 });

@@ -6,7 +6,7 @@ Every secret lives in exactly the places listed here and nowhere in the reposito
 | -------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------- |
 | `AUTH_SECRET`        | Vercel (Production)                                                     | Everyone is signed out (it encrypts the session cookie)             |
 | `AUTH_GOOGLE_SECRET` | Vercel (Production); Google Cloud console                               | Sign-in is briefly unavailable between the two steps                |
-| `GEMINI_API_KEY`     | GitHub repository secret                                                | Enrichment fails until the new key is in place                      |
+| `GEMINI_API_KEY`     | GitHub repository secret                                                | Gemini drafting fails until the new key is in place                 |
 | Neon password        | Inside `DATABASE_URL`: Vercel (Production) and GitHub repository secret | The API and the jobs fail until both hold the new connection string |
 
 After changing a Vercel variable, **redeploy**: Vercel dashboard > Deployments > the current production deployment > **...** > **Redeploy**. Variables are read when a deployment is built and when its function starts, and an existing deployment keeps the old values.
@@ -36,10 +36,10 @@ The client id (`AUTH_GOOGLE_ID`) does not change. If the whole client must be re
 
 1. Google AI Studio (https://aistudio.google.com/apikey) > **Create API key** in the same project (it stays on the free tier: no billing account).
 2. GitHub > the repository > Settings > Secrets and variables > Actions > `GEMINI_API_KEY` > Update.
-3. GitHub > Actions > **Enrich** > Run workflow; it should end green with items enriched.
+3. With Gemini drafting on (`CONTENT_DRAFTING` is `gemini`): GitHub > Actions > **Content** > Run workflow; it should end green.
 4. AI Studio: delete the old key.
 
-The key is used only by the `enrich` job; the web app and the API never see it.
+The key is used only by the `generate-content` job, which is paused while drafting runs through files; the web app and the API never see it.
 
 ## Neon password (DATABASE_URL)
 

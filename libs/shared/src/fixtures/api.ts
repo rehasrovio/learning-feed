@@ -9,20 +9,7 @@ import type {
 } from '../interactions/interactions-api.js';
 import type { Item } from '../items/item.js';
 import type { Source } from '../sources/source.js';
-import type {
-  CreateSourceRequestInput,
-  ListSourcesResponse,
-  SourceStats,
-  SourceView,
-  UpdateSourceRequest,
-} from '../sources/sources-api.js';
 import type { Topic } from '../topics/topic.js';
-import type {
-  CreateTopicRequestInput,
-  ListTopicsResponse,
-  TopicView,
-  UpdateTopicRequest,
-} from '../topics/topics-api.js';
 import {
   batchFixtures,
   enrichmentFixtures,
@@ -151,71 +138,11 @@ export const todayResponseFixtures = {
     },
     cards: todayCards,
   },
-  /** First run: nothing to show until the user adds a source. */
+  /** First run: nothing to show until the user follows a subject. */
   noSources: { status: 'not_ready', batchDate: fixtureBatchDate, reason: 'no_sources' },
-  /** Sources exist but the daily build has not run yet for today. */
+  /** Subjects are followed but the daily build has not run yet for today. */
   notBuiltYet: { status: 'not_ready', batchDate: fixtureBatchDate, reason: 'not_built_yet' },
 } satisfies Record<string, TodayResponse>;
-
-const healthyStats: SourceStats = {
-  itemsLast30Days: 42,
-  shownLast30Days: 14,
-  savedLast30Days: 6,
-  skippedLast30Days: 3,
-  lastFetchedAt: '2026-12-04T05:00:00Z',
-  lastFetchError: null,
-};
-
-function sourceView(source: Source, stats: SourceStats): SourceView {
-  return {
-    id: source.id,
-    type: source.type,
-    name: source.name,
-    url: source.url,
-    weight: source.weight,
-    muted: source.muted,
-    topicIds: source.topicIds,
-    createdAt: source.createdAt,
-    updatedAt: source.updatedAt,
-    stats,
-  };
-}
-
-export const sourcesApiFixtures = {
-  /** A last page of every source, including one whose last fetch failed. */
-  listResponse: {
-    items: [
-      sourceView(sourceFixtures.engineeringBlog, healthyStats),
-      sourceView(sourceFixtures.talksChannel, { ...healthyStats, itemsLast30Days: 8 }),
-      sourceView(sourceFixtures.hackerNews, {
-        itemsLast30Days: 0,
-        shownLast30Days: 0,
-        savedLast30Days: 0,
-        skippedLast30Days: 0,
-        lastFetchedAt: '2026-12-04T05:00:00Z',
-        lastFetchError: 'Timed out after 10 seconds',
-      }),
-      sourceView(sourceFixtures.mutedPapers, { ...healthyStats, savedLast30Days: 0 }),
-    ],
-    nextCursor: null,
-  },
-  /** Only the URL: weight and topics take their defaults. */
-  createMinimal: { url: 'https://blog.example.net/' },
-  createFull: {
-    url: 'https://www.youtube.com/@exampletalks',
-    name: 'Example Talks',
-    weight: 4,
-    topicIds: [topicFixtures.systemsDesign.id],
-  },
-  muteRequest: { muted: true },
-  reweightRequest: { weight: 5 },
-} satisfies {
-  listResponse: ListSourcesResponse;
-  createMinimal: CreateSourceRequestInput;
-  createFull: CreateSourceRequestInput;
-  muteRequest: UpdateSourceRequest;
-  reweightRequest: UpdateSourceRequest;
-};
 
 /** An interaction as the client sends it: the server takes the owner from the session. */
 function withoutOwner(interaction: Interaction): InteractionInput {
@@ -227,32 +154,6 @@ function withoutOwner(interaction: Interaction): InteractionInput {
     occurredAt: interaction.occurredAt,
   };
 }
-
-function topicView(topic: Topic): TopicView {
-  return {
-    id: topic.id,
-    name: topic.name,
-    freshnessHalfLifeHours: topic.freshnessHalfLifeHours,
-    createdAt: topic.createdAt,
-  };
-}
-
-export const topicsApiFixtures = {
-  /** A last page of every topic, in name order ignoring case. */
-  listResponse: {
-    items: [topicView(topicFixtures.aiResearch), topicView(topicFixtures.systemsDesign)],
-    nextCursor: null,
-  },
-  /** Only the name: the half-life takes its default. */
-  createMinimal: { name: 'Rust' },
-  createFull: { name: 'Security', freshnessHalfLifeHours: 24 },
-  renameRequest: { name: 'Distributed systems' },
-} satisfies {
-  listResponse: ListTopicsResponse;
-  createMinimal: CreateTopicRequestInput;
-  createFull: CreateTopicRequestInput;
-  renameRequest: UpdateTopicRequest;
-};
 
 export const interactionsApiFixtures = {
   /** An offline queue flushed in one request. */

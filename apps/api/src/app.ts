@@ -23,16 +23,8 @@ import { subjectsRoutes } from './subjects/subjects-routes.js';
 import { createSubjectsStore } from './subjects/subjects-store.js';
 import { createSettingsService } from './settings/settings-service.js';
 import { createSettingsStore } from './settings/settings-store.js';
-import { topicsRoutes } from './topics/topics-routes.js';
-import { createTopicsService } from './topics/topics-service.js';
-import { createTopicsStore } from './topics/topics-store.js';
 import { requireUser } from './users/require-user.js';
 import { createUsersStore } from './users/users-store.js';
-import { createGuardedPageFetcher } from './sources/feed-detection/guarded-page-fetcher.js';
-import type { PageFetcher } from './sources/feed-detection/page-fetcher.js';
-import { sourcesRoutes } from './sources/sources-routes.js';
-import { createSourcesService } from './sources/sources-service.js';
-import { createSourcesStore } from './sources/sources-store.js';
 import { interactionsRoutes } from './interactions/interactions-routes.js';
 import { createInteractionsService } from './interactions/interactions-service.js';
 import { createInteractionsStore } from './interactions/interactions-store.js';
@@ -51,7 +43,7 @@ const REQUEST_ID_HEADER = 'X-Request-Id';
 
 /**
  * Largest request body the data routes accept. Their JSON bodies are a few hundred bytes
- * (a topic name is at most 60 characters); 16 KiB leaves room for later resources while
+ * (a subject list is a few slugs); 16 KiB leaves room for later resources while
  * refusing anything that is clearly not a real request (AGENTS.md §10).
  */
 export const REQUEST_BODY_MAX_BYTES = 16 * 1024;
@@ -83,8 +75,6 @@ export interface AppDependencies {
   readonly db: Kysely<Database>;
   /** Replaces the network for calls to Google; only tests set it. */
   readonly googleFetch?: typeof fetch;
-  /** Reads pasted URLs when adding a source; tests pass recorded pages. */
-  readonly pageFetcher?: PageFetcher;
   /** The current time; tests pass a fixed clock. */
   readonly now?: () => Date;
   /** Readiness check on the database; defaults to `select 1` on `db`. Tests pass failing ones. */
@@ -201,7 +191,7 @@ function withBodyLimit(maxBytes: number, routes: Hono<UserEnv>): Hono<UserEnv> {
  * The versioned data routes. Each request's session is resolved to the caller's `users`
  * row, whose id scopes every query below, and each feature has a body size limit.
  */
-function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<UserEnv> {
+function dataRoutes({ db, logger, now }: AppDependencies): Hono<UserEnv> {
   const v1 = new Hono<UserEnv>();
   v1.use(requireUser(createUsersStore(db)));
   const clock = now ?? (() => new Date());
@@ -229,27 +219,6 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
     withBodyLimit(
       REQUEST_BODY_MAX_BYTES,
       subjectsRoutes({ subjects: createSubjectsStore(db), logger }),
-    ),
-  );
-  v1.route(
-    '/topics',
-    withBodyLimit(
-      REQUEST_BODY_MAX_BYTES,
-      topicsRoutes({ topics: createTopicsService(createTopicsStore(db)), logger }),
-    ),
-  );
-  v1.route(
-    '/sources',
-    withBodyLimit(
-      REQUEST_BODY_MAX_BYTES,
-      sourcesRoutes({
-        sources: createSourcesService({
-          store: createSourcesStore(db),
-          pageFetcher: pageFetcher ?? createGuardedPageFetcher(),
-          now: clock,
-        }),
-        logger,
-      }),
     ),
   );
   v1.route(
