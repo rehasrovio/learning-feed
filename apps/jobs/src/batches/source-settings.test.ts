@@ -93,7 +93,7 @@ describe('source weight and mute reach the next daily batch', () => {
   }
 
   function countBySource(
-    cards: readonly { source_id: string }[],
+    cards: readonly { source_id: string | null }[],
     sourceIds: readonly string[],
   ): number[] {
     return sourceIds.map((id) => cards.filter((card) => card.source_id === id).length);

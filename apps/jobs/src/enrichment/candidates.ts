@@ -8,6 +8,7 @@ import {
   loadTopics,
   toEnrichmentCandidate,
   type EnrichmentCandidate,
+  type SourceItemColumnsWithPayload,
   type UnusableRow,
 } from '../candidates/candidate-records.js';
 
@@ -46,6 +47,8 @@ export async function loadCandidatePool(
     .leftJoin('item_enrichments as e', 'e.item_id', 'i.id')
     .select(CANDIDATE_COLUMNS_WITH_PAYLOAD)
     .where('i.user_id', '=', userId)
+    .where('i.origin', '=', 'source')
+    .$narrowType<SourceItemColumnsWithPayload>()
     .where('s.muted', '=', false)
     .where('i.fetched_at', '>=', fetchedSince)
     .where('e.item_id', 'is', null)

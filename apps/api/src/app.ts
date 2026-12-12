@@ -19,6 +19,8 @@ import {
 import { ApiError, createErrorHandler, notFoundHandler } from './http/errors.js';
 import { stdoutLogger, withFields, type Logger } from './observability/logger.js';
 import { settingsRoutes } from './settings/settings-routes.js';
+import { subjectsRoutes } from './subjects/subjects-routes.js';
+import { createSubjectsStore } from './subjects/subjects-store.js';
 import { createSettingsService } from './settings/settings-service.js';
 import { createSettingsStore } from './settings/settings-store.js';
 import { topicsRoutes } from './topics/topics-routes.js';
@@ -221,6 +223,13 @@ function dataRoutes({ db, logger, pageFetcher, now }: AppDependencies): Hono<Use
   v1.route(
     '/content',
     withBodyLimit(REQUEST_BODY_MAX_BYTES, contentRoutes({ content: createContentReaderStore(db) })),
+  );
+  v1.route(
+    '/subjects',
+    withBodyLimit(
+      REQUEST_BODY_MAX_BYTES,
+      subjectsRoutes({ subjects: createSubjectsStore(db), logger }),
+    ),
   );
   v1.route(
     '/topics',

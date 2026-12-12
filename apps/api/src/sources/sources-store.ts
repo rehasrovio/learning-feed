@@ -1,5 +1,5 @@
 import { isUniqueViolation, type Database, type SourceRow } from '@learning-feed/db';
-import { sql, type Kysely, type Transaction, type Updateable } from 'kysely';
+import { sql, type Kysely, type NotNull, type Transaction, type Updateable } from 'kysely';
 import { ConflictError, InvalidInputError } from '../common/domain-errors.js';
 import type { LatestFetch, Source, SourceActivity, SourcesStore } from './sources-service.js';
 
@@ -90,6 +90,8 @@ async function loadOutcomeCounts(
         .as('skipped'),
     ])
     .groupBy('event.source_id')
+    // Only source items match `sourceIds`, and every source item has a source.
+    .$narrowType<{ source_id: NotNull }>()
     .execute();
 
   return new Map(

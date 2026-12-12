@@ -36,7 +36,11 @@ const BATCH_SCHEMA_TABLES = [
   'users',
 ];
 
+/** Every table up to the draft review state (LF-41). */
 const APPLICATION_TABLES = [...BATCH_SCHEMA_TABLES, ...CONTENT_LIBRARY_TABLES].sort();
+
+/** Every table today: followed subjects came with library items (LF-45). */
+const LATEST_TABLES = [...APPLICATION_TABLES, 'user_subjects'].sort();
 
 /** What the first two migrations create, so reverting the third leaves exactly these. */
 const ENRICHMENT_SCHEMA_TABLES = BATCH_SCHEMA_TABLES.filter(
@@ -95,19 +99,25 @@ describe('migrations', () => {
       { migrationName: '20261210150000_generation_run_attempts', direction: 'Up' },
       { migrationName: '20261210160000_content_version_checks', direction: 'Up' },
       { migrationName: '20261210170000_draft_review_state', direction: 'Up' },
+      { migrationName: '20261212120000_library_items_and_followed_subjects', direction: 'Up' },
     ]);
-    expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
+    expect(await tableNames(db)).toEqual(LATEST_TABLES);
   });
 
   it('do nothing when rerun on an up-to-date database', async () => {
     db = await createTestDatabase();
 
     expect(await migrateToLatest(db)).toEqual([]);
-    expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
+    expect(await tableNames(db)).toEqual(LATEST_TABLES);
   });
 
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
+
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261212120000_library_items_and_followed_subjects', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261210170000_draft_review_state', direction: 'Down' },
@@ -169,6 +179,6 @@ describe('migrations', () => {
     expect(await tableNames(db)).toEqual([]);
 
     await migrateToLatest(db);
-    expect(await tableNames(db)).toEqual(APPLICATION_TABLES);
+    expect(await tableNames(db)).toEqual(LATEST_TABLES);
   });
 });
