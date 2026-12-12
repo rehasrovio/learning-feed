@@ -1,4 +1,4 @@
-import { newId, type Database } from '@learning-feed/db';
+import { newId, publishDraft, type Database } from '@learning-feed/db';
 import {
   checkDraft,
   contentCheckReportSchema,
@@ -229,7 +229,7 @@ export function createStudioStore(db: Kysely<Database>): StudioStore {
     trx: Transaction<Database>,
     versionId: string,
     input: ReviewInput,
-    decision: 'approved' | 'rejected' | 'regenerate',
+    decision: 'rejected' | 'regenerate',
     note: string | null,
   ): Promise<void> {
     await trx
@@ -544,18 +544,14 @@ export function createStudioStore(db: Kysely<Database>): StudioStore {
         // The draft was validated when saved; parse again so a corrupt row never publishes.
         contentDocumentSchema.parse(draft.document);
 
-        const version = (item.published_version ?? 0) + 1;
-        await trx
-          .updateTable('content_versions')
-          .set({ version, published_at: input.now, review_state: null, regeneration_note: null })
-          .where('id', '=', draft.id)
-          .execute();
-        await trx
-          .updateTable('content_items')
-          .set({ status: 'published', published_version: version, updated_at: input.now })
-          .where('id', '=', input.itemId)
-          .execute();
-        await addReview(trx, draft.id, input, 'approved', null);
+        const version = await publishDraft(trx, {
+          itemId: input.itemId,
+          draftId: draft.id,
+          publishedVersion: item.published_version,
+          editorUserId: input.editorUserId,
+          note: null,
+          now: input.now,
+        });
         return { version };
       });
     },

@@ -1,6 +1,6 @@
 # Runbook: writing the library
 
-How a card or lesson goes from an idea to readers (decisions 0003 and 0004). Nothing reaches readers without an editor's approval.
+How a card or lesson goes from an idea to readers (decisions 0003 and 0004). Nothing reaches readers without passing the automated checks. A draft that passes every blocking check is published as soon as it is saved ([decision 0005](../decisions/0005-automatic-approval.md)).
 
 ## Before the first run
 
@@ -35,8 +35,8 @@ How a card or lesson goes from an idea to readers (decisions 0003 and 0004). Not
 3. **Drafting**, one of:
    - outside the app: `npm run content:export`, write the answers, `npm run content:import` ([below](#drafting-outside-the-app));
    - Gemini: `npm run generate-content` (needs `GEMINI_API_KEY` in `.env.local`), or hourly in `content.yml` when `CONTENT_DRAFTING` is `gemini`.
-4. **Automated checks** run on every draft, however it was written. A draft that fails a blocking check (structure, sources, a quote not found in its source, a duplicate) never reaches the queue. It is tried again, at most three times for the same input; the reason is shown in the item's detail under the latest generation.
-5. **Review.** Studio > Queue > _Awaiting review_:
+4. **Automated checks** run on every draft, however it was written. A draft that fails a blocking check (structure, sources, a quote not found in its source, a duplicate) is never saved. It is tried again, at most three times for the same input; the reason is shown in the item's detail under the latest generation. **A draft that passes is published straight away** as the item's next version, with an `approved` review that has no editor and audit events `content.auto_approved` and `content.published`. Drafts saved before this rule (LF-53) are published with `npm run content:auto-approve`, which is safe to rerun.
+5. **Spot-check (optional).** Studio > Queue > _Published_: read items with a warning or flag first, and archive anything wrong. A draft still _Awaiting review_ (only those saved before LF-53) can be handled by hand:
    - Read the draft beside its sources. Every claim's quote is highlighted where it appears.
    - Fix wording in place and **Save draft**.
    - Then choose one:

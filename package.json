@@ -34,6 +34,7 @@
     "generate-content": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js generate-content",
     "content-report": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-report",
     "content:export": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-export",
+    "content:auto-approve": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-auto-approve",
     "content:import": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-import",
     "content:backlog": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-backlog-import",
     "prepare": "husky"

@@ -9,3 +9,4 @@ export {
 export { isUniqueViolation } from './errors.js';
 export { createPostgresDatabase } from './postgres.js';
 export { addBacklogItem, type AddBacklogItemResult } from './content/backlog.js';
+export { publishDraft, type PublishDraftInput } from './content/publish.js';
