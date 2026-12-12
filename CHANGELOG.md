@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Saves survive a brief connection drop, and app failures reach the logs (LF-65): the web app sends a request that could not reach the server again, twice with jittered waits, when repeating it is safe (never a POST or an `If-Match` edit, never after a timeout). A request that finally fails is reported to the new `POST /v1/client-errors`, which logs it as `client.request_failed` with the caller's id. Prompted by an onboarding save on an iPhone that never left the device.
 - New content comes with its cover (LF-64): the drafting instruction asks for one and the answer schema has an optional `cover`; an imported or Gemini draft with a valid cover stores it in `content_covers`, credited to the writer. A cover that breaks `coverSchema` is dropped and logged (`content.cover_dropped`); the draft is still saved. The prompt version is now `draft-v3`.
 - Card covers (LF-62): slow abstract art above each library card's title on Today, after the design's Cover card (a 320 ms fade-in, the title rising after it; still with reduced motion). A cover is data validated by `coverSchema` in `libs/shared` (shapes, the palette, motions of at most 12 px and 18–48 s spins) and drawn as SVG. Covers live in the new `content_covers` table (migration `20261213120000_content_covers`), come with `GET /v1/today` as `content.cover`, and are drafted with `content:cover-export` / `content:cover-import`. Content without one shows its subject's cover.
 

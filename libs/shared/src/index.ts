@@ -29,3 +29,4 @@ export * from './content/studio-api.js';
 export * from './content/quality.js';
 export * from './content/subjects-api.js';
 export * from './library/library-api.js';
+export * from './observability/client-errors-api.js';

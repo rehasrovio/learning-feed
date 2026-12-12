@@ -8,6 +8,11 @@ import { createFixtureFeedSource } from './data/fixture-feed-source.js';
 import { createFixtureLibrary, recordingInto } from './data/fixture-library.js';
 import { createFixtureStudioSource } from './data/fixture-studio-source.js';
 import { createApiClient } from './data/http/api-client.js';
+import {
+  browserDeviceState,
+  createClientErrorReporter,
+  flushWhenBack,
+} from './data/http/client-error-reporter.js';
 import { createHttpFeedSource, createHttpInteractionSender } from './data/http/http-feed-source.js';
 import { createHttpStudioSource } from './data/http/http-studio-source.js';
 import { createHttpSessionClient, fixtureSessionClient } from './data/session.js';
@@ -39,7 +44,24 @@ function dataServices() {
     };
   }
   // `fetch` is bound so it is called on `window`, as browsers require.
-  const api = createApiClient({ baseUrl: config.apiBaseUrl, fetch: window.fetch.bind(window) });
+  const browserFetch = window.fetch.bind(window);
+  // Requests the app could not complete reach the server's logs (LF-65).
+  const reporter = createClientErrorReporter({
+    baseUrl: config.apiBaseUrl,
+    fetch: browserFetch,
+    now: () => new Date(),
+    device: browserDeviceState(),
+  });
+  flushWhenBack(reporter, window);
+  const api = createApiClient({
+    baseUrl: config.apiBaseUrl,
+    fetch: browserFetch,
+    onRequestFailed: (failure) => {
+      reporter.record(failure);
+      // Often the server is reachable again by now, such as after a timeout.
+      void reporter.flush();
+    },
+  });
   return {
     feedSource: createHttpFeedSource(api),
     studioSource: createHttpStudioSource(api),

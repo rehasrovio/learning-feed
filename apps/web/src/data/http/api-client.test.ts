@@ -6,7 +6,12 @@ import {
   UnauthenticatedError,
   UnexpectedResponseError,
 } from '../request-errors.js';
-import { createApiClient, eitherSignal } from './api-client.js';
+import {
+  createApiClient,
+  eitherSignal,
+  RETRY_DELAYS_MS,
+  type RequestFailure,
+} from './api-client.js';
 import { fakeFetch, jsonResponse } from './fake-fetch.js';
 
 const baseUrl = 'https://api.example.com';
@@ -88,7 +93,7 @@ describe('api client: successful answers', () => {
 describe('api client: failures', () => {
   it('reports an offline device as a network error', async () => {
     const fetch = fakeFetch(() => Promise.reject(new TypeError('Failed to fetch')));
-    const client = createApiClient({ baseUrl, fetch });
+    const client = createApiClient({ baseUrl, fetch, wait: noWait });
 
     const error = await listNotes(client).catch((caught: unknown) => caught);
 
@@ -222,6 +227,158 @@ function neverAnswers(signal: AbortSignal | null | undefined): Promise<Response>
     });
   });
 }
+
+const noWait = () => Promise.resolve();
+const unreachable = () => Promise.reject(new TypeError('Load failed'));
+
+/** A client that records its waits and failures, with the jitter fixed at its middle. */
+function retryingClient(answer: Parameters<typeof fakeFetch>[0]) {
+  const fetch = fakeFetch(answer);
+  const waits: number[] = [];
+  const failures: RequestFailure[] = [];
+  const client = createApiClient({
+    baseUrl,
+    fetch,
+    timeoutMs: 50,
+    wait: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
+    random: () => 0.5,
+    onRequestFailed: (failure) => failures.push(failure),
+  });
+  return { client, fetch, waits, failures };
+}
+
+function saveNote(
+  client: ReturnType<typeof createApiClient>,
+  method: 'PUT' | 'POST',
+  headers = {},
+) {
+  return client.request({
+    method,
+    path: '/v1/notes/n1',
+    body: { name: 'First note' },
+    headers,
+    schema: noteSchema,
+  });
+}
+
+describe('api client: retrying when the server cannot be reached (LF-65)', () => {
+  it('sends a read again after a moment without signal, and returns its answer', async () => {
+    let calls = 0;
+    const { client, fetch, waits, failures } = retryingClient(() => {
+      calls += 1;
+      return calls === 1 ? unreachable() : jsonResponse(200, listResponse);
+    });
+
+    expect(await listNotes(client)).toEqual(listResponse);
+    expect(fetch.calls).toHaveLength(2);
+    expect(waits).toEqual([RETRY_DELAYS_MS[0]]);
+    expect(failures).toEqual([]);
+  });
+
+  it('sends a PUT again too, since repeating it changes nothing more', async () => {
+    let calls = 0;
+    const { client, fetch } = retryingClient(() => {
+      calls += 1;
+      return calls < 3 ? unreachable() : jsonResponse(200, { id: 'n1', name: 'First note' });
+    });
+
+    expect(await saveNote(client, 'PUT')).toEqual({ id: 'n1', name: 'First note' });
+    expect(fetch.calls).toHaveLength(3);
+  });
+
+  it('gives up after its retries and reports the failure once', async () => {
+    const { client, fetch, waits, failures } = retryingClient(unreachable);
+
+    await expect(listNotes(client)).rejects.toBeInstanceOf(NetworkError);
+
+    expect(fetch.calls).toHaveLength(RETRY_DELAYS_MS.length + 1);
+    expect(waits).toEqual(RETRY_DELAYS_MS);
+    expect(failures).toEqual([
+      {
+        method: 'GET',
+        path: '/v1/notes',
+        kind: 'unreachable',
+        status: null,
+        attempts: RETRY_DELAYS_MS.length + 1,
+        requestId: null,
+      },
+    ]);
+  });
+
+  it('varies each wait by up to a quarter, so requests do not all return at once', async () => {
+    const waits: number[] = [];
+    const client = createApiClient({
+      baseUrl,
+      fetch: fakeFetch(unreachable),
+      wait: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+      random: () => 0,
+    });
+
+    await listNotes(client).catch(() => undefined);
+
+    expect(waits).toEqual(RETRY_DELAYS_MS.map((ms) => ms * 0.75));
+  });
+
+  it.each([
+    ['a POST, which could create twice', 'POST', {}],
+    ['an edit guarded by If-Match, which would conflict with itself', 'PUT', { 'If-Match': 'v1' }],
+  ] as const)('never sends %s again', async (_name, method, headers) => {
+    const { client, fetch, failures } = retryingClient(unreachable);
+
+    await expect(saveNote(client, method, headers)).rejects.toBeInstanceOf(NetworkError);
+
+    expect(fetch.calls).toHaveLength(1);
+    expect(failures).toEqual([expect.objectContaining({ kind: 'unreachable', attempts: 1 })]);
+  });
+
+  it('never sends a timed-out request again, and reports it as a timeout', async () => {
+    const { client, fetch, failures } = retryingClient((_url, init) => neverAnswers(init.signal));
+
+    await expect(listNotes(client)).rejects.toBeInstanceOf(NetworkError);
+
+    expect(fetch.calls).toHaveLength(1);
+    expect(failures).toEqual([expect.objectContaining({ kind: 'timeout', attempts: 1 })]);
+  });
+
+  it('never repeats an answered request: a refusal is not reported, a server error is', async () => {
+    const refused = retryingClient(() => jsonResponse(400, apiError('validation_failed', 'No.')));
+    await expect(listNotes(refused.client)).rejects.toBeInstanceOf(RejectedRequestError);
+    expect(refused.fetch.calls).toHaveLength(1);
+    expect(refused.failures).toEqual([]);
+
+    const failing = retryingClient(() =>
+      jsonResponse(500, apiError('internal', 'Oops'), { 'X-Request-Id': 'req-9' }),
+    );
+    await expect(listNotes(failing.client)).rejects.toBeInstanceOf(UnexpectedResponseError);
+    expect(failing.fetch.calls).toHaveLength(1);
+    expect(failing.failures).toEqual([
+      expect.objectContaining({ kind: 'unexpected_response', status: 500, requestId: 'req-9' }),
+    ]);
+  });
+
+  it('stops retrying once the caller cancels', async () => {
+    const controller = new AbortController();
+    const fetch = fakeFetch(unreachable);
+    const client = createApiClient({
+      baseUrl,
+      fetch,
+      wait: () => {
+        controller.abort();
+        return Promise.resolve();
+      },
+    });
+
+    await expect(listNotes(client, controller.signal)).rejects.toBeDefined();
+
+    expect(fetch.calls).toHaveLength(1);
+  });
+});
 
 describe('eitherSignal', () => {
   it('combines two signals also where AbortSignal.any is missing (older Safari)', () => {

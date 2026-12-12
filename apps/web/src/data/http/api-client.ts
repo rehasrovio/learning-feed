@@ -1,4 +1,4 @@
-import { apiErrorResponseSchema } from '@learning-feed/shared';
+import { apiErrorResponseSchema, type ClientErrorKind } from '@learning-feed/shared';
 import type { z } from 'zod';
 import {
   NetworkError,
@@ -13,6 +13,16 @@ import {
  * (apps/api README), so 15 seconds leaves room for that plus a slow mobile connection.
  */
 export const REQUEST_TIMEOUT_MS = 15_000;
+
+/**
+ * Waits before each retry of a request that could not reach the server (LF-65): two
+ * retries, about half a second and then a second and a half later, each varied by up to
+ * a quarter either way so a whole screen's requests do not return at once. Long enough
+ * for a phone to come back from a moment without signal or a suspended tab, short
+ * enough that a real outage is reported within about two seconds.
+ */
+export const RETRY_DELAYS_MS: readonly number[] = [500, 1500];
+const RETRY_JITTER = 0.25;
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
 const HTTP_NO_CONTENT = 204;
@@ -47,18 +57,69 @@ export interface ApiClient {
   url(path: string, query?: Readonly<Record<string, QueryValue>>): string;
 }
 
+/** A request that ended without a usable answer, for `onRequestFailed` (LF-65). */
+export interface RequestFailure {
+  readonly method: ApiRequest<z.ZodType>['method'];
+  /** The path without its query. */
+  readonly path: string;
+  readonly kind: ClientErrorKind;
+  readonly status: number | null;
+  /** How many times it was sent, retries included. */
+  readonly attempts: number;
+  readonly requestId: string | null;
+}
+
 export interface ApiClientOptions {
   /** The API address without a trailing slash: absolute, or a path such as `/api`. */
   readonly baseUrl: string;
   /** The browser's `fetch`; tests pass a fake. */
   readonly fetch: typeof fetch;
   readonly timeoutMs?: number;
+  /** Waits before each retry; `RETRY_DELAYS_MS` unless a test passes others. */
+  readonly retryDelaysMs?: readonly number[];
+  /** Waits that long; tests pass one that does not. */
+  readonly wait?: (ms: number) => Promise<void>;
+  /** A number in [0, 1) for the jitter; `Math.random` unless a test fixes it. */
+  readonly random?: () => number;
+  /**
+   * Told about a request that could not be completed: unreachable after its retries, timed
+   * out, or answered outside the contract. Refusals (4xx) and sign-in are not failures.
+   */
+  readonly onRequestFailed?: (failure: RequestFailure) => void;
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/**
+ * Whether a request may be sent again when it could not reach the server. A first
+ * attempt may still have arrived, so only requests whose repeat changes nothing more:
+ * reads, and replacing or deleting state. Never a POST (it could create twice), and never
+ * an edit guarded by `If-Match`, whose repeat would conflict with its own first success.
+ */
+function mayRetry(request: ApiRequest<z.ZodType>): boolean {
+  if (request.method === 'POST') return false;
+  return !Object.keys(request.headers ?? {}).some((name) => name.toLowerCase() === 'if-match');
+}
+
+/** The `fetch` failed to get an answer: no connection, or no answer in time. */
+class NoAnswer {
+  constructor(
+    readonly timedOut: boolean,
+    readonly cause: unknown,
+  ) {}
 }
 
 export function createApiClient({
   baseUrl,
   fetch: fetchImpl,
   timeoutMs = REQUEST_TIMEOUT_MS,
+  retryDelaysMs = RETRY_DELAYS_MS,
+  wait = sleep,
+  random = Math.random,
+  onRequestFailed,
 }: ApiClientOptions): ApiClient {
   const url: ApiClient['url'] = (path, query = {}) => {
     const params = new URLSearchParams();
@@ -71,35 +132,83 @@ export function createApiClient({
     return `${baseUrl}${path}${search}`;
   };
 
+  /** Sends once; an answer of any status is returned, a failure to get one is `NoAnswer`. */
+  async function send(request: ApiRequest<z.ZodType>): Promise<Response | NoAnswer> {
+    const { method, path, query, body, headers, signal } = request;
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const combined = signal === undefined ? timeout : eitherSignal(signal, timeout);
+    try {
+      return await fetchImpl(url(path, query), {
+        method,
+        // The session cookie must travel with every call, also when the API is on
+        // another origin than the app.
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          ...headers,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: combined,
+      });
+    } catch (error) {
+      // The caller's own cancellation is not a failure; let it through unchanged.
+      if (signal?.aborted === true) throw error;
+      return new NoAnswer(timeout.aborted, error);
+    }
+  }
+
+  const report = (failure: RequestFailure) => {
+    onRequestFailed?.(failure);
+  };
+
   return {
     url,
-    request: async ({ method, path, query, body, headers, schema, signal }) => {
-      const timeout = AbortSignal.timeout(timeoutMs);
-      const combined = signal === undefined ? timeout : eitherSignal(signal, timeout);
-      let response: Response;
-      try {
-        response = await fetchImpl(url(path, query), {
+    request: async (request) => {
+      const { method, path, schema, signal } = request;
+      const delays = mayRetry(request) ? retryDelaysMs : [];
+      let attempts = 0;
+      let answer: Response | NoAnswer;
+      for (;;) {
+        attempts += 1;
+        answer = await send(request);
+        // A timeout is not retried: the server may still be working on it, and the user
+        // has already waited the whole timeout.
+        const delay = delays[attempts - 1];
+        if (!(answer instanceof NoAnswer) || answer.timedOut || delay === undefined) break;
+        await wait(delay * (1 - RETRY_JITTER + 2 * RETRY_JITTER * random()));
+        if (signal?.aborted === true) throw signal.reason;
+      }
+
+      if (answer instanceof NoAnswer) {
+        report({
           method,
-          // The session cookie must travel with every call, also when the API is on
-          // another origin than the app.
-          credentials: 'include',
-          headers: {
-            Accept: 'application/json',
-            ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-            ...headers,
-          },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-          signal: combined,
+          path,
+          kind: answer.timedOut ? 'timeout' : 'unreachable',
+          status: null,
+          attempts,
+          requestId: null,
         });
-      } catch (error) {
-        // The caller's own cancellation is not a failure; let it through unchanged.
-        if (signal?.aborted === true) throw error;
-        const reason = timeout.aborted
+        const reason = answer.timedOut
           ? `No answer from the server within ${String(timeoutMs)} ms.`
           : 'Could not reach the server.';
-        throw new NetworkError(reason, { cause: error });
+        throw new NetworkError(reason, { cause: answer.cause });
       }
-      return readResponse(response, schema, `${method} ${path}`);
+      try {
+        return await readResponse(answer, schema, `${method} ${path}`);
+      } catch (error) {
+        if (error instanceof UnexpectedResponseError) {
+          report({
+            method,
+            path,
+            kind: 'unexpected_response',
+            status: error.status,
+            attempts,
+            requestId: error.requestId,
+          });
+        }
+        throw error;
+      }
     },
   };
 }
