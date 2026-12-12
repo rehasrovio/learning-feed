@@ -166,6 +166,7 @@ describe('Today: reading', () => {
     const { services } = renderApp();
     await currentCard();
 
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 
     expect(services.outbox.pending()[0]?.type).toBe('skip');
@@ -178,11 +179,31 @@ describe('Today: reading', () => {
     const { services } = renderApp();
     await currentCard();
 
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'More like this' }));
 
     expect(services.outbox.pending()[0]?.type).toBe('more_like_this');
     expect(screen.getByText('More like this, starting tomorrow.')).toBeDefined();
     expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+  });
+
+  it('keeps Skip and More like this behind "More options", which Escape closes (LF-66)', async () => {
+    const { services } = renderApp();
+    await currentCard();
+    const more = screen.getByRole('button', { name: 'More options' });
+
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+
+    fireEvent.click(more);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeDefined();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'More like this' })).toBeNull();
+    expect(document.activeElement).toBe(more);
+    expect(services.outbox.pending()).toEqual([]);
   });
 
   it('opens the item in a new tab and records the open', async () => {
@@ -201,6 +222,7 @@ describe('Today: reading', () => {
     const store = onboardedStore();
     const first = renderApp({ store });
     await currentCard();
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     first.unmount();
 
@@ -249,7 +271,7 @@ describe('Today: library cards (LF-45)', () => {
     expect(within(card).getByText('2 min read')).toBeDefined();
     expect(within(card).queryByRole('link')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Read' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Read this' })).toBeDefined();
   });
 
   it('shows the subject’s cover above a library card that has none of its own (LF-62)', async () => {

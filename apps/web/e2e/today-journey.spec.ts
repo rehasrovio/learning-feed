@@ -50,7 +50,7 @@ test('first run, then open -> swipe through -> read a card -> Done', async ({ pa
   await swipe(page, card, 'left');
   await expect(progress).toHaveAttribute('aria-valuetext', '6 of 6');
 
-  await page.getByRole('button', { name: 'Read' }).click();
+  await page.getByRole('button', { name: 'Read this' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Takeaway' })).toBeVisible();
   await expectNoAccessibilityViolations(page);
   await page.getByRole('button', { name: 'Done' }).click();
@@ -95,6 +95,7 @@ test('Done -> worth revisiting -> read it -> back to Done', async ({ page }) => 
 test('opens on Today every time, keeping its place', async ({ page }) => {
   await page.goto('/');
   await finishOnboarding(page);
+  await page.getByRole('button', { name: 'More options' }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('button', { name: 'Library' }).click();
 

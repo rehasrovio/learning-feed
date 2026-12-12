@@ -24,7 +24,7 @@ async function openLibraryCard(options: Parameters<typeof renderApp>[0] = {}) {
   for (let step = 0; step < 3; step += 1) {
     fireEvent.keyDown(document.body, { key: 'j' });
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Read' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Read this' }));
   await screen.findByRole('heading', { level: 1, name: card.document.title });
   return rendered;
 }
@@ -149,7 +149,7 @@ describe('the reader: when content cannot be read', () => {
     renderApp({ feedSource: { ...working, getContent } });
     await screen.findByRole('article');
     for (let step = 0; step < 3; step += 1) fireEvent.keyDown(document.body, { key: 'j' });
-    fireEvent.click(screen.getByRole('button', { name: 'Read' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read this' }));
 
     expect(await screen.findByRole('heading', { name: "Couldn't open this" })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

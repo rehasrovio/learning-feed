@@ -7,6 +7,7 @@ import type { ReaderTarget } from '../reader/reader-target.js';
 import { intentFromKey, type CardIntent } from './card-input.js';
 import { focusTopic } from './focus-topic.js';
 import { ProgressHeader } from './ProgressHeader.js';
+import { TodayActions } from './TodayActions.js';
 import { TodayCardView } from './TodayCardView.js';
 import {
   applyCommand,
@@ -207,59 +208,25 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         />
       </div>
 
-      <div className="today__actions" role="group" aria-label="Card actions">
-        <button
-          type="button"
-          className="today__action"
-          onClick={() => {
-            act('skip');
-          }}
-        >
-          Skip
-        </button>
-        <button
-          type="button"
-          className="today__action"
-          onClick={() => {
-            act('more_like_this');
-          }}
-        >
-          More like this
-        </button>
-        {current.content === null ? null : (
-          <button
-            type="button"
-            className="today__action"
-            onClick={() => {
-              act('open');
-            }}
-          >
-            Read
-          </button>
-        )}
-        {current.item.url === null ? null : (
-          <a
-            className="today__action"
-            href={current.item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => {
-              record(current, 'open');
-            }}
-          >
-            Open
-          </a>
-        )}
-        <button
-          type="button"
-          className="today__action today__action--save"
-          onClick={() => {
-            act('save');
-          }}
-        >
-          Save
-        </button>
-      </div>
+      <TodayActions
+        key={current.item.id}
+        card={current}
+        onRead={() => {
+          act('open');
+        }}
+        onOpenLink={() => {
+          record(current, 'open');
+        }}
+        onSave={() => {
+          act('save');
+        }}
+        onSkip={() => {
+          act('skip');
+        }}
+        onMoreLikeThis={() => {
+          act('more_like_this');
+        }}
+      />
 
       <p className="today__hint">
         Keys: <kbd>j</kbd>/<kbd>k</kbd> next and previous, <kbd>s</kbd> save, <kbd>x</kbd> skip,{' '}

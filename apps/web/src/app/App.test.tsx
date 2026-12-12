@@ -143,6 +143,7 @@ describe('App: syncing actions', () => {
     const { services } = renderApp({ interactionSender: sender });
     await screen.findByRole('article');
 
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
 
     await waitFor(() => {
