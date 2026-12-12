@@ -16,6 +16,8 @@ import { systemClock } from './platform/clock.js';
 import { createInstallPrompt } from './platform/install-prompt.js';
 import { registerServiceWorker } from './platform/register-service-worker.js';
 import { createBrowserStore } from './platform/storage.js';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/source-serif-4/opsz.css';
 import './styles/theme.css';
 import './styles/base.css';
 

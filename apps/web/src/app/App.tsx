@@ -79,7 +79,7 @@ export function App() {
         {reading === null && tab === 'library' ? (
           <LibraryScreen onOpenContent={setReading} />
         ) : null}
-        {reading === null && tab === 'subjects' ? <SubjectsScreen /> : null}
+        {reading === null && tab === 'explore' ? <SubjectsScreen /> : null}
         {reading === null && tab === 'studio' && isEditor ? (
           <Suspense fallback={<StatusPanel tone="loading" title="Opening the Studio…" />}>
             <StudioScreen />

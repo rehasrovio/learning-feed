@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 
-export const TABS = ['today', 'library', 'subjects'] as const;
+export const TABS = ['today', 'library', 'explore'] as const;
 /** The Content Studio's tab, offered to editors only. */
 export const EDITOR_TABS = [...TABS, 'studio'] as const;
 export type Tab = (typeof EDITOR_TABS)[number];
@@ -8,7 +8,7 @@ export type Tab = (typeof EDITOR_TABS)[number];
 const TAB_LABELS: Record<Tab, string> = {
   today: 'Today',
   library: 'Library',
-  subjects: 'Subjects',
+  explore: 'Explore',
   studio: 'Studio',
 };
 
@@ -16,17 +16,15 @@ const TAB_LABELS: Record<Tab, string> = {
 const TAB_ICONS: Record<Tab, ReactElement> = {
   today: (
     <>
-      <rect x="5" y="3" width="14" height="18" rx="3" />
-      <path d="M9 8h6M9 12h6M9 16h3" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" />
     </>
   ),
-  library: <path d="M6 3h12v18l-6-4-6 4z" />,
-  subjects: (
+  library: <path d="M5 4h4v16H5zM10 4h4v16h-4zM15.5 4.5l3.8 1-3.8 14.5-3.3-.9" />,
+  explore: (
     <>
-      <rect x="4" y="4" width="7" height="7" rx="1.5" />
-      <rect x="13" y="4" width="7" height="7" rx="1.5" />
-      <rect x="4" y="13" width="7" height="7" rx="1.5" />
-      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+      <circle cx="12" cy="12" r="9" />
+      <path d="M15.5 8.5l-2 5-5 2 2-5z" />
     </>
   ),
   studio: (
@@ -40,11 +38,11 @@ const TAB_ICONS: Record<Tab, ReactElement> = {
 interface BottomNavProps {
   current: Tab;
   onSelect: (tab: Tab) => void;
-  /** The tabs to offer: Today, Library and Subjects, plus Studio for editors. */
+  /** The tabs to offer: Today, Library and Explore, plus Studio for editors. */
   tabs?: readonly Tab[];
 }
 
-/** Three tabs for readers: Today, Library, Subjects. Editors also get Studio. */
+/** Three tabs for readers: Today, Library, Explore. Editors also get Studio. */
 export function BottomNav({ current, onSelect, tabs = TABS }: BottomNavProps) {
   return (
     <nav className="bottom-nav" aria-label="Main">
@@ -58,9 +56,11 @@ export function BottomNav({ current, onSelect, tabs = TABS }: BottomNavProps) {
             onSelect(tab);
           }}
         >
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
-            {TAB_ICONS[tab]}
-          </svg>
+          <span className="bottom-nav__icon">
+            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24">
+              {TAB_ICONS[tab]}
+            </svg>
+          </span>
           {TAB_LABELS[tab]}
         </button>
       ))}

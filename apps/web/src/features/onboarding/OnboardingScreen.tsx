@@ -57,9 +57,19 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 
   return (
     <main className="onboarding">
-      <p className="onboarding__step">
-        Step {step} of {STEP_COUNT}
-      </p>
+      <div className="onboarding__progress">
+        <div className="onboarding__bars" aria-hidden="true">
+          {Array.from({ length: STEP_COUNT }, (_, index) => (
+            <span
+              key={index}
+              className={index < step ? 'onboarding__bar onboarding__bar--done' : 'onboarding__bar'}
+            />
+          ))}
+        </div>
+        <p className="onboarding__step">
+          Step {step} of {STEP_COUNT}
+        </p>
+      </div>
       {step === 1 ? (
         <SubjectsStep
           heading={heading}
@@ -117,14 +127,14 @@ function SubjectsStep({
           easiest first.
         </p>
       </div>
-      <div className="onboarding__topics" role="group" aria-label="Subjects">
+      <div className="tile-grid" role="group" aria-label="Subjects">
         {SUBJECTS.map((subject) => {
           const isOn = selected.includes(subject.slug);
           return (
             <button
               key={subject.slug}
               type="button"
-              className="onboarding__topic"
+              className="tile"
               aria-pressed={isOn}
               onClick={() => {
                 onChange(
@@ -185,10 +195,10 @@ function BatchSizeStep({
           Each day&apos;s batch has a real end. Start small; you can change this later.
         </p>
       </div>
-      <fieldset className="onboarding__sizes">
+      <fieldset className="tile-grid onboarding__sizes">
         <legend className="visually-hidden">Cards per day</legend>
         {BATCH_SIZES.map((size) => (
-          <label key={size} className="onboarding__size">
+          <label key={size} className="tile onboarding__size">
             <input
               type="radio"
               name="batch-size"

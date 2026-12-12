@@ -31,6 +31,13 @@ interface TodayReaderProps {
   onOpenContent: (target: ReaderTarget) => void;
 }
 
+/** A short confirmation over the tab bar; a save can be undone from it. */
+interface Notice {
+  text: string;
+  /** The card just saved, when Undo should be offered. */
+  undoSaveOf: TodayCard | null;
+}
+
 /**
  * Reads today's batch one card at a time, then shows Done. Every action is queued in the
  * outbox before the screen moves on, so nothing depends on the network.
@@ -43,10 +50,11 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
   );
   const [closed, setClosed] = useState(false);
   const [announcement, setAnnouncement] = useState('');
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
   const current = cards[progress.cursor];
   const total = cards.length;
+  const undoable = notice?.undoSaveOf ?? null;
 
   function update(command: ProgressCommand): void {
     const next = applyCommand(progress, cards, command);
@@ -77,6 +85,13 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
     if (card.item.url !== null) window.open(card.item.url, '_blank', 'noopener,noreferrer');
   }
 
+  /** The toast's Undo: the card leaves the Library and is back on screen, undecided. */
+  function undoSave(card: TodayCard): void {
+    record(card, 'unsave');
+    update({ type: 'undo_save', itemId: card.item.id });
+    setNotice({ text: 'Removed from Library', undoSaveOf: null });
+  }
+
   function act(intent: CardIntent | 'more_like_this'): void {
     if (current === undefined) {
       return;
@@ -92,7 +107,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         record(current, intent);
         update({ type: 'decide', decision: intent });
         if (intent === 'save') {
-          setNotice('Saved to Library.');
+          setNotice({ text: 'Saved to Library', undoSaveOf: current });
         }
         return;
       case 'open':
@@ -100,7 +115,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         return;
       case 'more_like_this':
         record(current, 'more_like_this');
-        setNotice('More like this, starting tomorrow.');
+        setNotice({ text: 'More like this, starting tomorrow.', undoSaveOf: null });
         return;
     }
   }
@@ -251,9 +266,22 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         <kbd>Enter</kbd> open.
       </p>
 
-      <p className="today__notice" role="status">
-        {notice}
-      </p>
+      <div className={notice === null ? 'visually-hidden' : 'toast'}>
+        <p className="toast__text" role="status">
+          {notice?.text}
+        </p>
+        {undoable === null ? null : (
+          <button
+            type="button"
+            className="toast__action"
+            onClick={() => {
+              undoSave(undoable);
+            }}
+          >
+            Undo
+          </button>
+        )}
+      </div>
       <p className="visually-hidden" aria-live="polite">
         {announcement}
       </p>

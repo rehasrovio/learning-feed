@@ -65,7 +65,7 @@ describe('App', () => {
       within(nav)
         .getAllByRole('button')
         .map((tab) => tab.textContent),
-    ).toEqual(['Today', 'Library', 'Subjects']);
+    ).toEqual(['Today', 'Library', 'Explore']);
     fireEvent.click(within(nav).getByRole('button', { name: 'Library' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeDefined();
     expect(await screen.findByRole('list', { name: 'Saved items' })).toBeDefined();

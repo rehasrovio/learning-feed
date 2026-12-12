@@ -63,42 +63,302 @@ h1[tabindex='-1']:focus {
   border: 0;
 }
 
-/* Buttons. One look per role; screens never restyle them. */
+/* Buttons. One look per role; screens never restyle them. The label says the outcome. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   min-height: 48px;
-  padding: 0 24px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-strong);
-  background: transparent;
+  padding: 0 22px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: var(--color-raised);
   color: var(--color-text);
   font: 600 1rem / 1.2 var(--font-ui);
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background-color var(--motion-quick) ease,
+    border-color var(--motion-quick) ease;
 }
 
+/* One primary action per view. */
 .button--primary {
-  background: var(--color-strong);
-  color: var(--color-on-strong);
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button--primary:active {
+  background: var(--color-accent-pressed);
+}
+
+/* A quiet action, such as Skip: text in the accent, no box. */
+.button--text {
+  padding: 0 16px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-accent);
 }
 
 .button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  border-color: transparent;
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+}
+
+/* A square 48 px button holding an icon; it always carries an aria-label. */
+.icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: var(--color-raised);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.icon-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.icon-button[aria-pressed='true'] svg {
+  fill: currentColor;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 4px 12px;
   border-radius: var(--radius-pill);
   background: var(--color-chip-bg);
   color: var(--color-chip-text);
   font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Small grey line above a title: subject, type, read time. */
+.meta {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
   font-weight: 500;
+}
+
+/* Uppercase label over a list, such as "Up next". */
+.eyebrow {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/*
+ * A dark bar that confirms an action and may offer Undo. It sits in the page flow under
+ * the controls it is about, so it never covers them.
+ */
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px 6px 16px;
+  border-radius: var(--radius-control);
+  background: var(--color-strong);
+  color: var(--color-on-strong);
+  font-size: 0.9375rem;
+}
+
+.toast__text {
+  flex: 1;
+}
+
+.toast__action {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-toast-action);
+  font: 600 0.9375rem var(--font-ui);
+  cursor: pointer;
+}
+
+/* Screen title, such as "Today" or "Library". */
+.screen-title {
+  font-size: 1.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+/* A panel on the canvas: settings groups, cards. */
+.surface {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+/*
+ * One choice from a few, as a segmented control. The real radio stays in the label,
+ * invisible but focusable, so keyboard and screen readers work as with a plain radio.
+ */
+.segmented {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-track);
+}
+
+.segmented__option {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented__option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented__option:has(input:checked) {
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(32 36 31 / 12%);
+}
+
+.segmented__option:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/*
+ * A choice that can be on or off, drawn as a tile with a check when selected. Used as a
+ * toggle button (aria-pressed) or a label around a hidden, focusable checkbox or radio.
+ */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 14px 40px 14px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 600 1rem / 1.3 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile__sub {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.tile input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tile[aria-pressed='true'],
+.tile:has(input:checked) {
+  padding: 13px 39px 13px 13px;
+  border: 2px solid var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.tile[aria-pressed='true']::after,
+.tile:has(input:checked)::after {
+  content: '✓';
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  transform: translateY(-50%);
+}
+
+.tile:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.tile:has(input:disabled),
+.tile:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Text fields and pickers. */
+.input {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: 400 1rem var(--font-ui);
 }
 
 /* A problem shown next to the field or button it is about. */

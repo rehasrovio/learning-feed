@@ -43,7 +43,7 @@ test('first run, then open -> swipe through -> read a card -> Done', async ({ pa
 
   const card = page.getByRole('article');
   await swipe(page, card, 'right');
-  await expect(page.getByText('Saved to Library.')).toBeVisible();
+  await expect(page.getByText('Saved to Library')).toBeVisible();
   await expect(progress).toHaveAttribute('aria-valuetext', '4 of 6');
   await swipe(page, card, 'left');
   await expect(progress).toHaveAttribute('aria-valuetext', '5 of 6');

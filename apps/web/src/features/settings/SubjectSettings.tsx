@@ -38,26 +38,28 @@ function SubjectSettingsForm({ saved, update }: FormProps) {
         Subjects you follow
       </h2>
       <fieldset className="batch-settings__field">
-        <legend>
+        <legend className="batch-settings__hint">
           Learning Feed's own cards and lessons on these subjects join your daily batch, easiest
           first.
         </legend>
-        {SUBJECTS.map((subject) => (
-          <label key={subject.slug} className="batch-settings__size">
-            <input
-              type="checkbox"
-              checked={draft.includes(subject.slug)}
-              onChange={(event) => {
-                setDraft(
-                  event.target.checked
-                    ? [...draft, subject.slug]
-                    : draft.filter((slug) => slug !== subject.slug),
-                );
-              }}
-            />
-            {subject.name}
-          </label>
-        ))}
+        <div className="tile-grid">
+          {SUBJECTS.map((subject) => (
+            <label key={subject.slug} className="tile">
+              <input
+                type="checkbox"
+                checked={draft.includes(subject.slug)}
+                onChange={(event) => {
+                  setDraft(
+                    event.target.checked
+                      ? [...draft, subject.slug]
+                      : draft.filter((slug) => slug !== subject.slug),
+                  );
+                }}
+              />
+              {subject.name}
+            </label>
+          ))}
+        </div>
       </fieldset>
       <button
         className="button button--primary"

@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- New look, "Quiet Editorial" (LF-56): a cream canvas with a deep green accent, Source Serif 4 for content and Inter for the interface (self-hosted), new icons, tiles and segmented controls in place of plain checkboxes and radios, and a green app icon. The Subjects tab is now Explore. After Save, "Saved to Library" offers Undo, which records `unsave` and puts the card back.
+
 ### Fixed
 
 - The installed app now picks up new versions on its own (LF-55). It looks for one each time it comes back to the screen and hourly while open, and switches (one reload) only while in the background or before anything was tapped, so nobody loses their place. Before, a resumed app could keep running an old version until it was fully closed twice.
