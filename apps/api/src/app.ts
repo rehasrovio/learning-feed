@@ -19,6 +19,7 @@ import {
 import { ApiError, createErrorHandler, notFoundHandler } from './http/errors.js';
 import { stdoutLogger, withFields, type Logger } from './observability/logger.js';
 import { settingsRoutes } from './settings/settings-routes.js';
+import { clientErrorsRoutes } from './client-errors/client-errors-routes.js';
 import { subjectsRoutes } from './subjects/subjects-routes.js';
 import { createSubjectsStore } from './subjects/subjects-store.js';
 import { createSettingsService } from './settings/settings-service.js';
@@ -251,6 +252,7 @@ function dataRoutes({ db, logger, now }: AppDependencies): Hono<UserEnv> {
       settingsRoutes({ settings: createSettingsService(createSettingsStore(db)), logger }),
     ),
   );
+  v1.route('/client-errors', withBodyLimit(REQUEST_BODY_MAX_BYTES, clientErrorsRoutes({ logger })));
   // Carries up to 100 queued actions, so it gets the larger limit.
   v1.route(
     '/interactions',
