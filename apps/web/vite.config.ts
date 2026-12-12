@@ -10,10 +10,10 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // A new version activates on the next launch without asking; the app holds no
-      // unsaved work that a reload could lose (progress and actions are on the device).
-      registerType: 'autoUpdate',
-      injectRegister: 'script-defer',
+      // A new version waits until the app can reload without anyone losing their place;
+      // src/platform/app-updates.ts decides when, and registers the worker itself.
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon-180.png'],
       manifest: {
         id: '/',

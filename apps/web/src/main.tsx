@@ -14,6 +14,7 @@ import { createHttpSessionClient, fixtureSessionClient } from './data/session.js
 import { fixtureInteractionSender } from './features/actions/outbox-sync.js';
 import { systemClock } from './platform/clock.js';
 import { createInstallPrompt } from './platform/install-prompt.js';
+import { registerServiceWorker } from './platform/register-service-worker.js';
 import { createBrowserStore } from './platform/storage.js';
 import './styles/theme.css';
 import './styles/base.css';
@@ -67,3 +68,5 @@ createRoot(rootElement).render(
     </AppProviders>
   </StrictMode>,
 );
+
+registerServiceWorker();
