@@ -27,3 +27,4 @@ export * from './content/content-api.js';
 export * from './content/studio-api.js';
 export * from './content/quality.js';
 export * from './content/subjects-api.js';
+export * from './library/library-api.js';

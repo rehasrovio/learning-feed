@@ -199,3 +199,30 @@ export async function insertTestPublishedContent(
     .execute();
   return { contentItemId, versionId, conceptId };
 }
+
+export interface TestLibraryItemValues {
+  readonly userId: string;
+  readonly content: TestPublishedContent;
+  readonly title?: string;
+}
+
+/** Inserts a user's copy of published content (`origin = 'library'`), as the batch build does. */
+export async function insertTestLibraryItem(
+  db: Kysely<Database>,
+  { userId, content, title = 'A library card' }: TestLibraryItemValues,
+): Promise<{ readonly id: string }> {
+  const id = newId();
+  await db
+    .insertInto('items')
+    .values({
+      id,
+      user_id: userId,
+      origin: 'library',
+      content_item_id: content.contentItemId,
+      content_version_id: content.versionId,
+      title,
+      fetched_at: new Date('2026-12-04T06:05:00Z'),
+    })
+    .execute();
+  return { id };
+}

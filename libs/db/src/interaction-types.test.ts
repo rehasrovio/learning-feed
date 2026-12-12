@@ -5,7 +5,10 @@ import type { Database } from './schema.js';
 import { newId } from './ids.js';
 import { createTestDatabase, insertTestPublishedContent, insertTestUser } from './testing/index.js';
 
-/** LF-46: `interactions.type` accepts `done`; rolling back keeps the rows it holds. */
+/**
+ * `interactions.type` accepts `done` (LF-46) and `unsave` (LF-19). Rolling either back keeps
+ * the rows it holds and refuses new ones.
+ */
 
 let db: Kysely<Database>;
 
@@ -40,15 +43,30 @@ async function insertInteraction(type: string): Promise<void> {
     VALUES (${newId()}, ${userId}, ${itemId}, ${type}, now(), now())`.execute(db);
 }
 
-describe('the done interaction (LF-46)', () => {
-  it('is accepted, and rolling back keeps it while refusing new ones', async () => {
-    await insertInteraction('done');
+async function countOf(type: string): Promise<number> {
+  const { rows } = await sql<{ count: number }>`
+    SELECT count(*)::int AS count FROM interactions WHERE type = ${type}`.execute(db);
+  return rows[0]?.count ?? 0;
+}
+
+describe('the unsave and done interactions', () => {
+  it('rolling back LF-19 keeps unsave rows, refuses new ones, and still accepts done', async () => {
+    await insertInteraction('unsave');
 
     await migrateDown(db);
 
-    const { rows } = await sql<{ count: number }>`
-      SELECT count(*)::int AS count FROM interactions WHERE type = 'done'`.execute(db);
-    expect(rows[0]?.count).toBe(1);
+    expect(await countOf('unsave')).toBe(1);
+    await expect(insertInteraction('unsave')).rejects.toThrow(/interactions_type_known/);
+    await insertInteraction('done');
+  });
+
+  it('rolling back LF-46 too keeps done rows and refuses new ones', async () => {
+    await insertInteraction('done');
+
+    await migrateDown(db);
+    await migrateDown(db);
+
+    expect(await countOf('done')).toBe(1);
     await expect(insertInteraction('done')).rejects.toThrow(/interactions_type_known/);
   });
 

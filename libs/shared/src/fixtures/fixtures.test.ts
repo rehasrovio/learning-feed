@@ -13,6 +13,7 @@ import { itemSchema } from '../items/item.js';
 import { sourceSchema } from '../sources/source.js';
 import { topicSchema } from '../topics/topic.js';
 import { contentDetailSchema } from '../content/content-api.js';
+import { libraryItemSchema, libraryResponseSchema } from '../library/library-api.js';
 import * as fixtures from './index.js';
 
 /** Each named fixture group and the schema every member must satisfy. */
@@ -25,6 +26,8 @@ const groups: [string, Record<string, unknown>, z.ZodType][] = [
   ['interactionFixtures', fixtures.interactionFixtures, interactionSchema],
   ['todayResponseFixtures', fixtures.todayResponseFixtures, todayResponseSchema],
   ['apiErrorFixtures', fixtures.apiErrorFixtures, apiErrorResponseSchema],
+  ['libraryItemFixtures', fixtures.libraryItemFixtures, libraryItemSchema],
+  ['libraryResponseFixtures', fixtures.libraryResponseFixtures, libraryResponseSchema],
 ];
 
 const singles: [string, unknown, z.ZodType][] = [
