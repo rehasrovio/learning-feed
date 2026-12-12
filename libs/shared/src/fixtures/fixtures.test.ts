@@ -12,6 +12,7 @@ import {
 import { itemSchema } from '../items/item.js';
 import { sourceSchema } from '../sources/source.js';
 import { topicSchema } from '../topics/topic.js';
+import { contentDetailSchema } from '../content/content-api.js';
 import * as fixtures from './index.js';
 
 /** Each named fixture group and the schema every member must satisfy. */
@@ -27,6 +28,12 @@ const groups: [string, Record<string, unknown>, z.ZodType][] = [
 ];
 
 const singles: [string, unknown, z.ZodType][] = [
+  ...Object.entries(fixtures.contentDetailFixtures).flatMap(
+    ([subject, { card, lesson }]): [string, unknown, z.ZodType][] => [
+      [`contentDetailFixtures.${subject}.card`, card, contentDetailSchema],
+      [`contentDetailFixtures.${subject}.lesson`, lesson, contentDetailSchema],
+    ],
+  ),
   [
     'interactionsApiFixtures.syncRequest',
     fixtures.interactionsApiFixtures.syncRequest,

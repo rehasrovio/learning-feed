@@ -11,6 +11,7 @@ export const queryKeys = {
   today: (date: LocalDate) => ['today', date] as const,
   settings: ['settings'] as const,
   subjects: ['subjects'] as const,
+  content: (id: string) => ['content', id] as const,
   role: ['role'] as const,
 };
 
@@ -21,6 +22,9 @@ export const queryKeys = {
  * decisions made on another device) without asking the server at all.
  */
 const DEVICE_COPY_UPDATED_AT_MS = 0;
+
+/** How long an opened piece of content counts as fresh: one hour. */
+const CONTENT_STALE_TIME_MS = 60 * 60 * 1000;
 
 /**
  * Today's batch. The copy cached on the device is shown at once, then refreshed in the
@@ -34,6 +38,20 @@ export function useTodayQuery(date: LocalDate) {
     queryFn: ({ signal }) => feedSource.getToday(date, signal),
     initialData: () => todayCache.read(date) ?? undefined,
     initialDataUpdatedAt: DEVICE_COPY_UPDATED_AT_MS,
+    networkMode: 'always',
+  });
+}
+
+/**
+ * One published card or lesson (LF-46). Content is immutable per version, so a copy is
+ * fresh for an hour; the source keeps one on the device for offline reading.
+ */
+export function useContentQuery(id: string) {
+  const { feedSource } = useServices();
+  return useQuery({
+    queryKey: queryKeys.content(id),
+    queryFn: ({ signal }) => feedSource.getContent(id, signal),
+    staleTime: CONTENT_STALE_TIME_MS,
     networkMode: 'always',
   });
 }

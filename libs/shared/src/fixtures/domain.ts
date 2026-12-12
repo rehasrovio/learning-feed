@@ -103,6 +103,12 @@ export const sourceFixtures = {
   },
 } satisfies Record<string, Source>;
 
+/**
+ * The user's copy of the science card (LF-45): a library item has no source shape, so it
+ * is not in `itemFixtures`; Today serves it at position 6.
+ */
+export const libraryItemFixtureId = fixtureId('item', 60);
+
 export const itemFixtures = {
   article: {
     id: fixtureId('item', 1),
@@ -267,6 +273,12 @@ export const batchFixtures = {
         kind: 'resurfaced',
         itemId: itemFixtures.savedEarlier.id,
         reason: reasons.resurfaced,
+      },
+      {
+        position: 6,
+        kind: 'concept',
+        itemId: libraryItemFixtureId,
+        reason: { code: 'key_concept', label: 'New in Science' },
       },
     ],
     generatedAt: fixtureNow,

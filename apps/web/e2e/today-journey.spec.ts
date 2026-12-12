@@ -3,11 +3,12 @@ import { expectNoAccessibilityViolations, finishOnboarding } from './journeys.js
 
 /**
  * The critical journey on the LF-10 fixtures: first run, open on Today, swipe through
- * the batch, reach Done. The fixture batch has five cards and starts on card 3, because
- * cards 1 and 2 were already decided on another device.
+ * the batch, read the library card in the reader (LF-46), reach Done. The fixture batch
+ * has six cards and starts on card 3, because cards 1 and 2 were already decided on
+ * another device; card 6 is from the library.
  */
 
-const FIXTURE_CARDS_LEFT = 3;
+const FIXTURE_CARDS_LEFT = 4;
 
 /** Swipe distance in CSS pixels; well past the 48 px swipe threshold. */
 const SWIPE_PX = 160;
@@ -30,22 +31,31 @@ async function swipe(page: Page, card: Locator, direction: 'up' | 'right' | 'lef
   await page.mouse.up();
 }
 
-test('first run, then open -> swipe through -> Done', async ({ page }) => {
+test('first run, then open -> swipe through -> read a card -> Done', async ({ page }) => {
   await page.goto('/');
   await expectNoAccessibilityViolations(page);
   await finishOnboarding(page);
 
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   const progress = page.getByRole('progressbar', { name: "Today's batch" });
-  await expect(progress).toHaveAttribute('aria-valuetext', '3 of 5');
+  await expect(progress).toHaveAttribute('aria-valuetext', '3 of 6');
   await expectNoAccessibilityViolations(page);
 
   const card = page.getByRole('article');
   await swipe(page, card, 'right');
   await expect(page.getByText('Saved to Library.')).toBeVisible();
-  await expect(progress).toHaveAttribute('aria-valuetext', '4 of 5');
+  await expect(progress).toHaveAttribute('aria-valuetext', '4 of 6');
   await swipe(page, card, 'left');
-  await expect(progress).toHaveAttribute('aria-valuetext', '5 of 5');
+  await expect(progress).toHaveAttribute('aria-valuetext', '5 of 6');
+  await swipe(page, card, 'left');
+  await expect(progress).toHaveAttribute('aria-valuetext', '6 of 6');
+
+  await page.getByRole('button', { name: 'Read' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Takeaway' })).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await expect(progress).toHaveAttribute('aria-valuetext', '6 of 6');
   await expect(page.getByRole('button', { name: 'Finish' })).toBeVisible();
   await swipe(page, card, 'up');
 
@@ -70,7 +80,7 @@ test('opens on Today every time, keeping its place', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: "Today's batch" })).toHaveAttribute(
     'aria-valuetext',
-    '4 of 5',
+    '4 of 6',
   );
 });
 
@@ -86,6 +96,31 @@ test('reads the batch with the keyboard alone', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: "You're done for today." }),
   ).toBeFocused();
+});
+
+test('reads a lesson section by section, from a card link, and comes back', async ({ page }) => {
+  await page.goto('/');
+  await finishOnboarding(page);
+  await expect(page.getByRole('article')).toBeVisible();
+  for (let card = 1; card < FIXTURE_CARDS_LEFT; card += 1) {
+    await page.keyboard.press('j');
+  }
+  await page.keyboard.press('Enter');
+  const goDeeper = page.getByRole('region', { name: 'Go deeper' });
+  await goDeeper.getByRole('button').first().click();
+
+  await expect(page.getByText(/^Section 1 of \d+$/)).toBeVisible();
+  while (await page.getByRole('button', { name: 'Next' }).isVisible()) {
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await expect(page.getByRole('heading', { name: 'Check your understanding' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show answer' }).first().click();
+  await expectNoAccessibilityViolations(page);
+
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('region', { name: 'Go deeper' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
 });
 
 test('today is readable offline once loaded', async ({ page, context }) => {
