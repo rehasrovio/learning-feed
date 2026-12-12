@@ -19,15 +19,24 @@ export const coverRequestFileName = (itemId: string): string => `${itemId}.cover
 export const coverFileName = (itemId: string): string => `${itemId}.cover.json`;
 export const COVER_FILE_SUFFIX = '.cover.json';
 
-/** What the artist is asked to do: the Quiet Editorial "Cover card" rules (LF-62). */
-export const COVER_INSTRUCTIONS = [
-  'Draw a calm, abstract cover for this learning card, shown above its title before reading.',
-  'Reply with the cover JSON only, matching coverSchema. The app draws it as SVG in a 280 x 240 box (x right, y down).',
+/**
+ * The Quiet Editorial "Cover card" rules (LF-62), given to whoever draws a cover: the
+ * artist of `cover-export` and, since LF-64, the writer of a draft.
+ */
+export const COVER_DESIGN_RULES = [
+  'The app draws the cover as SVG in a 280 x 240 box (x right, y down).',
   'Show the idea, not a picture of it: a metaphor in a few shapes (orbits, loops, layers, paths, grids). No text, no faces, no logos.',
   'Use 3 to 10 shapes. Keep the centre of interest near the middle; shapes may run a little past the edges.',
   'Colours come from the palette only. Gold is the one warm accent: at most 3 shapes, usually 1. Prefer evergreen and mint lines on sage or cream, or the ink background for a dark one.',
   'Motion is slow and small: at most 2 or 3 moving shapes, spins of 18 to 48 seconds, breathing of 4 to 12 seconds, drifts of at most 12. Nothing flashes.',
   'Name the art in "motif" with two or three words, such as "Open loops".',
+];
+
+/** What the artist of `cover-export` is asked to do. */
+export const COVER_INSTRUCTIONS = [
+  'Draw a calm, abstract cover for this learning card, shown above its title before reading.',
+  'Reply with the cover JSON only, matching coverSchema.',
+  ...COVER_DESIGN_RULES,
 ].join('\n');
 
 const itemIdSchema = z.uuid();

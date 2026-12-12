@@ -3,6 +3,7 @@ import {
   checkDraft,
   documentReadTimeMinutes,
   type ContentType,
+  type Cover,
   type ExistingContent,
 } from '@learning-feed/shared';
 import { createHash } from 'node:crypto';
@@ -385,6 +386,7 @@ export async function acceptAnswer(
         }),
       )
       .execute();
+    if (draft.cover !== null) await saveCover(trx, candidate.itemId, runId, draft.cover, now());
     await trx
       .updateTable('generation_runs')
       .set({ status: 'succeeded', content_version_id: versionId, finished_at: now() })
@@ -392,7 +394,14 @@ export async function acceptAnswer(
       .execute();
     return autoApprove(trx, { itemId: candidate.itemId, draftId: versionId, now: now() });
   });
-  logger.log('info', 'content.drafted', { ...fields, claims: draft.claims.length });
+  if (draft.coverProblem !== null) {
+    logger.log('warn', 'content.cover_dropped', { ...fields, reason: draft.coverProblem });
+  }
+  logger.log('info', 'content.drafted', {
+    ...fields,
+    claims: draft.claims.length,
+    cover: draft.cover !== null,
+  });
   if (version !== null) logger.log('info', 'content.auto_approved', { ...fields, version });
   return 'drafted';
 }
@@ -490,4 +499,29 @@ export async function autoApproveWaitingDrafts(
     logger.log('info', 'content.auto_approved', { contentItemId: itemId, version });
   }
   return { published, waiting: waiting.length };
+}
+
+/**
+ * Stores the cover that came with a draft as the item's cover (LF-64), replacing an
+ * earlier one, credited to the run's writer. Covers are art, so they need no review; the
+ * item shows it once it is published.
+ */
+async function saveCover(
+  trx: Transaction<Database>,
+  itemId: string,
+  runId: string,
+  cover: Cover,
+  at: Date,
+): Promise<void> {
+  const run = await trx
+    .selectFrom('generation_runs')
+    .select('model')
+    .where('id', '=', runId)
+    .executeTakeFirstOrThrow();
+  const values = { cover: JSON.stringify(cover), writer: run.model, updated_at: at };
+  await trx
+    .insertInto('content_covers')
+    .values({ content_item_id: itemId, ...values })
+    .onConflict((conflict) => conflict.column('content_item_id').doUpdateSet(values))
+    .execute();
 }

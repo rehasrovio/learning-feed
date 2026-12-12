@@ -1,9 +1,11 @@
 import {
   contentClaimSchema,
   contentDocumentSchema,
+  coverSchema,
   type ContentClaim,
   type ContentDocument,
   type ContentType,
+  type Cover,
 } from '@learning-feed/shared';
 import { z } from 'zod';
 import type { ModelAnswer } from '../gemini/gemini-client.js';
@@ -19,6 +21,10 @@ export type DraftParseResult =
       readonly claims: readonly ContentClaim[];
       /** The sources the claims cite, in the editor's order. */
       readonly citedSourceIds: readonly string[];
+      /** The draft's cover (LF-64), or `null` when it has none or it broke the contract. */
+      readonly cover: Cover | null;
+      /** Why a cover that came with the answer was dropped, or `null`. */
+      readonly coverProblem: string | null;
     }
   | { readonly ok: false; readonly reason: string };
 
@@ -44,7 +50,8 @@ export function parseDraftAnswer(
   } catch {
     return reject('The answer is not JSON');
   }
-  const parsed = DRAFT_ANSWER_SCHEMAS[type].safeParse(json);
+  const { rest, cover, coverProblem } = takeCover(json);
+  const parsed = DRAFT_ANSWER_SCHEMAS[type].safeParse(rest);
   if (!parsed.success) return reject(`Schema: ${z.prettifyError(parsed.error)}`);
 
   const idByLabel = new Map(sourceIds.map((id, index) => [sourceLabel(index), id]));
@@ -65,5 +72,26 @@ export function parseDraftAnswer(
     document,
     claims,
     citedSourceIds: sourceIds.filter((id) => cited.has(id)),
+    cover,
+    coverProblem,
   };
+}
+
+/**
+ * Splits the cover off the answer (LF-64). The cover is art, not content: one outside
+ * `coverSchema` is dropped with its reason, and the draft is judged on its text alone.
+ */
+function takeCover(json: unknown): {
+  readonly rest: unknown;
+  readonly cover: Cover | null;
+  readonly coverProblem: string | null;
+} {
+  if (typeof json !== 'object' || json === null || !('cover' in json)) {
+    return { rest: json, cover: null, coverProblem: null };
+  }
+  const { cover: given, ...rest } = json;
+  const parsed = coverSchema.safeParse(given);
+  return parsed.success
+    ? { rest, cover: parsed.data, coverProblem: null }
+    : { rest, cover: null, coverProblem: z.prettifyError(parsed.error).slice(0, REASON_MAX_CHARS) };
 }
