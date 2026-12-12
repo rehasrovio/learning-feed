@@ -75,17 +75,24 @@ export function useLibraryQuery(state: LibraryFilter) {
   });
 }
 
+/** How many of the oldest saves the Done screen looks through for one never opened. */
+const REVISIT_SCAN_LIMIT = 20;
+
 /**
- * The saved item that has waited longest unread (LF-21), for the Done screen's "worth
- * revisiting". The device keeps the last answer, so it shows offline too.
+ * The oldest saves (LF-21, LF-58), for the Done screen's "worth revisiting", which picks
+ * the first never opened. The device keeps the last answer, so it shows offline too.
  */
-export function useLongestUnreadQuery() {
+export function useOldestSavedQuery() {
   const { feedSource } = useServices();
   return useQuery({
     queryKey: queryKeys.revisitPick,
     queryFn: async ({ signal }) =>
-      (await feedSource.getLibrary({ state: 'unread', order: 'oldest', limit: 1 }, signal))
-        .items[0] ?? null,
+      (
+        await feedSource.getLibrary(
+          { state: 'saved', order: 'oldest', limit: REVISIT_SCAN_LIMIT },
+          signal,
+        )
+      ).items,
   });
 }
 

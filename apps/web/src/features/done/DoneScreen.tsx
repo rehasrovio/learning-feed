@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useServices } from '../../app/services.js';
-import { useLongestUnreadQuery } from '../../data/queries.js';
+import { useOldestSavedQuery } from '../../data/queries.js';
 import { formatReadTime, formatSubject } from '../../platform/format.js';
 import type { ReaderTarget } from '../reader/reader-target.js';
 import type { BatchSummary } from '../today/today-progress.js';
@@ -30,8 +30,8 @@ export function DoneScreen({
   onOpenContent,
 }: DoneScreenProps) {
   const { store, outbox, clock } = useServices();
-  const longestUnread = useLongestUnreadQuery();
-  const pick = revisitPick(longestUnread.data ?? null, outbox.pending(), clock.now());
+  const oldestSaved = useOldestSavedQuery();
+  const pick = revisitPick(oldestSaved.data ?? [], outbox.pending(), clock.now());
   const [reflection, setReflection] = useState(() => loadReflection(store, batchId));
   const heading = useRef<HTMLHeadingElement>(null);
 

@@ -14,33 +14,20 @@ import type { InteractionSender } from '../features/actions/outbox.js';
 import type { LibraryPageRequest } from './feed-source.js';
 
 /**
- * The fixture build's Library (LF-20), in memory: the three saved fixture items, then
- * whatever the actions sent from this tab change, following the server's rules (LF-19).
- * Only library items are known, as on the server: Today's source cards never appear.
+ * The fixture build's Library (LF-20, LF-58), in memory, following the server's rules
+ * (the API's `library-store.ts`): the three saved fixture items, the library card of the
+ * fixture day's batch (unread until opened), then whatever the actions sent from this tab
+ * change. Only library items are known, as on the server: Today's source cards never appear.
  */
 export interface FixtureLibrary {
   readonly getLibrary: (query: LibraryPageRequest, signal: AbortSignal) => Promise<LibraryResponse>;
   readonly record: (actions: readonly InteractionInput[]) => void;
 }
 
-/** Library items the fixtures know, by item id, with the content each one is a copy of. */
-const KNOWN_CONTENT = new Map<string, ContentDetail>([
-  [libraryItemFixtureId, contentDetailFixtures.science.card],
-  ...Object.values(libraryItemFixtures).map((item): [string, ContentDetail] => [
-    item.itemId,
-    detailOf(item),
-  ]),
-]);
+/** The fixture day's batch holds one library card: it is the only one Unread can list. */
+const CURRENT_BATCH = [libraryItemFixtureId];
 
-function detailOf(item: LibraryItem): ContentDetail {
-  const detail = Object.values(contentDetailFixtures)
-    .flatMap(({ card, lesson }) => [card, lesson])
-    .find((candidate) => candidate.id === item.content.id);
-  if (detail === undefined) throw new Error(`No fixture content ${item.content.id}`);
-  return detail;
-}
-
-function savedCopy(itemId: string, detail: ContentDetail, savedAt: string): LibraryItem {
+function freshCopy(itemId: string, detail: ContentDetail): LibraryItem {
   return {
     itemId,
     title: detail.title,
@@ -52,51 +39,103 @@ function savedCopy(itemId: string, detail: ContentDetail, savedAt: string): Libr
       difficulty: detail.difficulty,
       readTimeMinutes: detail.readTimeMinutes,
     },
-    savedAt,
+    saved: false,
+    savedAt: null,
     lastOpenedAt: null,
     state: 'unread',
   };
 }
 
+/** An item and what the filters need beyond it. */
+interface Entry {
+  readonly item: LibraryItem;
+  readonly skipped: boolean;
+  readonly doneAt: string | null;
+}
+
+/** What each filter sorts by, as the server's rank: a later value is newer. */
+function rankOf({ item, doneAt }: Entry, state: LibraryPageRequest['state']): string {
+  const unreadRank = String(CURRENT_BATCH.length - CURRENT_BATCH.indexOf(item.itemId));
+  switch (state) {
+    case 'unread':
+      return unreadRank;
+    case 'read':
+      return item.lastOpenedAt ?? '';
+    case 'done':
+      return doneAt ?? '';
+    case 'saved':
+      return item.savedAt ?? '';
+    case 'all':
+      return [item.savedAt, item.lastOpenedAt, doneAt].reduce<string>(
+        (latest, at) => (at !== null && at > latest ? at : latest),
+        '',
+      );
+  }
+}
+
+function inFilter({ item, skipped }: Entry, state: LibraryPageRequest['state']): boolean {
+  const unread = item.state === 'unread' && !skipped && CURRENT_BATCH.includes(item.itemId);
+  switch (state) {
+    case 'unread':
+      return unread;
+    case 'read':
+      return item.state === 'read';
+    case 'done':
+      return item.state === 'done';
+    case 'saved':
+      return item.saved;
+    case 'all':
+      return unread || item.saved || item.state !== 'unread';
+  }
+}
+
 export function createFixtureLibrary(): FixtureLibrary {
-  const saved = new Map<string, LibraryItem>(
-    Object.values(libraryItemFixtures).map((item) => [item.itemId, item]),
-  );
-  // What happened to items that are not saved now, so a later save keeps their state.
-  const history = new Map<string, Pick<LibraryItem, 'lastOpenedAt' | 'state'>>();
+  const entries = new Map<string, Entry>();
+  for (const item of Object.values(libraryItemFixtures)) {
+    entries.set(item.itemId, {
+      item,
+      skipped: false,
+      doneAt: item.state === 'done' ? item.lastOpenedAt : null,
+    });
+  }
+  entries.set(libraryItemFixtureId, {
+    item: freshCopy(libraryItemFixtureId, contentDetailFixtures.science.card),
+    skipped: false,
+    doneAt: null,
+  });
 
   function apply(action: InteractionInput): void {
-    const current = saved.get(action.itemId);
-    const detail = KNOWN_CONTENT.get(action.itemId);
+    const entry = entries.get(action.itemId);
+    if (entry === undefined) return;
+    const { item } = entry;
+    const at = action.occurredAt;
     switch (action.type) {
-      case 'save': {
-        if (detail === undefined) return;
-        const past = current ?? history.get(action.itemId);
-        saved.set(action.itemId, {
-          ...savedCopy(action.itemId, detail, action.occurredAt),
-          ...(past === undefined ? {} : { lastOpenedAt: past.lastOpenedAt, state: past.state }),
+      case 'save':
+        entries.set(action.itemId, {
+          ...entry,
+          item: { ...item, saved: true, savedAt: at },
+          skipped: false,
         });
         return;
-      }
-      case 'skip':
       case 'unsave':
-        if (current !== undefined) {
-          history.set(action.itemId, current);
-          saved.delete(action.itemId);
-        }
+        entries.set(action.itemId, { ...entry, item: { ...item, saved: false, savedAt: null } });
+        return;
+      case 'skip':
+        entries.set(action.itemId, {
+          ...entry,
+          item: { ...item, saved: false, savedAt: null },
+          skipped: true,
+        });
         return;
       case 'open':
-      case 'done': {
-        const past = current ??
-          history.get(action.itemId) ?? { lastOpenedAt: null, state: 'unread' };
-        const next = {
-          lastOpenedAt: action.type === 'open' ? action.occurredAt : past.lastOpenedAt,
-          state: action.type === 'done' || past.state === 'done' ? 'done' : 'read',
-        } as const;
-        if (current === undefined) history.set(action.itemId, next);
-        else saved.set(action.itemId, { ...current, ...next });
+        entries.set(action.itemId, {
+          ...entry,
+          item: { ...item, lastOpenedAt: at, state: item.state === 'done' ? 'done' : 'read' },
+        });
         return;
-      }
+      case 'done':
+        entries.set(action.itemId, { ...entry, item: { ...item, state: 'done' }, doneAt: at });
+        return;
       case 'more_like_this':
         return;
     }
@@ -105,13 +144,13 @@ export function createFixtureLibrary(): FixtureLibrary {
   return {
     getLibrary: ({ state, order = 'newest', cursor, limit = PAGE_LIMIT_DEFAULT }, signal) => {
       signal.throwIfAborted();
-      const matching = [...saved.values()]
-        .filter((item) => state === 'all' || item.state === state)
-        .sort((a, b) =>
-          order === 'newest'
-            ? b.savedAt.localeCompare(a.savedAt)
-            : a.savedAt.localeCompare(b.savedAt),
-        );
+      const matching = [...entries.values()]
+        .filter((entry) => inFilter(entry, state))
+        .sort((a, b) => {
+          const byRank = rankOf(b, state).localeCompare(rankOf(a, state));
+          return order === 'newest' ? byRank : -byRank;
+        })
+        .map((entry) => entry.item);
       // The fixture cursor is the next index; the server's is opaque, and so is this to callers.
       const start = cursor === undefined ? 0 : Number(cursor);
       const end = start + limit;

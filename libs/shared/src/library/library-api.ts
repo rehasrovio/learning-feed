@@ -9,7 +9,7 @@ import {
 } from '../content/content.js';
 
 /**
- * Where a saved item stands (LF-19), from everything the user did with it:
+ * Where a card stands (its stage), from everything the user did with it:
  * - `done`: finished in the reader or marked done, at any time;
  * - `read`: opened at least once, not done;
  * - `unread`: never opened.
@@ -22,17 +22,28 @@ export type LibraryState = z.infer<typeof libraryStateSchema>;
 export const LIBRARY_ORDERS = ['newest', 'oldest'] as const;
 export type LibraryOrder = (typeof LIBRARY_ORDERS)[number];
 
-/** `GET /v1/library` query: a state filter (`unread` by default), the order and the page. */
+/**
+ * The Library's filters (LF-58):
+ * - `unread`: the current batch's cards not opened yet and not skipped (it follows the batch);
+ * - `read`: opened, not finished, any day;
+ * - `saved`: saved and not removed, whatever the stage (saved is a mark, not a stage);
+ * - `done`: finished, any day;
+ * - `all`: everything above.
+ */
+export const LIBRARY_FILTERS = ['unread', 'read', 'saved', 'done', 'all'] as const;
+export type LibraryFilter = (typeof LIBRARY_FILTERS)[number];
+
+/** `GET /v1/library` query: a filter (`unread` by default), the order and the page. */
 export const libraryQuerySchema = pageQuerySchema.extend({
-  state: z.enum([...LIBRARY_STATES, 'all']).default('unread'),
+  state: z.enum(LIBRARY_FILTERS).default('unread'),
   order: z.enum(LIBRARY_ORDERS).default('newest'),
 });
 export type LibraryQuery = z.output<typeof libraryQuerySchema>;
 export type LibraryQueryInput = z.input<typeof libraryQuerySchema>;
 
 /**
- * One saved card or lesson. `itemId` is the user's copy, which actions are recorded on;
- * `content` is what the reader opens.
+ * One card or lesson in the Library. `itemId` is the user's copy, which actions are
+ * recorded on; `content` is what the reader opens. `savedAt` is null when it is not saved.
  */
 export const libraryItemSchema = z.object({
   itemId: idSchema,
@@ -45,12 +56,13 @@ export const libraryItemSchema = z.object({
     difficulty: difficultySchema,
     readTimeMinutes: z.number().int().min(1),
   }),
-  savedAt: utcTimestampSchema,
+  saved: z.boolean(),
+  savedAt: utcTimestampSchema.nullable(),
   lastOpenedAt: utcTimestampSchema.nullable(),
   state: libraryStateSchema,
 });
 export type LibraryItem = z.infer<typeof libraryItemSchema>;
 
-/** `GET /v1/library`: saved items in the order asked for. */
+/** `GET /v1/library`: one filter's items in the order asked for. */
 export const libraryResponseSchema = pageSchema(libraryItemSchema);
 export type LibraryResponse = z.infer<typeof libraryResponseSchema>;

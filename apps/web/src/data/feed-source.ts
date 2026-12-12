@@ -1,5 +1,6 @@
 import type {
   ContentDetail,
+  LibraryFilter,
   LibraryResponse,
   FollowedSubjects,
   LocalDate,
@@ -18,8 +19,8 @@ import type {
  * `UnexpectedResponseError`.
  */
 /**
- * One page of the Library: a state filter, the order (most recently saved first by
- * default), the cursor of the previous page and a page size.
+ * One page of the Library: a filter, the order (the filter's newest first by default),
+ * the cursor of the previous page and a page size.
  */
 export interface LibraryPageRequest {
   readonly state: LibraryFilter;
@@ -28,7 +29,7 @@ export interface LibraryPageRequest {
   readonly limit?: number;
 }
 
-export type LibraryFilter = 'unread' | 'read' | 'done' | 'all';
+export type { LibraryFilter };
 
 export interface FeedSource {
   /** Today's batch for the device's local day (`GET /v1/today`). */

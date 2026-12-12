@@ -156,7 +156,7 @@ test('save on Today -> find it in the Library -> read it -> it moves to Done', a
   await page.keyboard.press('s');
   await page.getByRole('button', { name: 'Review a saved item' }).click();
 
-  const saved = page.getByRole('list', { name: 'Saved items' });
+  const saved = page.getByRole('list', { name: 'Library items' });
   const seasons = saved.getByRole('button', { name: /Seasons come from tilt, not distance/ });
   await expect(seasons).toBeVisible();
   await expectNoAccessibilityViolations(page);

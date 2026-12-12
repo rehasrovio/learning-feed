@@ -214,7 +214,7 @@ export const interactionsApiFixtures = {
   syncResponse: RecordInteractionsResponse;
 };
 
-/** A saved copy of `detail`, as `GET /v1/library` answers it (LF-19). */
+/** A saved copy of `detail`, as `GET /v1/library` answers it (LF-19, LF-58). */
 function libraryItem(
   n: number,
   detail: ContentDetail,
@@ -232,6 +232,7 @@ function libraryItem(
       difficulty: detail.difficulty,
       readTimeMinutes: detail.readTimeMinutes,
     },
+    saved: true,
     savedAt,
     lastOpenedAt: state === 'unread' ? null : '2026-12-03T21:00:00Z',
     state,
