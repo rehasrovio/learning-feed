@@ -3,6 +3,7 @@ import {
   CONTENT_TITLE_MAX_CHARS,
   cardBodySchema,
   contentClaimSchema,
+  coverSchema,
   lessonBodySchema,
   type ContentType,
   type Difficulty,
@@ -74,10 +75,13 @@ export const DRAFT_ANSWER_SCHEMAS = {
     title: titleAnswerSchema,
     body: cardBodySchema,
     claims: z.array(claimAnswerSchema).min(1).max(DRAFT_CLAIMS_MAX),
+    /** The card's cover art (LF-64). A cover that breaks the contract is dropped, never the draft. */
+    cover: coverSchema.optional(),
   }),
   lesson: z.object({
     title: titleAnswerSchema,
     body: lessonBodySchema,
     claims: z.array(claimAnswerSchema).min(1).max(DRAFT_CLAIMS_MAX),
+    cover: coverSchema.optional(),
   }),
 } as const;

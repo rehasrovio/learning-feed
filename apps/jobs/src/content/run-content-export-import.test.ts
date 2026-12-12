@@ -1,6 +1,7 @@
 import type { Database } from '@learning-feed/db';
 import { createTestDatabase } from '@learning-feed/db/testing';
-import { contentDocumentSchema, type ContentType } from '@learning-feed/shared';
+import { contentDocumentSchema, coverSchema, type ContentType } from '@learning-feed/shared';
+import { seasonsCoverFixture } from '@learning-feed/shared/fixtures';
 import type { Kysely } from 'kysely';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -168,6 +169,61 @@ describe('runContentImport', () => {
       expect(checks.outcome).toBe('passed');
     },
   );
+
+  describe('the cover that comes with a draft (LF-64)', () => {
+    const coverOf = (itemId: string) =>
+      db
+        .selectFrom('content_covers')
+        .selectAll()
+        .where('content_item_id', '=', itemId)
+        .executeTakeFirst();
+
+    it('is asked for in the request', async () => {
+      const itemId = await insertBacklogItem(db, 'card');
+      await exportDue();
+
+      const request = await requestFor(itemId);
+      expect(request.instructions).toMatch(/Gold is the one warm accent/);
+      expect(request.answerSchema).toHaveProperty('properties.cover');
+    });
+
+    it("is stored as the item's cover, credited to the writer", async () => {
+      const itemId = await insertBacklogItem(db, 'card');
+      await exportDue();
+      await answer(itemId, { ...validDraft('card'), cover: seasonsCoverFixture });
+
+      expect(await importAnswers()).toMatchObject({ drafted: 1 });
+
+      const stored = await coverOf(itemId);
+      expect(coverSchema.parse(stored?.cover)).toEqual(seasonsCoverFixture);
+      expect(stored).toMatchObject({ writer: WRITER, updated_at: NOW });
+    });
+
+    it('is dropped with its reason when it breaks the contract, and the draft is still saved', async () => {
+      const itemId = await insertBacklogItem(db, 'card');
+      await exportDue();
+      const flashing = { ...seasonsCoverFixture, background: 'neon' };
+      await answer(itemId, { ...validDraft('card'), cover: flashing });
+
+      expect(await importAnswers()).toMatchObject({ drafted: 1, quarantined: 0 });
+
+      expect(await versionsOf(itemId)).toHaveLength(1);
+      expect(await coverOf(itemId)).toBeUndefined();
+      expect(events).toContainEqual(
+        expect.objectContaining({ level: 'warn', event: 'content.cover_dropped' }),
+      );
+    });
+
+    it("is optional: a draft without one leaves the item to its subject's cover", async () => {
+      const itemId = await insertBacklogItem(db, 'card');
+      await exportDue();
+      await answer(itemId, validDraft('card'));
+
+      expect(await importAnswers()).toMatchObject({ drafted: 1 });
+
+      expect(await coverOf(itemId)).toBeUndefined();
+    });
+  });
 
   it('changes nothing when the same answers are imported again', async () => {
     const itemId = await insertBacklogItem(db, 'card');
