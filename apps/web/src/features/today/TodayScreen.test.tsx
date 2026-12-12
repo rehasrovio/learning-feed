@@ -96,7 +96,7 @@ describe('Today: states', () => {
   });
 
   it.each([
-    [todayResponseFixtures.noSources, 'No sources yet'],
+    [todayResponseFixtures.noSources, 'Nothing to build from yet'],
     [todayResponseFixtures.notBuiltYet, "Today's batch isn't ready yet"],
     [{ ...todayResponseFixtures.ready, cards: [] } satisfies TodayResponse, 'Nothing new today'],
   ])('shows an empty state when there is nothing to read (%#)', async (response, title) => {

@@ -5,6 +5,7 @@ import {
   topicSchema,
   type CreateSourceRequestInput,
   type CreateTopicRequestInput,
+  type FollowedSubjects,
   type ListSourcesResponse,
   type ListTopicsResponse,
   type LocalDate,
@@ -42,6 +43,10 @@ export interface FeedSource {
   addSource(request: CreateSourceRequestInput): Promise<SourceView>;
   /** Changes a source's weight, muted flag, name or topics (`PATCH /v1/sources/:id`). */
   updateSource(id: string, changes: UpdateSourceRequest): Promise<SourceView>;
+  /** The library subjects the user follows, in catalogue order (`GET /v1/subjects`). */
+  getSubjects(signal: AbortSignal): Promise<FollowedSubjects>;
+  /** Replaces the followed subjects (`PUT /v1/subjects`). */
+  updateSubjects(followed: FollowedSubjects): Promise<FollowedSubjects>;
   /** The user's batch size, refresh time and time zone (`GET /v1/settings`). */
   getSettings(signal: AbortSignal): Promise<UserSettings>;
   /** Changes some of the settings; refused fields come back as field errors (`PATCH /v1/settings`). */

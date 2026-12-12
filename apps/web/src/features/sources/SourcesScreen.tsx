@@ -1,6 +1,7 @@
 import { useSourcesQuery } from '../../data/queries.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import { BatchSettings } from '../settings/BatchSettings.js';
+import { SubjectSettings } from '../settings/SubjectSettings.js';
 import { AddSourceForm } from './AddSourceForm.js';
 import { SourceRow } from './SourceRow.js';
 import './sources.css';
@@ -88,6 +89,7 @@ export function SourcesScreen() {
           Where your daily batch comes from. Weight and mute apply from the next batch.
         </p>
       </header>
+      <SubjectSettings />
       <AddSourceForm />
       <SourcesList />
       <BatchSettings />
