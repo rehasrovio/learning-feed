@@ -116,7 +116,7 @@ describe('jobs CLI', () => {
 
   it('migrates up, does nothing on a rerun, and migrates back down', async () => {
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
-    expect(await tableCount()).toBe(25);
+    expect(await tableCount()).toBe(26);
     expect(openedUrls).toEqual([DATABASE_URL]);
 
     await expect(runCli(['migrate'], dependencies())).resolves.toBe(0);
@@ -126,8 +126,10 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
-    // LF-19's `unsave` and LF-46's `done` interactions add no table; LF-45 drops
-    // user_subjects; the draft review state (LF-41) adds no table.
+    // LF-61 drops request_counts; LF-19's `unsave` and LF-46's `done` interactions add
+    // no table; LF-45 drops user_subjects; the draft review state (LF-41) adds no table.
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(25);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(25);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);

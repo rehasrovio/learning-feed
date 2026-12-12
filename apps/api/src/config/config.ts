@@ -12,7 +12,14 @@ const configSchema = z.object({
     .min(MIN_AUTH_SECRET_LENGTH, `must be at least ${String(MIN_AUTH_SECRET_LENGTH)} characters`),
   AUTH_GOOGLE_ID: z.string().min(1),
   AUTH_GOOGLE_SECRET: z.string().min(1),
-  ALLOWED_EMAIL: z.email().transform((email) => email.trim().toLowerCase()),
+  // Optional (LF-61): set, only this account may sign in; unset or empty, any Google
+  // account with a verified email may. Empty counts as unset, as Vercel stores it so.
+  ALLOWED_EMAIL: z
+    .union([z.literal(''), z.email()])
+    .optional()
+    .transform((email) =>
+      email === undefined || email === '' ? null : email.trim().toLowerCase(),
+    ),
   DATABASE_URL: z
     .string()
     .regex(/^postgres(ql)?:\/\/\S+$/, 'must be a postgres:// or postgresql:// connection string'),
@@ -24,8 +31,11 @@ export interface ApiConfig {
     readonly secret: string;
     readonly googleClientId: string;
     readonly googleClientSecret: string;
-    /** The only email that may sign in, lower-cased. */
-    readonly allowedEmail: string;
+    /**
+     * The only email that may sign in, lower-cased, or `null` when sign-in is open to any
+     * Google account with a verified email (LF-61).
+     */
+    readonly allowedEmail: string | null;
   };
   /** Postgres connection string (Neon). Never logged. */
   readonly databaseUrl: string;

@@ -30,7 +30,10 @@ export interface BatchUser {
   readonly timeZone: string;
 }
 
-/** One page of users, ordered by id; pass the last id as `afterId` for the next. */
+/**
+ * One page of users, ordered by id; pass the last id as `afterId` for the next. Blocked
+ * accounts (LF-61) get no batches.
+ */
 export async function listBatchUsers(
   db: Kysely<Database>,
   afterId: string | null,
@@ -38,6 +41,7 @@ export async function listBatchUsers(
   let query = db
     .selectFrom('users')
     .select(['id', 'batch_size', 'refresh_minute_of_day', 'time_zone'])
+    .where('blocked_at', 'is', null)
     .orderBy('id')
     .limit(USERS_PAGE_SIZE);
   if (afterId !== null) query = query.where('id', '>', afterId);

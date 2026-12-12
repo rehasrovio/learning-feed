@@ -133,6 +133,7 @@ describe('rolling back LF-45', () => {
     await libraryItem();
     await db.insertInto('user_subjects').values({ user_id: userId, subject: 'science' }).execute();
 
+    await migrateDown(db); // LF-61: open sign-in
     await migrateDown(db); // LF-19: the `unsave` interaction
     await migrateDown(db); // LF-46: the `done` interaction
     await migrateDown(db); // LF-45

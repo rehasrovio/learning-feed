@@ -10,6 +10,8 @@ export interface KeyValueStore {
   read(key: string): string | null;
   write(key: string, value: string): void;
   remove(key: string): void;
+  /** Forgets everything stored, as after deleting the account (LF-61). */
+  clear(): void;
 }
 
 /** Suffix of the key that keeps a stored value that failed validation, for inspection. */
@@ -24,6 +26,9 @@ export function createMemoryStore(initial: Record<string, string> = {}): KeyValu
     },
     remove: (key) => {
       values.delete(key);
+    },
+    clear: () => {
+      values.clear();
     },
   };
 }
@@ -53,6 +58,9 @@ export function createBrowserStore(): KeyValueStore {
     },
     remove: (key) => {
       window.localStorage.removeItem(key);
+    },
+    clear: () => {
+      window.localStorage.clear();
     },
   };
 }

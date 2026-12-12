@@ -69,6 +69,7 @@ describe('UsersStore.findOrCreateByEmail', () => {
     expect(await createUsersStore(db).findOrCreateByEmail('editor@example.com')).toEqual({
       id: editor.id,
       role: 'editor',
+      blocked: false,
     });
   });
 });

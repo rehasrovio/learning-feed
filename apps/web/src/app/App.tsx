@@ -39,7 +39,7 @@ export function App() {
 
   useEffect(() => outboxSync.start(), [outboxSync]);
 
-  if (session === 'signed_out' || session === 'not_allowed') {
+  if (session === 'signed_out' || session === 'not_allowed' || session === 'deleted') {
     return (
       <SignedOutScreen reason={session} returnTo={new URL(START_PATH, window.location.href).href} />
     );

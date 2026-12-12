@@ -7,3 +7,9 @@
   margin: 0 auto;
   padding: 0 var(--space-gutter);
 }
+
+.signed-out__links {
+  margin: 16px 0 0;
+  text-align: center;
+  color: var(--color-text-muted);
+}

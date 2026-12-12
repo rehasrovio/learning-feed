@@ -1,0 +1,62 @@
+/* The privacy policy and terms (LF-61): plain pages anyone can read without signing in. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f4ee;
+  --text: #20241f;
+  --muted: #59625a;
+  --accent: #285c4d;
+  --border: #d8d8ce;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151a17;
+    --text: #e9ece6;
+    --muted: #b4bcb3;
+    --accent: #a7d4b7;
+    --border: #39433c;
+  }
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    1.0625rem/1.6 'Inter Variable',
+    Inter,
+    system-ui,
+    sans-serif;
+}
+main {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 48px 20px 64px;
+}
+h1,
+h2 {
+  font-family: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
+  line-height: 1.2;
+}
+h1 {
+  font-size: 2.25rem;
+  margin: 0 0 8px;
+}
+h2 {
+  font-size: 1.375rem;
+  margin: 32px 0 8px;
+}
+a {
+  color: var(--accent);
+}
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.updated {
+  color: var(--muted);
+  margin: 0 0 24px;
+}
+footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}

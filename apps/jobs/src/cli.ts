@@ -25,6 +25,8 @@ import { BacklogFileError, runBacklogImport } from './content/run-backlog-import
 import { runContentGeneration } from './content/run-content-generation.js';
 import { runContentImport } from './content/run-content-import.js';
 import { runBatchBuild } from './batches/run-batch-build.js';
+import { deleteOldRequestCounts } from './maintenance/request-counts.js';
+import { setAccountBlocked } from './users/block-user.js';
 import { runSourceCollection } from './content/run-source-collection.js';
 import type { HttpClient } from './http/http-client.js';
 import type { Logger } from './observability/logger.js';
@@ -41,6 +43,8 @@ export const COMMANDS = [
   'content-import',
   'content-backlog-import',
   'content-auto-approve',
+  'user-block',
+  'user-unblock',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -78,6 +82,8 @@ interface CommandOptions {
   readonly limit: number;
   /** `--file <path>`: the backlog file; required by `content-backlog-import` only. */
   readonly file: string | null;
+  /** `--email <address>`: the account; required by `user-block` and `user-unblock` only. */
+  readonly email: string | null;
 }
 
 class UsageError extends Error {}
@@ -88,7 +94,12 @@ function parseCommandOptions(command: Command, args: readonly string[]): Command
   try {
     ({ values } = parseArgs({
       args: [...args],
-      options: { dir: { type: 'string' }, limit: { type: 'string' }, file: { type: 'string' } },
+      options: {
+        dir: { type: 'string' },
+        limit: { type: 'string' },
+        file: { type: 'string' },
+        email: { type: 'string' },
+      },
       strict: true,
       allowPositionals: false,
     }));
@@ -108,11 +119,23 @@ function parseCommandOptions(command: Command, args: readonly string[]): Command
   if (values.file === undefined && command === 'content-backlog-import') {
     throw new UsageError(`${command} needs --file <path>`);
   }
+  const takesEmail = command === 'user-block' || command === 'user-unblock';
+  if (values.email !== undefined && !takesEmail) {
+    throw new UsageError(`${command} does not take --email`);
+  }
+  if (values.email === undefined && takesEmail) {
+    throw new UsageError(`${command} needs --email <address>`);
+  }
   const limit = values.limit === undefined ? EXPORT_LIMIT_DEFAULT : Number(values.limit);
   if (!Number.isInteger(limit) || limit < 1 || limit > EXPORT_LIMIT_MAX) {
     throw new UsageError(`--limit must be a whole number from 1 to ${String(EXPORT_LIMIT_MAX)}`);
   }
-  return { directory: values.dir ?? CONTENT_WORK_DIRECTORY, limit, file: values.file ?? null };
+  return {
+    directory: values.dir ?? CONTENT_WORK_DIRECTORY,
+    limit,
+    file: values.file ?? null,
+    email: values.email ?? null,
+  };
 }
 
 function logMigrationSteps(logger: Logger, steps: readonly MigrationStep[]): void {
@@ -145,7 +168,23 @@ async function runCommand(
         signal: dependencies.signal,
         ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
       });
+      // Housekeeping for the API's rate limit (LF-61), on the same hourly schedule.
+      await deleteOldRequestCounts(
+        db,
+        dependencies.logger,
+        (dependencies.now ?? (() => new Date()))(),
+      );
       return summary.cancelled || summary.failed > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
+    case 'user-block':
+    case 'user-unblock': {
+      // `parseCommandOptions` refuses these commands without --email.
+      const found = await setAccountBlocked(db, dependencies.logger, {
+        email: options.email ?? '',
+        blocked: command === 'user-block',
+        now: (dependencies.now ?? (() => new Date()))(),
+      });
+      return found ? EXIT_CODES.success : EXIT_CODES.failure;
     }
     case 'collect-sources': {
       // A broken reference is normal and recorded for the editor; only a cancelled run,

@@ -39,7 +39,6 @@ describe('loadConfig', () => {
       'AUTH_SECRET',
       'AUTH_GOOGLE_ID',
       'AUTH_GOOGLE_SECRET',
-      'ALLOWED_EMAIL',
       'DATABASE_URL',
     ]);
   });
@@ -50,6 +49,13 @@ describe('loadConfig', () => {
 
     expect(error.message).toContain('AUTH_SECRET');
     expect(error.message).not.toContain(shortSecret);
+  });
+
+  it('opens sign-in when ALLOWED_EMAIL is unset or empty (LF-61)', () => {
+    const withoutAllowedEmail = { ...validEnvironment, ALLOWED_EMAIL: undefined };
+
+    expect(loadConfig(withoutAllowedEmail).auth.allowedEmail).toBeNull();
+    expect(loadConfig({ ...validEnvironment, ALLOWED_EMAIL: '' }).auth.allowedEmail).toBeNull();
   });
 
   it('refuses an allowed email that is not an email address', () => {
