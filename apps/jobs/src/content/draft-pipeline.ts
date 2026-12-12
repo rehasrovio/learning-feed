@@ -1,4 +1,4 @@
-import { isUniqueViolation, newId, type Database } from '@learning-feed/db';
+import { isUniqueViolation, newId, publishDraft, type Database } from '@learning-feed/db';
 import {
   checkDraft,
   documentReadTimeMinutes,
@@ -6,7 +6,7 @@ import {
   type ExistingContent,
 } from '@learning-feed/shared';
 import { createHash } from 'node:crypto';
-import { sql, type Kysely } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 import type { ModelAnswer } from '../gemini/gemini-client.js';
 import type { Logger } from '../observability/logger.js';
 import { parseDraftAnswer } from './draft-answer.js';
@@ -17,8 +17,13 @@ import { sourceLabel, type DraftRequest } from './draft-writer.js';
  * due, the `generation_runs` row that records each attempt, and what happens to an answer
  * (validation, automated checks, saving the draft). `generate-content` gets its answers
  * from a `DraftWriter`; `content-import` reads them from files written outside the app.
- * Neither ever publishes: a saved draft waits for an editor.
+ * A draft that passes every blocking check is published at once (LF-53,
+ * docs/decisions/0005-automatic-approval.md); one that fails is quarantined and never
+ * reaches readers. Editors can still archive or correct a published item in the Studio.
  */
+
+/** Kept on the review record of every automatic approval. */
+export const AUTO_APPROVAL_NOTE = 'automatically, every blocking check passed';
 
 /** Tries for one input before the item is left for an editor to look at. */
 export const MAX_GENERATION_ATTEMPTS = 3;
@@ -326,7 +331,7 @@ export async function acceptAnswer(
     return 'quarantined';
   }
 
-  await db.transaction().execute(async (trx) => {
+  const version = await db.transaction().execute(async (trx) => {
     const text = {
       document: JSON.stringify(draft.document),
       claims: JSON.stringify(draft.claims),
@@ -385,7 +390,104 @@ export async function acceptAnswer(
       .set({ status: 'succeeded', content_version_id: versionId, finished_at: now() })
       .where('id', '=', runId)
       .execute();
+    return autoApprove(trx, { itemId: candidate.itemId, draftId: versionId, now: now() });
   });
   logger.log('info', 'content.drafted', { ...fields, claims: draft.claims.length });
+  if (version !== null) logger.log('info', 'content.auto_approved', { ...fields, version });
   return 'drafted';
+}
+
+/**
+ * Publishes a checked draft as its item's next version, with the review and audit
+ * records of an automatic approval. Returns the version, or null when there is nothing to
+ * publish: the item is archived or the draft is no longer waiting (a rerun).
+ */
+async function autoApprove(
+  trx: Transaction<Database>,
+  {
+    itemId,
+    draftId,
+    now,
+  }: { readonly itemId: string; readonly draftId: string; readonly now: Date },
+): Promise<number | null> {
+  const item = await trx
+    .selectFrom('content_items')
+    .select(['status', 'published_version'])
+    .where('id', '=', itemId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  const draft = await trx
+    .selectFrom('content_versions as v')
+    .innerJoin('content_version_checks as k', 'k.content_version_id', 'v.id')
+    .select(['v.review_state', 'k.outcome'])
+    .where('v.id', '=', draftId)
+    .where('v.version', 'is', null)
+    .executeTakeFirst();
+  if (
+    item.status === 'archived' ||
+    draft?.review_state !== 'awaiting_review' ||
+    draft.outcome !== 'passed'
+  ) {
+    return null;
+  }
+  const version = await publishDraft(trx, {
+    itemId,
+    draftId,
+    publishedVersion: item.published_version,
+    editorUserId: null,
+    note: AUTO_APPROVAL_NOTE,
+    now,
+  });
+  for (const action of ['content.auto_approved', 'content.published']) {
+    await trx
+      .insertInto('audit_events')
+      .values({
+        id: newId(),
+        actor_user_id: null,
+        action,
+        subject_type: 'content_item',
+        subject_id: itemId,
+        details: JSON.stringify({ version, draftId }),
+        occurred_at: now,
+      })
+      .execute();
+  }
+  return version;
+}
+
+/** What `content-auto-approve` did. */
+export interface AutoApproveSummary {
+  readonly published: number;
+  readonly waiting: number;
+}
+
+/**
+ * Publishes every draft already waiting for review whose checks passed: the drafts
+ * saved before automatic approval existed (LF-53). Safe to rerun: a published draft is no
+ * longer waiting, so a second run publishes nothing.
+ */
+export async function autoApproveWaitingDrafts(
+  db: Kysely<Database>,
+  logger: Logger,
+  now: () => Date,
+): Promise<AutoApproveSummary> {
+  const waiting = await db
+    .selectFrom('content_versions as v')
+    .innerJoin('content_version_checks as k', 'k.content_version_id', 'v.id')
+    .select(['v.id as draftId', 'v.content_item_id as itemId'])
+    .where('v.version', 'is', null)
+    .where('v.review_state', '=', 'awaiting_review')
+    .where('k.outcome', '=', 'passed')
+    .orderBy('v.created_at')
+    .execute();
+  let published = 0;
+  for (const { itemId, draftId } of waiting) {
+    const version = await db
+      .transaction()
+      .execute((trx) => autoApprove(trx, { itemId, draftId, now: now() }));
+    if (version === null) continue;
+    published += 1;
+    logger.log('info', 'content.auto_approved', { contentItemId: itemId, version });
+  }
+  return { published, waiting: waiting.length };
 }

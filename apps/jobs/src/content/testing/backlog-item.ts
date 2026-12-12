@@ -78,3 +78,41 @@ export function validDraft(type: ContentType, source = 'S1') {
     claims: [{ text: 'The axis is tilted.', source, quote: QUOTE }],
   };
 }
+
+/**
+ * Test-only: a draft of the item that an editor sent back for regeneration with `note`,
+ * as it stands in the database. Drafts that pass the checks are published as they are
+ * saved (LF-53), so a test that needs one still waiting writes it directly.
+ */
+export async function insertDraftSentBack(
+  db: Kysely<Database>,
+  itemId: string,
+  type: ContentType,
+  note: string,
+): Promise<string> {
+  const draftId = newId();
+  const { document } = contentVersionFixtures.science[type];
+  await db
+    .insertInto('content_versions')
+    .values({
+      id: draftId,
+      content_item_id: itemId,
+      document: JSON.stringify(document),
+      claims: JSON.stringify([]),
+      read_time_minutes: 2,
+      review_state: 'regeneration_requested',
+      regeneration_note: note,
+    })
+    .execute();
+  await db
+    .insertInto('content_reviews')
+    .values({
+      id: newId(),
+      content_version_id: draftId,
+      editor_user_id: null,
+      decision: 'regenerate',
+      note,
+    })
+    .execute();
+  return draftId;
+}

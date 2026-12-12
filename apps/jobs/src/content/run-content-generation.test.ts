@@ -1,4 +1,4 @@
-import { newId, type Database } from '@learning-feed/db';
+import type { Database } from '@learning-feed/db';
 import { createTestDatabase } from '@learning-feed/db/testing';
 import {
   CONTENT_CHECKS_VERSION,
@@ -11,7 +11,13 @@ import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SummarizerError } from '../enrichment/summarizer.js';
 import type { Logger } from '../observability/logger.js';
-import { insertBacklogItem, QUOTE, SOURCE_TEXT, validDraft } from './testing/backlog-item.js';
+import {
+  insertBacklogItem,
+  insertDraftSentBack,
+  QUOTE,
+  SOURCE_TEXT,
+  validDraft,
+} from './testing/backlog-item.js';
 import { fakeDraftWriter, type FakeDraftReply } from './testing/fake-draft-writer.js';
 import { MAX_GENERATION_ATTEMPTS } from './draft-pipeline.js';
 import { GENERATION_CONCURRENCY, runContentGeneration } from './run-content-generation.js';
@@ -62,7 +68,7 @@ function versionsOf(itemId: string) {
 
 describe('runContentGeneration', () => {
   it.each(['card', 'lesson'] as const)(
-    'saves a valid %s as an unpublished draft citing its source',
+    'saves a valid %s citing its source and publishes it, since every blocking check passes',
     async (type) => {
       const itemId = await backlogItem(type);
 
@@ -73,7 +79,7 @@ describe('runContentGeneration', () => {
         expect.objectContaining({ label: 'S1', text: SOURCE_TEXT }),
       ]);
       const [version] = await versionsOf(itemId);
-      expect(version).toMatchObject({ version: null, published_at: null });
+      expect(version).toMatchObject({ version: 1, published_at: NOW, review_state: null });
       expect(contentDocumentSchema.parse(version?.document).type).toBe(type);
       expect(version?.claims).toEqual([
         expect.objectContaining({ quote: QUOTE, sourceId: expect.any(String) as string }),
@@ -178,23 +184,7 @@ describe('runContentGeneration', () => {
 
   it("regenerates a draft sent back by the editor, in place, with the editor's note", async () => {
     const itemId = await backlogItem('card');
-    await run([validAnswer('card')]).result;
-    const [first] = await versionsOf(itemId);
-    await db
-      .updateTable('content_versions')
-      .set({ review_state: 'regeneration_requested', regeneration_note: 'Use a summer example.' })
-      .where('id', '=', first?.id ?? '')
-      .execute();
-    await db
-      .insertInto('content_reviews')
-      .values({
-        id: newId(),
-        content_version_id: first?.id ?? '',
-        editor_user_id: null,
-        decision: 'regenerate',
-        note: 'Use a summer example.',
-      })
-      .execute();
+    const draftId = await insertDraftSentBack(db, itemId, 'card', 'Use a summer example.');
 
     const { writer, result } = run([validAnswer('card')]);
 
@@ -202,12 +192,8 @@ describe('runContentGeneration', () => {
     expect(writer.requests[0]?.editorNote).toBe('Use a summer example.');
     const versions = await versionsOf(itemId);
     expect(versions).toHaveLength(1);
-    expect(versions[0]).toMatchObject({
-      id: first?.id,
-      review_state: 'awaiting_review',
-      regeneration_note: null,
-    });
-    expect(await runsOf(itemId)).toHaveLength(2);
+    expect(versions[0]).toMatchObject({ id: draftId, version: 1, regeneration_note: null });
+    expect(await runsOf(itemId)).toHaveLength(1);
   });
 
   it(`stops trying an input after ${String(MAX_GENERATION_ATTEMPTS)} invalid answers`, async () => {

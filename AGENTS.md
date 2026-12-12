@@ -12,9 +12,9 @@ The maintainers keep this section current for each repository. It states what th
 
 If this section is missing, incomplete or wrong, fix it as part of your change. Never guess a command; discover it from the repository or ask.
 
-**Product.** Learning Feed is a personalised knowledge platform, run as a business ([decision 0003](docs/decisions/0003-own-content-knowledge-platform.md)). It writes its own short knowledge cards and deeper lessons (AI-assisted drafts, automated checks, an editor's approval), keeps them in one shared, versioned library, and serves each user a finite daily selection from the subjects they follow, alongside any external sources they still follow. What users save goes to their Library to revisit. It is an installable web app (PWA).
+**Product.** Learning Feed is a personalised knowledge platform, run as a business ([decision 0003](docs/decisions/0003-own-content-knowledge-platform.md)). It writes its own short knowledge cards and deeper lessons (AI-assisted drafts, then automated checks that publish them; editors can archive or correct), keeps them in one shared, versioned library, and serves each user a finite daily selection from the subjects they follow, alongside any external sources they still follow. What users save goes to their Library to revisit. It is an installable web app (PWA).
 
-**What is critical.** Published content is accurate and only ever reaches readers after an editor approved it; opening instantly (today's batch is cached on the device); the batch having a real end (no infinite scroll, no "load more"); and user data isolated per user. Every table holding user data carries `user_id`; the shared content library is the one exception and has its own access rule ([decision 0004](docs/decisions/0004-content-library-data-model.md)).
+**What is critical.** Published content is accurate: it reaches readers only after passing the automated checks (structure, cited sources, verbatim quotes, no duplicates), which publish it automatically ([decision 0005](docs/decisions/0005-automatic-approval.md)), and editors can archive or correct it; opening instantly (today's batch is cached on the device); the batch having a real end (no infinite scroll, no "load more"); and user data isolated per user. Every table holding user data carries `user_id`; the shared content library is the one exception and has its own access rule ([decision 0004](docs/decisions/0004-content-library-data-model.md)).
 
 **Status.** Experiment, building towards a beta (see §2). Deferred items are listed in the readme.
 
@@ -38,29 +38,30 @@ Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`
 
 **Commands** (run from the repository root).
 
-| Task                                     | Command                                                 |
-| ---------------------------------------- | ------------------------------------------------------- |
-| Setup                                    | `npm ci` (also installs the pre-commit hook)            |
-| Develop the web app                      | `npx nx dev @learning-feed/web`                         |
-| Lint                                     | `npm run lint`                                          |
-| Format / check formatting                | `npm run format` / `npm run format:check`               |
-| Type check                               | `npm run typecheck`                                     |
-| Test                                     | `npm test`                                              |
-| Build                                    | `npm run build`                                         |
-| End-to-end (Playwright, builds first)    | `npm run e2e` (once: `npx playwright install chromium`) |
-| Everything CI runs, for changed projects | `npm run affected`                                      |
-| Secret scan                              | `npm run secrets:check`                                 |
-| Migrations up / one step down (Neon)     | `npm run db:migrate` / `npm run db:migrate:down`        |
-| Run ingestion once (Neon)                | `npm run ingest`                                        |
-| Run enrichment once (Neon, Gemini)       | `npm run enrich`                                        |
-| Build every due daily batch once (Neon)  | `npm run build-batch`                                   |
-| Collect backlog reference pages (Neon)   | `npm run collect-sources`                               |
-| Draft backlog cards and lessons (Gemini) | `npm run generate-content`                              |
-| Export due backlog items for drafting    | `npm run content:export -- [--dir <d>] [--limit <n>]`   |
-| Import drafts written outside the app    | `npm run content:import -- [--dir <d>]`                 |
-| Add backlog concepts in bulk from a file | `npm run content:backlog -- --file <path>`              |
-| Editorial pipeline report (Neon)         | `npm run content-report`                                |
-| Build the Vercel deployment locally      | `npm run vercel-build` (writes `.vercel/output`)        |
+| Task                                      | Command                                                 |
+| ----------------------------------------- | ------------------------------------------------------- |
+| Setup                                     | `npm ci` (also installs the pre-commit hook)            |
+| Develop the web app                       | `npx nx dev @learning-feed/web`                         |
+| Lint                                      | `npm run lint`                                          |
+| Format / check formatting                 | `npm run format` / `npm run format:check`               |
+| Type check                                | `npm run typecheck`                                     |
+| Test                                      | `npm test`                                              |
+| Build                                     | `npm run build`                                         |
+| End-to-end (Playwright, builds first)     | `npm run e2e` (once: `npx playwright install chromium`) |
+| Everything CI runs, for changed projects  | `npm run affected`                                      |
+| Secret scan                               | `npm run secrets:check`                                 |
+| Migrations up / one step down (Neon)      | `npm run db:migrate` / `npm run db:migrate:down`        |
+| Run ingestion once (Neon)                 | `npm run ingest`                                        |
+| Run enrichment once (Neon, Gemini)        | `npm run enrich`                                        |
+| Build every due daily batch once (Neon)   | `npm run build-batch`                                   |
+| Collect backlog reference pages (Neon)    | `npm run collect-sources`                               |
+| Draft backlog cards and lessons (Gemini)  | `npm run generate-content`                              |
+| Export due backlog items for drafting     | `npm run content:export -- [--dir <d>] [--limit <n>]`   |
+| Import drafts written outside the app     | `npm run content:import -- [--dir <d>]`                 |
+| Publish waiting drafts that passed checks | `npm run content:auto-approve`                          |
+| Add backlog concepts in bulk from a file  | `npm run content:backlog -- --file <path>`              |
+| Editorial pipeline report (Neon)          | `npm run content-report`                                |
+| Build the Vercel deployment locally       | `npm run vercel-build` (writes `.vercel/output`)        |
 
 **Configuration.** Every variable is listed with placeholders in `.env.example`. The jobs validate `DATABASE_URL` at startup and refuse to run without it; `enrich` also needs `GEMINI_API_KEY` (and takes an optional `GEMINI_MODEL`); `generate-content` needs `GEMINI_API_KEY` (and takes an optional `GEMINI_CONTENT_MODEL`); `content:export` and `content:import` need only `DATABASE_URL` and use the gitignored `content-work/` folder unless `--dir` names another. The API validates its own (`AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `ALLOWED_EMAIL`, `DATABASE_URL`) with zod at startup and refuses to start without them. The web app reads `VITE_API_BASE_URL` at build time: unset, it runs on the LF-10 fixtures (tests and the Playwright journeys always do); set, it calls that API and refuses to start if the value is not an http(s) address or a root-relative path. Every API route except `/health`, `/ready` and `/auth/*` requires the allowed user's session. On Vercel the API is mounted under `/api` (`createApp({ basePath: '/api' })`), so the routes there are `/api/health`, `/api/v1/...` and `/api/auth/...`; the production build sets `VITE_API_BASE_URL=/api` itself. Data routes live under `/v1`, get the caller's `users` row as `context.var.user` and scope every query by its id; new ones follow "How a data route is built" in `apps/api/README.md`.
 

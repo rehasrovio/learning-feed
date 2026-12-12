@@ -1,4 +1,4 @@
-import { newId, type Database } from '@learning-feed/db';
+import type { Database } from '@learning-feed/db';
 import { createTestDatabase } from '@learning-feed/db/testing';
 import { contentDocumentSchema, type ContentType } from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
@@ -17,7 +17,13 @@ import {
 import { SOURCE_PROMPT_MAX_CHARS } from './draft-prompt.js';
 import { runContentExport } from './run-content-export.js';
 import { runContentImport } from './run-content-import.js';
-import { insertBacklogItem, QUOTE, SOURCE_TEXT, validDraft } from './testing/backlog-item.js';
+import {
+  insertBacklogItem,
+  insertDraftSentBack,
+  QUOTE,
+  SOURCE_TEXT,
+  validDraft,
+} from './testing/backlog-item.js';
 
 const NOW = new Date('2026-12-12T09:00:00Z');
 const WRITER = 'claude-code/test-model';
@@ -80,27 +86,6 @@ function runsOf(itemId: string) {
 }
 
 /** An editor sends the item's draft back with a note, as the Studio does (LF-41). */
-async function sendBack(itemId: string, note: string): Promise<string> {
-  const [draft] = await versionsOf(itemId);
-  const draftId = draft?.id ?? '';
-  await db
-    .updateTable('content_versions')
-    .set({ review_state: 'regeneration_requested', regeneration_note: note })
-    .where('id', '=', draftId)
-    .execute();
-  await db
-    .insertInto('content_reviews')
-    .values({
-      id: newId(),
-      content_version_id: draftId,
-      editor_user_id: null,
-      decision: 'regenerate',
-      note,
-    })
-    .execute();
-  return draftId;
-}
-
 describe('runContentExport', () => {
   it('writes one request per due item with the instruction, sources and answer schema', async () => {
     const card = await insertBacklogItem(db, 'card');
@@ -155,7 +140,7 @@ describe('runContentExport', () => {
 
 describe('runContentImport', () => {
   it.each(['card', 'lesson'] as const)(
-    'saves a valid %s as a draft awaiting review, recording the writer',
+    'saves a valid %s, recording the writer, and publishes it since every blocking check passes',
     async (type: ContentType) => {
       const itemId = await insertBacklogItem(db, type);
       await exportDue();
@@ -164,11 +149,8 @@ describe('runContentImport', () => {
       expect(await importAnswers()).toMatchObject({ drafted: 1, quarantined: 0, unreadable: 0 });
 
       const [version] = await versionsOf(itemId);
-      expect(version).toMatchObject({
-        version: null,
-        published_at: null,
-        review_state: 'awaiting_review',
-      });
+      expect(version).toMatchObject({ version: 1, review_state: null });
+      expect(version?.published_at).toBeInstanceOf(Date);
       expect(contentDocumentSchema.parse(version?.document).type).toBe(type);
       expect(await runsOf(itemId)).toEqual([
         expect.objectContaining({
@@ -258,15 +240,9 @@ describe('runContentImport', () => {
     ]);
   });
 
-  it("replaces a draft sent back by the editor, in place, after a new export with the editor's note", async () => {
+  it("replaces a draft sent back by the editor, in place, with the editor's note", async () => {
     const itemId = await insertBacklogItem(db, 'card');
-    await exportDue();
-    await answer(itemId, validDraft('card'));
-    await importAnswers();
-    const draftId = await sendBack(itemId, 'Use a summer example.');
-
-    // The old answer was written for the earlier input, so it is stale until re-exported.
-    expect(await importAnswers()).toMatchObject({ stale: 1 });
+    const draftId = await insertDraftSentBack(db, itemId, 'card', 'Use a summer example.');
     await exportDue();
     expect((await requestFor(itemId)).input).toContain('Use a summer example.');
     await answer(itemId, validDraft('card'));
@@ -275,13 +251,9 @@ describe('runContentImport', () => {
 
     const versions = await versionsOf(itemId);
     expect(versions).toEqual([
-      expect.objectContaining({
-        id: draftId,
-        review_state: 'awaiting_review',
-        regeneration_note: null,
-      }),
+      expect.objectContaining({ id: draftId, version: 1, regeneration_note: null }),
     ]);
-    expect(await runsOf(itemId)).toHaveLength(2);
+    expect(await runsOf(itemId)).toHaveLength(1);
   });
 
   it('keeps the quote it was given exactly as written', async () => {

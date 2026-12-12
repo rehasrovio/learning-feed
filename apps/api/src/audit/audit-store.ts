@@ -11,6 +11,7 @@ export const AUDIT_ACTIONS = [
   'content.created',
   'content.edited',
   'content.approved',
+  'content.auto_approved',
   'content.rejected',
   'content.regeneration_requested',
   'content.published',

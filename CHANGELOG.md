@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Changed
+
+- Automatic approval (LF-53, [decision 0005](docs/decisions/0005-automatic-approval.md)): a draft that passes every blocking check is published as soon as it is saved, by Gemini or by `content:import`, with an `approved` review without an editor and audit events `content.auto_approved` and `content.published`. `npm run content:auto-approve` publishes the drafts that were waiting. The Studio's publish code moved to `publishDraft` in `libs/db`, shared with the jobs.
+
 ### Added
 
 - Subject picker (LF-45, part 3): the Sources screen has "Subjects you follow", above the batch settings, saved through `PUT /v1/subjects`, so a reader can turn on library content in their daily batch. Today without subjects or sources now points there.

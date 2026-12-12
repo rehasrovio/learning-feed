@@ -17,6 +17,7 @@ import {
 } from './config/config.js';
 import type { DraftWriter } from './content/draft-writer.js';
 import { contentReport, loadReportFacts } from './content/content-report.js';
+import { autoApproveWaitingDrafts } from './content/draft-pipeline.js';
 import {
   EXPORT_LIMIT_DEFAULT,
   EXPORT_LIMIT_MAX,
@@ -47,6 +48,7 @@ export const COMMANDS = [
   'content-export',
   'content-import',
   'content-backlog-import',
+  'content-auto-approve',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -248,6 +250,15 @@ async function runCommand(
         dependencies.logger.log('error', 'content.backlog_file_invalid', { reason: error.message });
         return EXIT_CODES.failure;
       }
+    }
+    case 'content-auto-approve': {
+      const summary = await autoApproveWaitingDrafts(
+        db,
+        dependencies.logger,
+        dependencies.now ?? (() => new Date()),
+      );
+      dependencies.logger.log('info', 'content.auto_approve_finished', { ...summary });
+      return EXIT_CODES.success;
     }
     case 'content-report': {
       dependencies.logger.log('info', 'content.report', {
