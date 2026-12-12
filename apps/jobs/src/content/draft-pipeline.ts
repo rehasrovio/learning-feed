@@ -1,0 +1,391 @@
+import { isUniqueViolation, newId, type Database } from '@learning-feed/db';
+import {
+  checkDraft,
+  documentReadTimeMinutes,
+  type ContentType,
+  type ExistingContent,
+} from '@learning-feed/shared';
+import { createHash } from 'node:crypto';
+import { sql, type Kysely } from 'kysely';
+import type { ModelAnswer } from '../gemini/gemini-client.js';
+import type { Logger } from '../observability/logger.js';
+import { parseDraftAnswer } from './draft-answer.js';
+import { sourceLabel, type DraftRequest } from './draft-writer.js';
+
+/**
+ * The drafting pipeline shared by every provider (LF-39, LF-49): which backlog items are
+ * due, the `generation_runs` row that records each attempt, and what happens to an answer
+ * (validation, automated checks, saving the draft). `generate-content` gets its answers
+ * from a `DraftWriter`; `content-import` reads them from files written outside the app.
+ * Neither ever publishes: a saved draft waits for an editor.
+ */
+
+/** Tries for one input before the item is left for an editor to look at. */
+export const MAX_GENERATION_ATTEMPTS = 3;
+
+const ONE_RUN_PER_INPUT = 'generation_runs_input_unique';
+const FAILURE_REASON_MAX_CHARS = 500;
+
+/** Who wrote an answer, recorded on its run so a bad draft can be traced. */
+export interface DraftProducer {
+  readonly model: string;
+  readonly promptVersion: string;
+}
+
+/** A due backlog item, with the request a writer gets and the hash of that input. */
+export interface DraftCandidate {
+  readonly itemId: string;
+  /** The draft being regenerated, replaced in place; `null` for a first draft. */
+  readonly draftId: string | null;
+  readonly type: ContentType;
+  readonly request: DraftRequest;
+  readonly sourceIds: readonly string[];
+  /** Hash of everything the draft is written from; a new input means a new run. */
+  readonly inputSha256: string;
+}
+
+/** What saving an answer needs; the clock is injected so tests control time. */
+export interface PipelineContext {
+  readonly db: Kysely<Database>;
+  readonly logger: Logger;
+  readonly now: () => Date;
+}
+
+export type AnswerOutcome = 'drafted' | 'quarantined';
+
+function sha256(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+export interface DueCandidatesOptions {
+  /** Most items returned, oldest first. */
+  readonly limit: number;
+  /** Only these items, when given (an import names its items). */
+  readonly itemIds?: readonly string[];
+}
+
+/** Backlog items with no version yet, no reference still pending and one collected. */
+async function dueItems(db: Kysely<Database>, { limit, itemIds }: DueCandidatesOptions) {
+  return (
+    db
+      .selectFrom('content_items as i')
+      .innerJoin('concepts as c', 'c.id', 'i.concept_id')
+      .leftJoin('content_versions as d', (join) =>
+        join.onRef('d.content_item_id', '=', 'i.id').on('d.version', 'is', null),
+      )
+      .select([
+        'i.id',
+        'i.type',
+        'i.difficulty',
+        'c.subject',
+        'c.subtopic',
+        'c.name',
+        'd.id as draft_id',
+        'd.regeneration_note',
+      ])
+      .$if(itemIds !== undefined, (query) => query.where('i.id', 'in', itemIds ?? []))
+      .where('i.status', '<>', 'archived')
+      // Never drafted, or an editor sent the draft back for regeneration (LF-41).
+      .where((eb) =>
+        eb.or([
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('content_versions as v')
+                .select('v.id')
+                .whereRef('v.content_item_id', '=', 'i.id'),
+            ),
+          ),
+          eb('d.review_state', '=', 'regeneration_requested'),
+        ]),
+      )
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('content_references as r')
+              .select('r.url')
+              .whereRef('r.content_item_id', '=', 'i.id')
+              .where('r.status', '=', 'pending'),
+          ),
+        ),
+      )
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('content_references as r')
+            .select('r.url')
+            .whereRef('r.content_item_id', '=', 'i.id')
+            .where('r.status', '=', 'collected'),
+        ),
+      )
+      .orderBy('i.created_at')
+      .limit(limit)
+      .execute()
+  );
+}
+
+/** The id of the latest regeneration request on a draft, or `null`. */
+async function latestRegenerationRequest(
+  db: Kysely<Database>,
+  draftId: string,
+): Promise<string | null> {
+  const review = await db
+    .selectFrom('content_reviews')
+    .select('id')
+    .where('content_version_id', '=', draftId)
+    .where('decision', '=', 'regenerate')
+    .orderBy('created_at', 'desc')
+    .executeTakeFirst();
+  return review?.id ?? null;
+}
+
+async function toCandidate(
+  db: Kysely<Database>,
+  item: Awaited<ReturnType<typeof dueItems>>[number],
+): Promise<DraftCandidate> {
+  const sources = await db
+    .selectFrom('content_references as r')
+    .innerJoin('content_sources as s', 's.id', 'r.content_source_id')
+    .select(['s.id', 's.title', 's.url', 's.extracted_text', 's.text_sha256'])
+    .where('r.content_item_id', '=', item.id)
+    .where('r.status', '=', 'collected')
+    .orderBy('r.position')
+    .execute();
+  const request: DraftRequest = {
+    type: item.type,
+    difficulty: item.difficulty,
+    subject: item.subject,
+    subtopic: item.subtopic,
+    concept: item.name,
+    editorNote: item.regeneration_note,
+    sources: sources.map((source, index) => ({
+      label: sourceLabel(index),
+      title: source.title,
+      url: source.url,
+      text: source.extracted_text,
+    })),
+  };
+  const input = {
+    type: item.type,
+    difficulty: item.difficulty,
+    subject: item.subject,
+    subtopic: item.subtopic,
+    concept: item.name,
+    sources: sources.map((source) => source.text_sha256),
+    // Each regeneration request is a new input, even with the same note as before.
+    regenerationRequest:
+      item.draft_id === null ? null : await latestRegenerationRequest(db, item.draft_id),
+  };
+  return {
+    itemId: item.id,
+    draftId: item.draft_id,
+    type: item.type,
+    request,
+    sourceIds: sources.map((source) => source.id),
+    inputSha256: sha256(JSON.stringify(input)),
+  };
+}
+
+/** The items due for a draft, oldest first, each with its request and input hash. */
+export async function dueCandidates(
+  db: Kysely<Database>,
+  options: DueCandidatesOptions,
+): Promise<DraftCandidate[]> {
+  if (options.itemIds?.length === 0) return [];
+  const items = await dueItems(db, options);
+  return Promise.all(items.map((item) => toCandidate(db, item)));
+}
+
+/**
+ * Claims the run for this input: inserts it, or restarts a failed or quarantined one
+ * with tries left. Returns its id, or `null` when the item is to be passed over.
+ */
+export async function startRun(
+  db: Kysely<Database>,
+  producer: DraftProducer,
+  candidate: DraftCandidate,
+  at: Date,
+): Promise<string | null> {
+  const existing = await db
+    .selectFrom('generation_runs')
+    .select(['id', 'status', 'attempts'])
+    .where('content_item_id', '=', candidate.itemId)
+    .where('prompt_version', '=', producer.promptVersion)
+    .where('input_sha256', '=', candidate.inputSha256)
+    .executeTakeFirst();
+  if (existing === undefined) {
+    const id = newId();
+    try {
+      await db
+        .insertInto('generation_runs')
+        .values({
+          id,
+          content_item_id: candidate.itemId,
+          model: producer.model,
+          prompt_version: producer.promptVersion,
+          input_sha256: candidate.inputSha256,
+          status: 'running',
+          started_at: at,
+        })
+        .execute();
+    } catch (error) {
+      // Another run claimed the same input a moment ago; it does the work.
+      if (isUniqueViolation(error, ONE_RUN_PER_INPUT)) return null;
+      throw error;
+    }
+    return id;
+  }
+  if (existing.status === 'succeeded' || existing.attempts >= MAX_GENERATION_ATTEMPTS) return null;
+  const restarted = await db
+    .updateTable('generation_runs')
+    .set({
+      status: 'running',
+      model: producer.model,
+      attempts: existing.attempts + 1,
+      failure_reason: null,
+      content_version_id: null,
+      started_at: at,
+      finished_at: null,
+    })
+    .where('id', '=', existing.id)
+    // Only if nobody restarted it since it was read (optimistic concurrency).
+    .where('attempts', '=', existing.attempts)
+    .executeTakeFirst();
+  return restarted.numUpdatedRows === 1n ? existing.id : null;
+}
+
+export async function finishRun(
+  db: Kysely<Database>,
+  runId: string,
+  status: 'failed' | 'quarantined',
+  reason: string,
+  at: Date,
+): Promise<void> {
+  await db
+    .updateTable('generation_runs')
+    .set({ status, failure_reason: reason.slice(0, FAILURE_REASON_MAX_CHARS), finished_at: at })
+    .where('id', '=', runId)
+    .execute();
+}
+
+/** Titles and concepts of every other item's draft or published version, archived excluded. */
+async function existingContent(db: Kysely<Database>, itemId: string): Promise<ExistingContent[]> {
+  const rows = await db
+    .selectFrom('content_versions as v')
+    .innerJoin('content_items as i', 'i.id', 'v.content_item_id')
+    .innerJoin('concepts as c', 'c.id', 'i.concept_id')
+    // Only the title is read from each document, not whole lessons.
+    .select([sql<string>`v.document->>'title'`.as('title'), 'c.name'])
+    .where('i.id', '<>', itemId)
+    .where('i.status', '<>', 'archived')
+    .execute();
+  return rows.map((row) => ({ title: row.title, concept: row.name }));
+}
+
+/**
+ * Validates an answer for a claimed run, runs the automated checks (LF-40) and saves the
+ * draft, its sources and its check report. An invalid answer, or one that fails a
+ * blocking check, quarantines the run with the reason and never reaches review.
+ */
+export async function acceptAnswer(
+  context: PipelineContext,
+  candidate: DraftCandidate,
+  runId: string,
+  answer: ModelAnswer,
+): Promise<AnswerOutcome> {
+  const { db, logger, now } = context;
+  const fields = { contentItemId: candidate.itemId, generationRunId: runId };
+
+  const draft = parseDraftAnswer(candidate.type, answer, candidate.sourceIds);
+  if (!draft.ok) {
+    await finishRun(db, runId, 'quarantined', draft.reason, now());
+    logger.log('warn', 'content.draft_quarantined', { ...fields, reason: draft.reason });
+    return 'quarantined';
+  }
+
+  const report = checkDraft({
+    document: draft.document,
+    claims: draft.claims,
+    concept: candidate.request.concept,
+    difficulty: candidate.request.difficulty,
+    sources: candidate.request.sources.map((source, index) => ({
+      id: candidate.sourceIds[index] ?? source.label,
+      text: source.text,
+    })),
+    existing: await existingContent(db, candidate.itemId),
+  });
+  if (report.outcome === 'blocked') {
+    // Back for regeneration on a later run, never to review.
+    const reason = `Checks: ${report.results
+      .filter((check) => check.severity === 'blocking' && !check.passed)
+      .map((check) => `${check.name} (${check.detail})`)
+      .join('; ')}`;
+    await finishRun(db, runId, 'quarantined', reason, now());
+    logger.log('warn', 'content.draft_blocked', { ...fields, reason });
+    return 'quarantined';
+  }
+
+  await db.transaction().execute(async (trx) => {
+    const text = {
+      document: JSON.stringify(draft.document),
+      claims: JSON.stringify(draft.claims),
+      read_time_minutes: documentReadTimeMinutes(draft.document),
+    };
+    let versionId: string;
+    if (candidate.draftId === null) {
+      versionId = newId();
+      await trx
+        .insertInto('content_versions')
+        .values({ id: versionId, content_item_id: candidate.itemId, ...text })
+        .execute();
+    } else {
+      // Regeneration replaces the draft's text in place, back in the review queue.
+      versionId = candidate.draftId;
+      await trx
+        .updateTable('content_versions')
+        .set({ ...text, review_state: 'awaiting_review', regeneration_note: null })
+        .where('id', '=', versionId)
+        .where('version', 'is', null)
+        .execute();
+      await trx
+        .deleteFrom('content_version_sources')
+        .where('content_version_id', '=', versionId)
+        .execute();
+    }
+    await trx
+      .insertInto('content_version_sources')
+      .values(
+        candidate.sourceIds.map((sourceId) => ({
+          content_version_id: versionId,
+          content_source_id: sourceId,
+        })),
+      )
+      .execute();
+    await trx
+      .insertInto('content_version_checks')
+      .values({
+        content_version_id: versionId,
+        checks_version: report.version,
+        outcome: report.outcome,
+        report: JSON.stringify(report),
+        checked_at: now(),
+      })
+      .onConflict((conflict) =>
+        conflict.column('content_version_id').doUpdateSet({
+          checks_version: report.version,
+          outcome: report.outcome,
+          report: JSON.stringify(report),
+          checked_at: now(),
+        }),
+      )
+      .execute();
+    await trx
+      .updateTable('generation_runs')
+      .set({ status: 'succeeded', content_version_id: versionId, finished_at: now() })
+      .where('id', '=', runId)
+      .execute();
+  });
+  logger.log('info', 'content.drafted', { ...fields, claims: draft.claims.length });
+  return 'drafted';
+}

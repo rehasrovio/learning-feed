@@ -33,6 +33,8 @@
     "collect-sources": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js collect-sources",
     "generate-content": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js generate-content",
     "content-report": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-report",
+    "content:export": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-export",
+    "content:import": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-import",
     "prepare": "husky"
   },
   "lint-staged": {

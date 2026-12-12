@@ -11,10 +11,15 @@ node apps/jobs/dist/main.js migrate:down     # revert the latest migration
 node apps/jobs/dist/main.js ingest           # fetch every active source once
 node apps/jobs/dist/main.js enrich           # summarise and tag the most promising new items
 node apps/jobs/dist/main.js build-batch      # build every user's batch that is due and missing
+node apps/jobs/dist/main.js collect-sources  # read pending backlog reference pages
+node apps/jobs/dist/main.js generate-content # draft due backlog items with Gemini
+node apps/jobs/dist/main.js content-export [--dir content-work] [--limit 20]  # write due items as request files
+node apps/jobs/dist/main.js content-import [--dir content-work]               # import answer files as drafts
+node apps/jobs/dist/main.js content-report   # log the editorial pipeline report
 npx nx test @learning-feed/jobs
 ```
 
-`npm run db:migrate`, `npm run db:migrate:down`, `npm run ingest`, `npm run enrich` and `npm run build-batch` at the repository root build first and read `.env.local`. Every command needs `DATABASE_URL`; `enrich` also needs `GEMINI_API_KEY` and takes an optional `GEMINI_MODEL`. A command refuses to start (exit code 2) without valid configuration. Exit code 1 means the run failed: a migration failed, the database was unreachable, every source failed, Gemini refused the request (bad key or model), a user's batch could not be built, or the run was stopped.
+`npm run db:migrate`, `npm run db:migrate:down`, `npm run ingest`, `npm run enrich` and `npm run build-batch` at the repository root build first and read `.env.local`. Every command needs `DATABASE_URL`; `enrich` also needs `GEMINI_API_KEY` and takes an optional `GEMINI_MODEL`. A command refuses to start (exit code 2) without valid configuration. `content-export` and `content-import` need only `DATABASE_URL` (the file contract and the loop are in [the content pipeline runbook](../../docs/runbooks/content-pipeline.md#drafting-outside-the-app)); an unknown option or a `--limit` outside 1–100 is a usage error (exit code 2). Exit code 1 means the run failed: a migration failed, the database was unreachable, every source failed, Gemini refused the request (bad key or model), a user's batch could not be built, an import met a file that is not an answer file, or the run was stopped.
 
 ## Ingestion
 

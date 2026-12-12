@@ -1,0 +1,80 @@
+import { newId, type Database } from '@learning-feed/db';
+import type { ContentType } from '@learning-feed/shared';
+import { contentVersionFixtures } from '@learning-feed/shared/fixtures';
+import type { Kysely } from 'kysely';
+
+/** Test-only: the text of every collected source a backlog item gets. */
+export const SOURCE_TEXT =
+  "Earth's axis is tilted about 23.5 degrees relative to its orbit, which is why the seasons change through the year. " +
+  'When a hemisphere tilts towards the Sun, sunlight hits it more directly and days are longer.';
+
+/** Test-only: words copied exactly from `SOURCE_TEXT`, so the quote check passes. */
+export const QUOTE = "Earth's axis is tilted about 23.5 degrees relative to its orbit";
+
+const RETRIEVED_AT = new Date('2026-12-10T12:00:00Z');
+
+/**
+ * Test-only: inserts a backlog item of `type` with one collected source and, when
+ * `pending`, a second reference still waiting to be collected. Returns the item's id.
+ */
+export async function insertBacklogItem(
+  db: Kysely<Database>,
+  type: ContentType,
+  { pending = false } = {},
+): Promise<string> {
+  const conceptId = newId();
+  await db
+    .insertInto('concepts')
+    .values({
+      id: conceptId,
+      subject: 'science',
+      subtopic: 'astronomy',
+      name: `Seasons ${conceptId}`,
+    })
+    .execute();
+  const itemId = newId();
+  await db
+    .insertInto('content_items')
+    .values({ id: itemId, type, concept_id: conceptId, difficulty: 'beginner' })
+    .execute();
+  const sourceId = newId();
+  await db
+    .insertInto('content_sources')
+    .values({
+      id: sourceId,
+      url: `https://example.org/seasons/${itemId}`,
+      title: 'Seasons',
+      publisher: 'example.org',
+      retrieved_at: RETRIEVED_AT,
+      extracted_text: SOURCE_TEXT,
+      text_sha256: 'a'.repeat(64),
+    })
+    .execute();
+  await db
+    .insertInto('content_references')
+    .values([
+      {
+        content_item_id: itemId,
+        url: `https://example.org/seasons/${itemId}`,
+        position: 1,
+        status: 'collected',
+        content_source_id: sourceId,
+        attempts: 1,
+      },
+      ...(pending
+        ? [{ content_item_id: itemId, url: 'https://example.org/later', position: 2 }]
+        : []),
+    ])
+    .execute();
+  return itemId;
+}
+
+/** Test-only: a valid draft answer for `type`, built from the shared fixtures. */
+export function validDraft(type: ContentType, source = 'S1') {
+  const { document } = contentVersionFixtures.science[type];
+  return {
+    title: document.title,
+    body: document.body,
+    claims: [{ text: 'The axis is tilted.', source, quote: QUOTE }],
+  };
+}

@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Drafting outside the app (LF-49):
+  - `npm run content:export` writes each backlog item due for a draft to a request file (instruction, sources, answer schema);
+  - any writer saves an answer file beside it;
+  - `npm run content:import` puts each answer through the same validation, automated checks and review queue as a Gemini draft, refusing answers to inputs that changed since the export.
+
+  The draft prompt moved to `apps/jobs/src/content/draft-prompt.ts`, shared by every provider.
+
 - Content pipeline operations (LF-44):
   - `content.yml` runs collection and drafting hourly, and on demand from the Actions tab;
   - `npm run content-report` logs the approval, correction and duplicate rates (`apps/jobs/src/content/content-report.ts`);
@@ -85,6 +92,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- `content.yml` drafts with Gemini only when the `CONTENT_DRAFTING` repository variable is `gemini`; collection and the report run without it (LF-49).
 - The default Gemini model is `gemini-3.5-flash-lite` (LF-4): on the first live run `gemini-3.8-flash` hung or answered 503 for the free-tier key, while Flash-Lite answered in about a second.
 - Enrichment asks Gemini for the `low` thinking level instead of `minimal`, which `gemini-3.8-flash` refuses with HTTP 400 and which stopped the first live run (LF-4); the output limit is 2,048 tokens so the model's thinking fits.
 - Go-live hardening (LF-13): a pooled Neon connection no longer sends `statement_timeout`, which the pooler refuses; `migrate.yml` refuses to run from any branch but `main`; every response, including a 404 outside `/api`, carries a request id; the outbox no longer drops or wrongly warns about queued actions when the app remounts or storage fails once; a signed-in account that is not allowed sees its own screen with "Sign in with another account"; the batch build reads items without their raw payload; and the daily batch opens two and a half hours before the refresh time so a late hourly run still finishes an hour early.
