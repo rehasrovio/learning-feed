@@ -1,5 +1,6 @@
 import {
   contentDetailSchema,
+  libraryResponseSchema,
   followedSubjectsSchema,
   recordInteractionsResponseSchema,
   todayResponseSchema,
@@ -18,6 +19,7 @@ export const API_PATHS = {
   interactions: '/v1/interactions',
   settings: '/v1/settings',
   content: '/v1/content',
+  library: '/v1/library',
   subjects: '/v1/subjects',
 } as const;
 
@@ -41,6 +43,15 @@ export function createHttpFeedSource(api: ApiClient): FeedSource {
         method: 'GET',
         path: `${API_PATHS.content}/${encodeURIComponent(id)}`,
         schema: contentDetailSchema,
+        signal,
+      }),
+
+    getLibrary: ({ state, cursor, limit }, signal) =>
+      api.request({
+        method: 'GET',
+        path: API_PATHS.library,
+        query: { state, cursor, limit },
+        schema: libraryResponseSchema,
         signal,
       }),
 

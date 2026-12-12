@@ -4,11 +4,11 @@ import { loadOnboarding } from '../features/onboarding/onboarding-store.js';
 import { OnboardingScreen } from '../features/onboarding/OnboardingScreen.js';
 import { SignedOutScreen } from '../features/session/SignedOutScreen.js';
 import { useSession } from '../features/session/use-session.js';
+import { LibraryScreen } from '../features/library/LibraryScreen.js';
 import type { ReaderTarget } from '../features/reader/reader-target.js';
 import { SubjectsScreen } from '../features/subjects/SubjectsScreen.js';
 import { TodayScreen } from '../features/today/TodayScreen.js';
 import { BottomNav, EDITOR_TABS, TABS, type Tab } from './BottomNav.js';
-import { PlaceholderScreen } from './PlaceholderScreen.js';
 import { useServices } from './services.js';
 import { StatusPanel } from '../ui/StatusPanel.js';
 
@@ -77,10 +77,7 @@ export function App() {
           />
         ) : null}
         {reading === null && tab === 'library' ? (
-          <PlaceholderScreen title="Library">
-            Your saved items will be here to review and keep. The Library arrives in a later update;
-            saves you make now are kept until then.
-          </PlaceholderScreen>
+          <LibraryScreen onOpenContent={setReading} />
         ) : null}
         {reading === null && tab === 'subjects' ? <SubjectsScreen /> : null}
         {reading === null && tab === 'studio' && isEditor ? (

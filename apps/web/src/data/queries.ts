@@ -1,6 +1,7 @@
 import type { FollowedSubjects, LocalDate, UpdateSettingsRequest } from '@learning-feed/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServices } from '../app/services.js';
+import type { LibraryFilter } from './feed-source.js';
 
 /**
  * TanStack Query hooks: the only way screens read server state. Query functions call the
@@ -12,6 +13,8 @@ export const queryKeys = {
   settings: ['settings'] as const,
   subjects: ['subjects'] as const,
   content: (id: string) => ['content', id] as const,
+  library: ['library'] as const,
+  libraryFiltered: (state: LibraryFilter) => ['library', state] as const,
   role: ['role'] as const,
 };
 
@@ -53,6 +56,21 @@ export function useContentQuery(id: string) {
     queryFn: ({ signal }) => feedSource.getContent(id, signal),
     staleTime: CONTENT_STALE_TIME_MS,
     networkMode: 'always',
+  });
+}
+
+/**
+ * What the user saved (LF-20), one page at a time: `fetchNextPage` loads the next, older
+ * page when the user asks for it. Pages are never loaded on scroll.
+ */
+export function useLibraryQuery(state: LibraryFilter) {
+  const { feedSource } = useServices();
+  return useInfiniteQuery({
+    queryKey: queryKeys.libraryFiltered(state),
+    queryFn: ({ pageParam, signal }) =>
+      feedSource.getLibrary(pageParam === null ? { state } : { state, cursor: pageParam }, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
   });
 }
 

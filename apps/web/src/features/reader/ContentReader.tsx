@@ -115,6 +115,12 @@ function LoadedContent({ detail, from, onOpen, onFinished }: LoadedContentProps)
     onFinished();
   }
 
+  function remove() {
+    if (from === null) return;
+    outbox.enqueue({ itemId: from.itemId, batchId: null, type: 'unsave' });
+    onFinished();
+  }
+
   const { document } = detail;
   return (
     <article className="reader__article" aria-labelledby={titleId}>
@@ -142,6 +148,12 @@ function LoadedContent({ detail, from, onOpen, onFinished }: LoadedContentProps)
       ) : (
         <LessonBodyView body={document.body} onFinish={finish} />
       )}
+
+      {from?.saved === true ? (
+        <button type="button" className="button" onClick={remove}>
+          Remove from Library
+        </button>
+      ) : null}
 
       {detail.related.length === 0 ? null : (
         <ContentLinks title="Go deeper" items={detail.related} onOpen={onOpen} />

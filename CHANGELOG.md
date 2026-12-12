@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Library screen (LF-20): the Library tab lists saved cards and lessons by Unread, Read, Done or All, with "Show older" instead of endless scrolling. Opening an item records an `open` outside any batch and reads it in the reader, where Done finishes it and "Remove from Library" removes it. Actions work offline through the outbox and show in the list at once. The placeholder screen is gone.
+
 - Library API (LF-19): `GET /v1/library?state=unread|read|done|all` lists the caller's saved library cards and lessons, newest saved first, paginated. Each item's state is derived from the interactions log. New interaction `unsave` (migration `20261212200000_interaction_unsave`; rolling back keeps existing rows) removes an item, and a later `save` restores it. `done` and `unsave` are accepted with `batchId: null`. Fixtures `libraryItemFixtures` and `libraryResponseFixtures`; test helper `insertTestLibraryItem`.
 
 - Reader (LF-46): library cards and lessons are read in the app. A card shows its objective, explanation, example, takeaway and sources; a lesson goes section by section, then its questions with answers on request. Prerequisites and related content open within the reader, with Back. Opening a library card records `open`; finishing it records the new `done` interaction (migration `20261212150000_interaction_done`, which widens the `interactions.type` check; rolling back keeps existing `done` rows). The last 30 opened pieces are kept on the device for offline reading. The fixture batch gains a sixth card, from the library.

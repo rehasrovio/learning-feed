@@ -1,6 +1,6 @@
 # @learning-feed/web
 
-The installable web app (PWA): Onboarding on first run, then Today (one card at a time, a real end) and Done, and Subjects (what the batch is made of, its size and time). Library cards and lessons are read in the app's reader. Library is a tab whose screen arrives later; it says so plainly.
+The installable web app (PWA): Onboarding on first run, then Today (one card at a time, a real end) and Done, and Subjects (what the batch is made of, its size and time). Library cards and lessons are read in the app's reader, and what you save waits in the Library to revisit.
 
 It talks to the API (`apps/api`) when built with `VITE_API_BASE_URL`, and otherwise runs on the LF-10 fixtures from `@learning-feed/shared/fixtures` with nothing sent anywhere (tests, the Playwright journeys in CI, and local work on the screens).
 
@@ -31,6 +31,7 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `src/app`                 | The shell (tabs, onboarding gate), service wiring and providers                                                  |
 | `src/data`                | `FeedSource` (the data-layer interface), its fixture and HTTP implementations, the session, TanStack Query hooks |
+| `src/features/library`    | The Library (LF-20): saved items by Unread, Read, Done or All, "Show older", queued actions shown at once        |
 | `src/features/reader`     | The reader (LF-46): a card, or a lesson section by section with its questions; links within the library          |
 | `src/features/today`      | The Today screen: card, progress, gestures and keys, progress kept on the device                                 |
 | `src/features/done`       | Done: counts, the optional reflection, two exits                                                                 |
@@ -45,6 +46,12 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 - **Session.** On every open the app calls `GET /auth/session`, which makes Auth.js re-issue the 90-day cookie, so the session slides as long as the app is used. The app does not wait for it: it opens on Today from the device at once. If that call, a data request or sending actions finds the session gone, a signed-out screen replaces the app with a "Sign in with Google" link to `/auth/signin`, returning to the app afterwards; queued actions stay on the device. Offline, the renewal fails quietly. The fixture build is always signed in.
 - **Offline.** The service worker (vite-plugin-pwa, Workbox) precaches the app shell. Today's batch is also cached on the device (`localStorage`, one day only) and shown at once on the next open while a fresh copy is fetched in the background (the device copy always counts as stale, so every open asks the source); if the source cannot be reached the cached batch is used. Progress through the batch and every action are stored on the device first.
 - **Actions.** Each action is queued in the outbox with a client-generated id, which doubles as the idempotency key for `POST /v1/interactions` (the server answers `duplicate` for an id it already has). The outbox is sent when the app opens, right after each new action, and when the device comes back online (`online` event), in requests of 50 (inside the contract's 100 and the API's 16 KiB body limit), one send at a time. Offline, a missing route, rate limiting or a server error leave the actions queued for the next trigger. Actions the server refuses as invalid or too large are moved, with the reason, to `lf.outbox.rejected.v1` (only those its field errors name, when it names any) so one bad action cannot block the queue.
+- **Library** (LF-20).
+  - **What it lists:** what you saved, from `GET /v1/library`, the most recently saved first, filtered by Unread (the default), Read, Done or All. The filter is kept on the device.
+  - **Finite list:** older items load only on "Show older"; nothing loads on scroll.
+  - **Opening:** records `open` outside any batch, which counts as a revisit, and reads the item in the reader. There, Done records `done` and "Remove from Library" records `unsave`; both return to the Library.
+  - **Offline:** actions wait in the outbox like Today's, and the list applies the queued ones at once (`withPendingActions`). An item a queued action moves to another filter is taken from that filter's cached pages. Once the outbox is sent, the Library is fetched again.
+  - **Fixture build:** an in-memory Library (`fixture-library.ts`) follows the actions sent, as the server would.
 - **Reader** (LF-46). "Read" (or Enter, or a tap) on a library card opens it in the reader, a lazy-loaded screen over the current tab, and records `open`. A card shows what you will learn, the explanation, an example, the takeaway and its sources; a lesson goes section by section with its progress, then its questions, whose answers show on request. "Read first" (prerequisites) and "Go deeper" (related) open within the reader, and Back walks back through them. Done (a card) or Finish lesson records `done` on the batch card and returns to Today; Close returns without it. Content reached through a link records nothing, since it has no batch card. Content is fetched with `GET /v1/content/:id` and the last 30 opened are kept on the device for offline reading.
 - **Subjects** (LF-45, LF-54). The Subjects tab has "Subjects you follow", one checkbox per subject in the catalogue (`SUBJECTS` in `libs/shared`), saved with `PUT /v1/subjects`, then the batch's size and time. The daily build draws Learning Feed's published cards and lessons from them; the library is the only source since LF-54. A library card on Today shows its subject, its type and its read time. Today without subjects says "Nothing to build from yet" and points here.
 - **Studio** (editors only, LF-42). The tab appears when `GET /v1/me` says the caller is an editor; the server checks the role on every Studio request regardless. The screen is its own chunk (`React.lazy`) and is left out of the service worker precache, so readers never download it. It has:
@@ -67,6 +74,7 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 | `lf.onboarding.v1`      | First-run choices (topic ids, batch size); its presence means onboarding is done |
 | `lf.today-cache.v1`     | Today's batch, for instant and offline opening                                   |
 | `lf.content-cache.v1`   | The 30 cards and lessons opened most recently, for offline reading               |
+| `lf.library-filter.v1`  | The Library's filter (Unread, Read, Done or All)                                 |
 | `lf.today-progress.v1`  | Current card and decisions for today's batch                                     |
 | `lf.outbox.v1`          | Actions not yet sent (at most 1000, oldest dropped first)                        |
 | `lf.outbox.rejected.v1` | Actions the server refused as invalid, with the reason (at most 1000)            |

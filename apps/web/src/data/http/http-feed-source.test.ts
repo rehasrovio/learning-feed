@@ -2,6 +2,7 @@ import { recordInteractionsRequestSchema } from '@learning-feed/shared';
 import {
   contentDetailFixtures,
   interactionsApiFixtures,
+  libraryResponseFixtures,
   todayResponseFixtures,
 } from '@learning-feed/shared/fixtures';
 import { describe, expect, it } from 'vitest';
@@ -87,6 +88,22 @@ describe('HTTP feed source: content (LF-46)', () => {
     await expect(
       feedSource.getContent(contentDetailFixtures.science.card.id, signal),
     ).rejects.toBeInstanceOf(UnexpectedResponseError);
+  });
+});
+
+describe('HTTP feed source: library (LF-20)', () => {
+  it('reads a page of the Library with its filter and cursor', async () => {
+    const { fetch, feedSource } = sourceAnswering(() =>
+      jsonResponse(200, libraryResponseFixtures.all),
+    );
+
+    await expect(feedSource.getLibrary({ state: 'done', cursor: 'abc' }, signal)).resolves.toEqual(
+      libraryResponseFixtures.all,
+    );
+    expect(onlyCall(fetch)).toMatchObject({
+      url: 'https://api.example.com/v1/library?state=done&cursor=abc',
+      method: 'GET',
+    });
   });
 });
 

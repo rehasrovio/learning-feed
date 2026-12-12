@@ -1,5 +1,6 @@
 import type {
   ContentDetail,
+  LibraryResponse,
   FollowedSubjects,
   LocalDate,
   TodayResponse,
@@ -16,11 +17,22 @@ import type {
  * for a refused request, `UnauthenticatedError`, `NetworkError` or
  * `UnexpectedResponseError`.
  */
+/** One page of the Library: a state filter, the cursor of the previous page, a page size. */
+export interface LibraryPageRequest {
+  readonly state: LibraryFilter;
+  readonly cursor?: string;
+  readonly limit?: number;
+}
+
+export type LibraryFilter = 'unread' | 'read' | 'done' | 'all';
+
 export interface FeedSource {
   /** Today's batch for the device's local day (`GET /v1/today`). */
   getToday(date: LocalDate, signal: AbortSignal): Promise<TodayResponse>;
   /** One published card or lesson, to read in the app (`GET /v1/content/:id`). */
   getContent(id: string, signal: AbortSignal): Promise<ContentDetail>;
+  /** One page of what the user saved, the most recently saved first (`GET /v1/library`). */
+  getLibrary(query: LibraryPageRequest, signal: AbortSignal): Promise<LibraryResponse>;
   /** The library subjects the user follows, in catalogue order (`GET /v1/subjects`). */
   getSubjects(signal: AbortSignal): Promise<FollowedSubjects>;
   /** Replaces the followed subjects (`PUT /v1/subjects`). */
