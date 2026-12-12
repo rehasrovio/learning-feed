@@ -6,7 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
-- Subject picker (LF-45, part 3): the Sources screen has "Subjects you follow", saved through `PUT /v1/subjects`, so a reader can turn on library content in their daily batch. Today without subjects or sources now points there.
+- Subject picker (LF-45, part 3): the Sources screen has "Subjects you follow", above the batch settings, saved through `PUT /v1/subjects`, so a reader can turn on library content in their daily batch. Today without subjects or sources now points there.
 - Library content in the daily batch (LF-45, part 2): the batch build serves published cards and lessons from the subjects a user follows, mixed with source cards (library first, at least half the batch when there are sources), each piece once per user, prerequisites first, at most one lesson a day. A user who follows subjects but no source gets a batch too. `GET /v1/today` cards may now come from the library: `source` and `item.url` are `null`, and `content` says which card or lesson it is; the Today screen shows a library card with its subject and read time.
 - Library items and followed subjects (LF-45, part 1):
   - migration `20261212120000_library_items_and_followed_subjects`: `items` gains `origin` (`source` or `library`), `content_item_id` and `content_version_id`, with a check that each row has exactly one shape and a rule that a user gets each piece of content once (decision 0004); new table `user_subjects`;

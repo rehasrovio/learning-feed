@@ -89,9 +89,9 @@ export function SourcesScreen() {
           Where your daily batch comes from. Weight and mute apply from the next batch.
         </p>
       </header>
-      <SubjectSettings />
       <AddSourceForm />
       <SourcesList />
+      <SubjectSettings />
       <BatchSettings />
     </section>
   );
