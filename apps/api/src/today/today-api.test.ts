@@ -1,12 +1,17 @@
 import type { Database } from '@learning-feed/db';
-import { createTestDatabase, insertTestSource } from '@learning-feed/db/testing';
+import { newId } from '@learning-feed/db';
+import {
+  createTestDatabase,
+  insertTestPublishedContent,
+  insertTestSource,
+} from '@learning-feed/db/testing';
 import {
   apiErrorResponseSchema,
   todayResponseSchema,
   type ApiErrorResponse,
   type TodayResponse,
 } from '@learning-feed/shared';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { ALLOWED_EMAIL, OTHER_EMAIL, createCapturingLogger, testConfig } from '../test-support.js';
@@ -111,6 +116,7 @@ describe('GET /v1/today', () => {
         durationSeconds: null,
       },
       source: { id: seeded.sourceId, name: 'Systems Blog', type: 'rss' },
+      content: null,
       topic: { id: seeded.topicId, name: 'Distributed Systems' },
       summary: 'How consensus works.',
       tags: ['consensus'],
@@ -211,6 +217,128 @@ describe('GET /v1/today', () => {
       status: 'not_ready',
       batchDate: '2026-12-04',
       reason: 'no_sources',
+    });
+  });
+
+  describe('library cards (LF-45)', () => {
+    /** A batch whose one card is the user's copy of a published science card. */
+    async function seedLibraryBatch(userId: string) {
+      const content = await insertTestPublishedContent(db, {
+        subject: 'science',
+        title: 'Why the Earth has seasons',
+      });
+      const itemId = newId();
+      await db
+        .insertInto('items')
+        .values({
+          id: itemId,
+          user_id: userId,
+          origin: 'library',
+          content_item_id: content.contentItemId,
+          content_version_id: content.versionId,
+          title: 'Why the Earth has seasons',
+          fetched_at: new Date('2026-12-04T06:05:00Z'),
+        })
+        .execute();
+      const batchId = newId();
+      await db
+        .insertInto('daily_batches')
+        .values({
+          id: batchId,
+          user_id: userId,
+          batch_date: '2026-12-04',
+          size: 10,
+          generated_at: new Date('2026-12-04T06:05:00Z'),
+        })
+        .execute();
+      await db
+        .insertInto('batch_items')
+        .values({
+          user_id: userId,
+          batch_id: batchId,
+          position: 1,
+          item_id: itemId,
+          kind: 'concept',
+          reason_code: 'key_concept',
+          reason_label: 'New in Science',
+          score: 1,
+        })
+        .execute();
+      return { ...content, itemId };
+    }
+
+    it('says the batch is not built yet when the user follows a subject but has no sources', async () => {
+      const userId = await userIdFor(db, ALLOWED_EMAIL);
+      await db
+        .insertInto('user_subjects')
+        .values({ user_id: userId, subject: 'science' })
+        .execute();
+
+      expect(await getToday()).toMatchObject({ status: 'not_ready', reason: 'not_built_yet' });
+    });
+
+    it('serves a library card with its content, no source and no link', async () => {
+      const userId = await userIdFor(db, ALLOWED_EMAIL);
+      const seeded = await seedLibraryBatch(userId);
+
+      const [card] = readyCards(await getToday());
+
+      expect(card).toEqual({
+        position: 1,
+        kind: 'concept',
+        reason: { code: 'key_concept', label: 'New in Science' },
+        item: {
+          id: seeded.itemId,
+          url: null,
+          title: 'Why the Earth has seasons',
+          author: null,
+          publishedAt: null,
+          durationSeconds: null,
+        },
+        source: null,
+        content: {
+          id: seeded.contentItemId,
+          type: 'card',
+          subject: 'science',
+          difficulty: 'beginner',
+          readTimeMinutes: expect.any(Number) as number,
+        },
+        topic: null,
+        summary: 'Explain why the Earth has seasons.',
+        tags: [],
+        decision: null,
+        opened: false,
+      });
+    });
+
+    it('shows the title of the latest published version', async () => {
+      const userId = await userIdFor(db, ALLOWED_EMAIL);
+      const seeded = await seedLibraryBatch(userId);
+      // Version 2 is published after the card was served, as an editor's correction.
+      const corrected = newId();
+      await db
+        .insertInto('content_versions')
+        .values({
+          id: corrected,
+          content_item_id: seeded.contentItemId,
+          document: sql`(select jsonb_set(document, '{title}', '"Seasons, corrected"') from content_versions where id = ${seeded.versionId})`,
+          read_time_minutes: 1,
+        })
+        .execute();
+      await db
+        .updateTable('content_versions')
+        .set({ version: 2, published_at: NOW, review_state: null })
+        .where('id', '=', corrected)
+        .execute();
+      await db
+        .updateTable('content_items')
+        .set({ published_version: 2 })
+        .where('id', '=', seeded.contentItemId)
+        .execute();
+
+      const [card] = readyCards(await getToday());
+
+      expect(card?.item.title).toBe('Seasons, corrected');
     });
   });
 });

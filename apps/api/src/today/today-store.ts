@@ -1,9 +1,62 @@
 import type { Database } from '@learning-feed/db';
-import type { LocalDate, TodayCard } from '@learning-feed/shared';
-import type { Kysely, NotNull } from 'kysely';
+import {
+  SUMMARY_MAX_CHARS,
+  truncateText,
+  type ContentType,
+  type Difficulty,
+  type LocalDate,
+  type SourceType,
+  type SubjectSlug,
+  type TodayCard,
+} from '@learning-feed/shared';
+import { sql, type Kysely } from 'kysely';
 import type { StoredTodayBatch, TodayStore } from './today-service.js';
 
 type Decision = NonNullable<TodayCard['decision']>;
+
+/** The columns that say where a card came from. */
+interface OriginColumns {
+  readonly source_id: string | null;
+  readonly source_name: string | null;
+  readonly source_type: SourceType | null;
+  readonly content_id: string | null;
+  readonly content_type: ContentType | null;
+  readonly content_subject: SubjectSlug | null;
+  readonly content_difficulty: Difficulty | null;
+  readonly read_time_minutes: number | null;
+}
+
+/**
+ * A card's source, or its library content (LF-45). The database gives every item exactly
+ * one origin (`items_origin_shape`), so a row with neither is a broken invariant.
+ */
+function originOf(row: OriginColumns): Pick<TodayCard, 'source' | 'content'> {
+  if (row.source_id !== null && row.source_name !== null && row.source_type !== null) {
+    return {
+      source: { id: row.source_id, name: row.source_name, type: row.source_type },
+      content: null,
+    };
+  }
+  if (
+    row.content_id !== null &&
+    row.content_type !== null &&
+    row.content_subject !== null &&
+    row.content_difficulty !== null &&
+    row.read_time_minutes !== null
+  ) {
+    return {
+      source: null,
+      content: {
+        id: row.content_id,
+        type: row.content_type,
+        subject: row.content_subject,
+        difficulty: row.content_difficulty,
+        readTimeMinutes: row.read_time_minutes,
+      },
+    };
+  }
+  throw new Error('A batch card has neither a source nor library content');
+}
 
 /** `TodayStore` on Postgres. Every query filters on `user_id`. */
 export function createTodayStore(db: Kysely<Database>): TodayStore {
@@ -66,8 +119,18 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
         .innerJoin('items as i', (join) =>
           join.onRef('i.id', '=', 'bi.item_id').onRef('i.user_id', '=', 'bi.user_id'),
         )
-        .innerJoin('sources as s', (join) =>
+        .leftJoin('sources as s', (join) =>
           join.onRef('s.id', '=', 'i.source_id').onRef('s.user_id', '=', 'i.user_id'),
+        )
+        // Library cards (LF-45): the content, its subject, and the version to show, which
+        // is the latest published one, or the one served if the item was archived since.
+        .leftJoin('content_items as ci', 'ci.id', 'i.content_item_id')
+        .leftJoin('concepts as c', 'c.id', 'ci.concept_id')
+        .leftJoin('content_versions as served', 'served.id', 'i.content_version_id')
+        .leftJoin('content_versions as latest', (join) =>
+          join
+            .onRef('latest.content_item_id', '=', 'ci.id')
+            .onRef('latest.version', '=', 'ci.published_version'),
         )
         .leftJoin('topics as t', (join) =>
           join.onRef('t.id', '=', 'bi.topic_id').onRef('t.user_id', '=', 'bi.user_id'),
@@ -82,13 +145,25 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
           'bi.reason_label',
           'i.id as item_id',
           'i.url',
-          'i.title',
+          sql<string>`coalesce(latest.document->>'title', i.title)`.as('title'),
           'i.author',
           'i.published_at',
           'i.duration_seconds',
           's.id as source_id',
           's.name as source_name',
           's.type as source_type',
+          'ci.id as content_id',
+          'ci.type as content_type',
+          'ci.difficulty as content_difficulty',
+          'c.subject as content_subject',
+          sql<number | null>`coalesce(latest.read_time_minutes, served.read_time_minutes)`.as(
+            'read_time_minutes',
+          ),
+          sql<
+            string | null
+          >`coalesce(latest.document, served.document)->'body'->>'learningObjective'`.as(
+            'learning_objective',
+          ),
           't.id as topic_id',
           't.name as topic_name',
           'e.summary',
@@ -96,8 +171,6 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
         ])
         .where('bi.user_id', '=', userId)
         .where('bi.batch_id', '=', batch.id)
-        // Joined to its source, so a source item, whose link the database requires.
-        .$narrowType<{ url: NotNull }>()
         .orderBy('bi.position')
         .execute();
 
@@ -123,12 +196,16 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
             publishedAt: row.published_at?.toISOString() ?? null,
             durationSeconds: row.duration_seconds,
           },
-          source: { id: row.source_id, name: row.source_name, type: row.source_type },
+          ...originOf(row),
           topic:
             row.topic_id === null || row.topic_name === null
               ? null
               : { id: row.topic_id, name: row.topic_name },
-          summary: row.summary,
+          summary:
+            row.summary ??
+            (row.learning_objective === null
+              ? null
+              : truncateText(row.learning_objective, SUMMARY_MAX_CHARS)),
           tags: row.tags ?? [],
           decision: decisions.get(row.item_id) ?? null,
           opened: opened.has(row.item_id),
@@ -136,14 +213,21 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
       };
     },
 
-    async hasSources(userId) {
-      const row = await db
+    async hasSourcesOrSubjects(userId) {
+      const source = await db
         .selectFrom('sources')
         .select('id')
         .where('user_id', '=', userId)
         .limit(1)
         .executeTakeFirst();
-      return row !== undefined;
+      if (source !== undefined) return true;
+      const subject = await db
+        .selectFrom('user_subjects')
+        .select('subject')
+        .where('user_id', '=', userId)
+        .limit(1)
+        .executeTakeFirst();
+      return subject !== undefined;
     },
   };
 }

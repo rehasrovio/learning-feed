@@ -71,6 +71,7 @@ function todayCard(
       durationSeconds: parts.item.durationSeconds,
     },
     source: { id: parts.source.id, name: parts.source.name, type: parts.source.type },
+    content: null,
     topic: parts.topic === null ? null : { id: parts.topic.id, name: parts.topic.name },
     summary: parts.summary,
     tags: parts.tags,

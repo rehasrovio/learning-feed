@@ -115,8 +115,44 @@ describe('todayCardSchema', () => {
 
   it('rejects a card missing its source name', () => {
     expect(
-      todayCardSchema.safeParse({ ...card, source: { id: card.source.id, type: card.source.type } })
+      todayCardSchema.safeParse({ ...card, source: { id: fixtureId('source', 9), type: 'rss' } })
         .success,
     ).toBe(false);
+  });
+
+  it('reads a card cached before library cards existed as a source card', () => {
+    const cachedShape: Record<string, unknown> = { ...card };
+    delete cachedShape['content'];
+
+    expect(todayCardSchema.parse(cachedShape).content).toBeNull();
+  });
+
+  describe('library cards (LF-45)', () => {
+    const libraryCard = {
+      ...card,
+      kind: 'concept',
+      item: { ...card.item, url: null },
+      source: null,
+      topic: null,
+      content: {
+        id: fixtureId('content', 40),
+        type: 'card',
+        subject: 'science',
+        difficulty: 'beginner',
+        readTimeMinutes: 2,
+      },
+    };
+
+    it('accepts a card from the library with no source and no link', () => {
+      expect(todayCardSchema.safeParse(libraryCard).success).toBe(true);
+    });
+
+    it.each([
+      ['both a source and content', { source: card.source }],
+      ['neither a source nor content', { content: null }],
+      ['a library card with a link', { item: card.item }],
+    ])('rejects %s', (_case, change) => {
+      expect(todayCardSchema.safeParse({ ...libraryCard, ...change }).success).toBe(false);
+    });
   });
 });

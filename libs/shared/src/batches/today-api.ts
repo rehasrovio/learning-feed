@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { hasNoDuplicates, localDateSchema } from '../common/primitives.js';
+import { hasNoDuplicates, idSchema, localDateSchema } from '../common/primitives.js';
 import { tagsSchema, SUMMARY_MAX_CHARS } from '../enrichment/enrichment.js';
+import { contentTypeSchema, difficultySchema, subjectSlugSchema } from '../content/content.js';
 import { itemSchema } from '../items/item.js';
 import { sourceSchema } from '../sources/source.js';
 import { topicSchema } from '../topics/topic.js';
@@ -26,29 +27,50 @@ export type TodayQuery = z.infer<typeof todayQuerySchema>;
 export const CARD_DECISIONS = ['save', 'skip'] as const;
 
 /**
- * One card as the Today screen draws it: everything for the card body and its footer
- * (source name, topic chip, age from `publishedAt`, why it is here) in one object, so the
- * screen renders from the cached response alone, offline.
+ * The library content behind a card (LF-45): the published card or lesson the user was
+ * served, read in the app through `GET /v1/content/:id`.
  */
-export const todayCardSchema = z.object({
-  position: cardPositionSchema,
-  kind: cardKindSchema,
-  reason: cardReasonSchema,
-  item: itemSchema.pick({
-    id: true,
-    url: true,
-    title: true,
-    author: true,
-    publishedAt: true,
-    durationSeconds: true,
-  }),
-  source: sourceSchema.pick({ id: true, name: true, type: true }),
-  topic: topicSchema.pick({ id: true, name: true }).nullable(),
-  summary: z.string().trim().min(1).max(SUMMARY_MAX_CHARS).nullable(),
-  tags: tagsSchema,
-  decision: z.enum(CARD_DECISIONS).nullable(),
-  opened: z.boolean(),
+export const todayContentSchema = z.object({
+  id: idSchema,
+  type: contentTypeSchema,
+  subject: subjectSlugSchema,
+  difficulty: difficultySchema,
+  readTimeMinutes: z.number().int().min(1),
 });
+export type TodayContent = z.infer<typeof todayContentSchema>;
+
+/**
+ * One card as the Today screen draws it: everything for the card body and its footer
+ * (source name or subject, topic chip, age from `publishedAt`, why it is here) in one
+ * object, so the screen renders from the cached response alone, offline.
+ *
+ * A card comes from a followed source (`source` set, `item.url` its link) or from the
+ * library (`content` set, `item.url` null: it is read in the app). Exactly one is set.
+ */
+export const todayCardSchema = z
+  .object({
+    position: cardPositionSchema,
+    kind: cardKindSchema,
+    reason: cardReasonSchema,
+    item: itemSchema
+      .pick({ id: true, title: true, author: true, publishedAt: true, durationSeconds: true })
+      .extend({ url: itemSchema.shape.url.nullable() }),
+    source: sourceSchema.pick({ id: true, name: true, type: true }).nullable(),
+    content: todayContentSchema.nullable().default(null),
+    topic: topicSchema.pick({ id: true, name: true }).nullable(),
+    summary: z.string().trim().min(1).max(SUMMARY_MAX_CHARS).nullable(),
+    tags: tagsSchema,
+    decision: z.enum(CARD_DECISIONS).nullable(),
+    opened: z.boolean(),
+  })
+  .refine((card) => (card.source === null) !== (card.content === null), {
+    error: 'A card comes from a source or from the library, not both',
+    path: ['content'],
+  })
+  .refine((card) => (card.source === null) === (card.item.url === null), {
+    error: 'A source card has a link; a library card has none',
+    path: ['item', 'url'],
+  });
 export type TodayCard = z.infer<typeof todayCardSchema>;
 
 /** Today's batch is built and ready to read. */
