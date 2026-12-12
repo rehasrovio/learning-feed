@@ -24,7 +24,7 @@ Summarises and tags the most promising new items with Gemini.
 
 ## Content (`content.yml`, every hour at :37)
 
-Collects the reference pages of backlog items (`collect-sources`), drafts up to ten items whose pages are in (`generate-content`), and logs the pipeline report (`content-report`). Nothing is published here; drafts wait in the Studio.
+Collects the reference pages of backlog items (`collect-sources`), drafts up to ten items whose pages are in (`generate-content`, only when the `CONTENT_DRAFTING` repository variable is `gemini`), and logs the pipeline report (`content-report`). Nothing is published here; drafts wait in the Studio. With Gemini drafting off, drafts are imported by hand ([content-pipeline.md](content-pipeline.md#drafting-outside-the-app)).
 
 - **Fails when** Gemini refuses the request (bad key, unknown model), every reference in the run failed, migrations fail, or the database is unreachable. A used-up quota or an unavailable model does **not** fail it: the remaining items wait for the next run. An invalid or blocked draft is quarantined with its reason and tried again (at most three times per input).
 - **Effect**: new concepts wait longer for a draft; published content is unaffected.

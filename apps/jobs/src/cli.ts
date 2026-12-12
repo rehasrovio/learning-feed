@@ -6,6 +6,7 @@ import {
   type MigrationStep,
 } from '@learning-feed/db';
 import type { Kysely } from 'kysely';
+import { parseArgs } from 'node:util';
 import {
   ConfigError,
   loadConfig,
@@ -16,7 +17,13 @@ import {
 } from './config/config.js';
 import type { DraftWriter } from './content/draft-writer.js';
 import { contentReport, loadReportFacts } from './content/content-report.js';
+import {
+  EXPORT_LIMIT_DEFAULT,
+  EXPORT_LIMIT_MAX,
+  runContentExport,
+} from './content/run-content-export.js';
 import { runContentGeneration } from './content/run-content-generation.js';
+import { runContentImport } from './content/run-content-import.js';
 import { runBatchBuild } from './batches/run-batch-build.js';
 import { runSourceCollection } from './content/run-source-collection.js';
 import type { HttpClient } from './http/http-client.js';
@@ -36,6 +43,8 @@ export const COMMANDS = [
   'collect-sources',
   'generate-content',
   'content-report',
+  'content-export',
+  'content-import',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -65,6 +74,46 @@ function isCommand(value: string | undefined): value is Command {
   return COMMANDS.some((command) => command === value);
 }
 
+/** Folder `content-export` writes to and `content-import` reads from, unless `--dir` says otherwise. */
+export const CONTENT_WORK_DIRECTORY = 'content-work';
+
+/** Options after the command; only `content-export` and `content-import` take any. */
+interface CommandOptions {
+  /** `--dir <folder>`: the export folder. */
+  readonly directory: string;
+  /** `--limit <n>`: most items `content-export` writes. */
+  readonly limit: number;
+}
+
+class UsageError extends Error {}
+
+/** Reads `--dir` and `--limit`, refusing any option the command does not take. */
+function parseCommandOptions(command: Command, args: readonly string[]): CommandOptions {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args: [...args],
+      options: { dir: { type: 'string' }, limit: { type: 'string' } },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error));
+  }
+  const takesDirectory = command === 'content-export' || command === 'content-import';
+  if (values.dir !== undefined && !takesDirectory) {
+    throw new UsageError(`${command} does not take --dir`);
+  }
+  if (values.limit !== undefined && command !== 'content-export') {
+    throw new UsageError(`${command} does not take --limit`);
+  }
+  const limit = values.limit === undefined ? EXPORT_LIMIT_DEFAULT : Number(values.limit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > EXPORT_LIMIT_MAX) {
+    throw new UsageError(`--limit must be a whole number from 1 to ${String(EXPORT_LIMIT_MAX)}`);
+  }
+  return { directory: values.dir ?? CONTENT_WORK_DIRECTORY, limit };
+}
+
 function logMigrationSteps(logger: Logger, steps: readonly MigrationStep[]): void {
   logger.log('info', 'migrations.finished', {
     count: steps.length,
@@ -77,6 +126,7 @@ async function runCommand(
   db: Kysely<Database>,
   dependencies: CliDependencies,
   { enrichment: enrichmentConfig, generation: generationConfig }: CommandConfig,
+  options: CommandOptions,
 ): Promise<ExitCode> {
   switch (command) {
     case 'migrate':
@@ -153,6 +203,27 @@ async function runCommand(
       });
       return summary.cancelled ? EXIT_CODES.failure : EXIT_CODES.success;
     }
+    case 'content-export': {
+      await runContentExport({
+        db,
+        logger: dependencies.logger,
+        directory: options.directory,
+        limit: options.limit,
+      });
+      return EXIT_CODES.success;
+    }
+    case 'content-import': {
+      // Quarantined and stale answers are normal and reported; a file that is not an
+      // answer file at all, or a stopped run, marks the run failed.
+      const summary = await runContentImport({
+        db,
+        logger: dependencies.logger,
+        directory: options.directory,
+        signal: dependencies.signal,
+        ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
+      });
+      return summary.cancelled || summary.unreadable > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
     case 'content-report': {
       dependencies.logger.log('info', 'content.report', {
         ...contentReport(await loadReportFacts(db)),
@@ -213,6 +284,15 @@ export async function runCli(
     return EXIT_CODES.usage;
   }
 
+  let options: CommandOptions;
+  try {
+    options = parseCommandOptions(command, args.slice(1));
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    logger.log('error', 'jobs.usage_invalid', { command, message: error.message });
+    return EXIT_CODES.usage;
+  }
+
   let config: ReturnType<typeof loadCommandConfig>;
   try {
     config = loadCommandConfig(command, dependencies.environment);
@@ -225,7 +305,7 @@ export async function runCli(
   const db = dependencies.openDatabase(config.databaseUrl);
   try {
     logger.log('info', 'jobs.started', { command });
-    return await runCommand(command, db, dependencies, config);
+    return await runCommand(command, db, dependencies, config, options);
   } catch (error) {
     logger.log('error', 'jobs.failed', {
       command,

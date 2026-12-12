@@ -11,19 +11,12 @@ import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SummarizerError } from '../enrichment/summarizer.js';
 import type { Logger } from '../observability/logger.js';
+import { insertBacklogItem, QUOTE, SOURCE_TEXT, validDraft } from './testing/backlog-item.js';
 import { fakeDraftWriter, type FakeDraftReply } from './testing/fake-draft-writer.js';
-import {
-  GENERATION_CONCURRENCY,
-  MAX_GENERATION_ATTEMPTS,
-  runContentGeneration,
-} from './run-content-generation.js';
+import { MAX_GENERATION_ATTEMPTS } from './draft-pipeline.js';
+import { GENERATION_CONCURRENCY, runContentGeneration } from './run-content-generation.js';
 
 const NOW = new Date('2026-12-10T12:00:00Z');
-const SOURCE_TEXT =
-  "Earth's axis is tilted about 23.5 degrees relative to its orbit, which is why the seasons change through the year. " +
-  'When a hemisphere tilts towards the Sun, sunlight hits it more directly and days are longer.';
-const QUOTE = "Earth's axis is tilted about 23.5 degrees relative to its orbit";
-
 let db: Kysely<Database>;
 const silent: Logger = { log: () => undefined };
 
@@ -35,65 +28,12 @@ afterEach(async () => {
   await db.destroy();
 });
 
-/** A backlog item of `type` with one collected source and, optionally, a pending one. */
-async function backlogItem(type: ContentType, { pending = false } = {}): Promise<string> {
-  const conceptId = newId();
-  await db
-    .insertInto('concepts')
-    .values({
-      id: conceptId,
-      subject: 'science',
-      subtopic: 'astronomy',
-      name: `Seasons ${conceptId}`,
-    })
-    .execute();
-  const itemId = newId();
-  await db
-    .insertInto('content_items')
-    .values({ id: itemId, type, concept_id: conceptId, difficulty: 'beginner' })
-    .execute();
-  const sourceId = newId();
-  await db
-    .insertInto('content_sources')
-    .values({
-      id: sourceId,
-      url: `https://example.org/seasons/${itemId}`,
-      title: 'Seasons',
-      publisher: 'example.org',
-      retrieved_at: NOW,
-      extracted_text: SOURCE_TEXT,
-      text_sha256: 'a'.repeat(64),
-    })
-    .execute();
-  await db
-    .insertInto('content_references')
-    .values([
-      {
-        content_item_id: itemId,
-        url: `https://example.org/seasons/${itemId}`,
-        position: 1,
-        status: 'collected',
-        content_source_id: sourceId,
-        attempts: 1,
-      },
-      ...(pending
-        ? [{ content_item_id: itemId, url: 'https://example.org/later', position: 2 }]
-        : []),
-    ])
-    .execute();
-  return itemId;
-}
+const backlogItem = (type: ContentType, options?: { pending?: boolean }) =>
+  insertBacklogItem(db, type, options);
 
-/** A valid model answer for `type`, built from the shared fixtures. */
+/** A valid model answer for `type`. */
 function validAnswer(type: ContentType, source = 'S1'): FakeDraftReply {
-  const { document } = contentVersionFixtures.science[type];
-  return {
-    text: JSON.stringify({
-      title: document.title,
-      body: document.body,
-      claims: [{ text: 'The axis is tilted.', source, quote: QUOTE }],
-    }),
-  };
+  return { text: JSON.stringify(validDraft(type, source)) };
 }
 
 const run = (replies: readonly FakeDraftReply[]) => {

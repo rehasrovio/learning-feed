@@ -1,4 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { Database } from '@learning-feed/db';
 import { Kysely, PGliteDialect } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -160,6 +163,54 @@ describe('jobs CLI', () => {
         fields: expect.objectContaining({ reviewed: 0, approvalRate: null }) as unknown,
       }),
     );
+  });
+
+  describe('content-export and content-import', () => {
+    let directory: string;
+
+    beforeEach(async () => {
+      directory = await mkdtemp(path.join(tmpdir(), 'lf-cli-content-'));
+    });
+
+    afterEach(async () => {
+      await rm(directory, { recursive: true, force: true });
+    });
+
+    it('exports into the folder given with --dir and needs no Gemini key', async () => {
+      await runCli(['migrate'], dependencies());
+
+      await expect(
+        runCli(['content-export', '--dir', directory, '--limit', '5'], dependencies()),
+      ).resolves.toBe(0);
+
+      expect(await readdir(directory)).toEqual([]);
+      expect(logs).toContainEqual(
+        expect.objectContaining({
+          event: 'content.export_finished',
+          fields: { exported: 0, directory },
+        }),
+      );
+    });
+
+    it('fails an import that met a file it could not read', async () => {
+      await runCli(['migrate'], dependencies());
+      await writeFile(path.join(directory, 'x.answer.json'), 'not json');
+
+      await expect(runCli(['content-import', '--dir', directory], dependencies())).resolves.toBe(1);
+    });
+
+    it.each([
+      [['content-export', '--limit', '0']],
+      [['content-export', '--limit', 'ten']],
+      [['content-import', '--limit', '5']],
+      [['content-export', '--unknown']],
+      [['migrate', '--dir', 'somewhere']],
+    ])('refuses %j as a usage error without opening the database', async (args) => {
+      await expect(runCli(args, dependencies())).resolves.toBe(2);
+
+      expect(openedUrls).toEqual([]);
+      expect(logs).toContainEqual(expect.objectContaining({ event: 'jobs.usage_invalid' }));
+    });
   });
 
   it('ingests the active sources and succeeds', async () => {

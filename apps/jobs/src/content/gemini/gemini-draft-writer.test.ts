@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { DraftRequest } from '../draft-writer.js';
 import {
   answerJsonSchema,
   buildDraftInput,
-  createGeminiDraftWriter,
   DRAFT_PROMPT_VERSION,
   SOURCE_PROMPT_MAX_CHARS,
   systemInstruction,
-} from './gemini-draft-writer.js';
+} from '../draft-prompt.js';
+import type { DraftRequest } from '../draft-writer.js';
+import { createGeminiDraftWriter } from './gemini-draft-writer.js';
 
 const API_KEY = ['test', 'key', 'not', 'real'].join('-');
 

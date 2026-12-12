@@ -40,6 +40,8 @@ npm run check          # lint, typecheck, test and build every project
 | Build every due daily batch once (Neon)    | `npm run build-batch`                                                            |
 | Collect backlog reference pages (Neon)     | `npm run collect-sources` (reads each pending reference URL and stores its text) |
 | Draft backlog cards and lessons (Gemini)   | `npm run generate-content` (needs `GEMINI_API_KEY`; drafts are never published)  |
+| Export due backlog items for drafting      | `npm run content:export` (one request file per item in `content-work/`)          |
+| Import drafts written outside the app      | `npm run content:import` (validated and checked; they wait for review)           |
 | Build the Vercel deployment locally        | `npm run vercel-build` (writes `.vercel/output`)                                 |
 
 Nx caches results, so a second run of an unchanged project is instant.

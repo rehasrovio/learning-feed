@@ -14,3 +14,6 @@ playwright-report/
 !.env.example
 
 .vercel/
+
+# Draft requests and answers passed to a writer outside the app (content:export / content:import).
+content-work/
