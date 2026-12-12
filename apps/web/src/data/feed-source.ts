@@ -17,9 +17,13 @@ import type {
  * for a refused request, `UnauthenticatedError`, `NetworkError` or
  * `UnexpectedResponseError`.
  */
-/** One page of the Library: a state filter, the cursor of the previous page, a page size. */
+/**
+ * One page of the Library: a state filter, the order (most recently saved first by
+ * default), the cursor of the previous page and a page size.
+ */
 export interface LibraryPageRequest {
   readonly state: LibraryFilter;
+  readonly order?: 'newest' | 'oldest';
   readonly cursor?: string;
   readonly limit?: number;
 }

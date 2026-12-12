@@ -18,9 +18,14 @@ export const LIBRARY_STATES = ['unread', 'read', 'done'] as const;
 export const libraryStateSchema = z.enum(LIBRARY_STATES);
 export type LibraryState = z.infer<typeof libraryStateSchema>;
 
-/** `GET /v1/library` query: a state filter (`unread` by default) and the page. */
+/** Most recently saved first (the default), or the longest-waiting first (LF-21). */
+export const LIBRARY_ORDERS = ['newest', 'oldest'] as const;
+export type LibraryOrder = (typeof LIBRARY_ORDERS)[number];
+
+/** `GET /v1/library` query: a state filter (`unread` by default), the order and the page. */
 export const libraryQuerySchema = pageQuerySchema.extend({
   state: z.enum([...LIBRARY_STATES, 'all']).default('unread'),
+  order: z.enum(LIBRARY_ORDERS).default('newest'),
 });
 export type LibraryQuery = z.output<typeof libraryQuerySchema>;
 export type LibraryQueryInput = z.input<typeof libraryQuerySchema>;
@@ -46,6 +51,6 @@ export const libraryItemSchema = z.object({
 });
 export type LibraryItem = z.infer<typeof libraryItemSchema>;
 
-/** `GET /v1/library`: saved items, the most recently saved first. */
+/** `GET /v1/library`: saved items in the order asked for. */
 export const libraryResponseSchema = pageSchema(libraryItemSchema);
 export type LibraryResponse = z.infer<typeof libraryResponseSchema>;

@@ -100,7 +100,11 @@ describe('summarise', () => {
     progress = applyCommand(progress, cards, { type: 'next' });
 
     // Card 1 saved and card 2 skipped on the server; card 3 saved here; card 4 read.
-    expect(summarise(progress, cards)).toEqual({ read: 4, saved: 2 });
+    expect(summarise(progress, cards)).toEqual({
+      read: 4,
+      saved: 2,
+      savedTitles: [cards[0]?.item.title, cards[2]?.item.title],
+    });
   });
 
   it('lets a decision made here replace the server one', () => {

@@ -15,6 +15,7 @@ export const queryKeys = {
   content: (id: string) => ['content', id] as const,
   library: ['library'] as const,
   libraryFiltered: (state: LibraryFilter) => ['library', state] as const,
+  revisitPick: ['revisit-pick'] as const,
   role: ['role'] as const,
 };
 
@@ -71,6 +72,20 @@ export function useLibraryQuery(state: LibraryFilter) {
       feedSource.getLibrary(pageParam === null ? { state } : { state, cursor: pageParam }, signal),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+  });
+}
+
+/**
+ * The saved item that has waited longest unread (LF-21), for the Done screen's "worth
+ * revisiting". The device keeps the last answer, so it shows offline too.
+ */
+export function useLongestUnreadQuery() {
+  const { feedSource } = useServices();
+  return useQuery({
+    queryKey: queryKeys.revisitPick,
+    queryFn: async ({ signal }) =>
+      (await feedSource.getLibrary({ state: 'unread', order: 'oldest', limit: 1 }, signal))
+        .items[0] ?? null,
   });
 }
 

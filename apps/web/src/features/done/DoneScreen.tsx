@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useServices } from '../../app/services.js';
+import { useLongestUnreadQuery } from '../../data/queries.js';
+import { formatReadTime, formatSubject } from '../../platform/format.js';
+import type { ReaderTarget } from '../reader/reader-target.js';
 import type { BatchSummary } from '../today/today-progress.js';
+import { revisitPick } from './revisit-pick.js';
 import { loadReflection, REFLECTION_MAX_CHARS, saveReflection } from './reflection-store.js';
 import './done.css';
 
@@ -9,14 +13,25 @@ interface DoneScreenProps {
   summary: BatchSummary;
   onReviewSaved: () => void;
   onClose: () => void;
+  /** Opens the "worth revisiting" item in the reader (LF-21). */
+  onOpenContent: (target: ReaderTarget) => void;
 }
 
 /**
- * The end of the day's batch: counts, one optional reflection, and two exits only.
- * Nothing here loads more.
+ * The end of the day's batch: counts, what was saved today, at most one older saved item
+ * worth revisiting (LF-21), one optional reflection, and the exits. Nothing here leads to
+ * more of today's feed.
  */
-export function DoneScreen({ batchId, summary, onReviewSaved, onClose }: DoneScreenProps) {
-  const { store } = useServices();
+export function DoneScreen({
+  batchId,
+  summary,
+  onReviewSaved,
+  onClose,
+  onOpenContent,
+}: DoneScreenProps) {
+  const { store, outbox, clock } = useServices();
+  const longestUnread = useLongestUnreadQuery();
+  const pick = revisitPick(longestUnread.data ?? null, outbox.pending(), clock.now());
   const [reflection, setReflection] = useState(() => loadReflection(store, batchId));
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -44,6 +59,50 @@ export function DoneScreen({ batchId, summary, onReviewSaved, onClose }: DoneScr
           <dd>{summary.saved}</dd>
         </div>
       </dl>
+
+      {summary.savedTitles.length === 0 ? null : (
+        <section className="done__section" aria-labelledby="done-saved">
+          <h2 className="done__subheading" id="done-saved">
+            Saved today
+          </h2>
+          <ul className="done__saved">
+            {summary.savedTitles.map((title) => (
+              <li key={title}>{title}</li>
+            ))}
+          </ul>
+          <p className="done__hint">They wait in your Library.</p>
+        </section>
+      )}
+
+      {pick === null ? null : (
+        <section className="done__section" aria-labelledby="done-revisit">
+          <h2 className="done__subheading" id="done-revisit">
+            Worth revisiting
+          </h2>
+          <div className="done__pick">
+            <p className="done__pick-meta">
+              {formatSubject(pick.content.subject)} ·{' '}
+              {pick.content.type === 'lesson' ? 'Lesson' : 'Card'} ·{' '}
+              {formatReadTime(pick.content.readTimeMinutes)}
+            </p>
+            <p className="done__pick-title">{pick.title}</p>
+            <button
+              type="button"
+              className="button"
+              aria-label={`Open ${pick.title}`}
+              onClick={() => {
+                outbox.enqueue({ itemId: pick.itemId, batchId: null, type: 'open' });
+                onOpenContent({
+                  contentId: pick.content.id,
+                  from: { itemId: pick.itemId, batchId: null, saved: true },
+                });
+              }}
+            >
+              Open
+            </button>
+          </div>
+        </section>
+      )}
 
       <div className="done__reflection">
         <label htmlFor="reflection">

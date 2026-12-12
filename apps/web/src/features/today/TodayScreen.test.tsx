@@ -3,6 +3,7 @@ import {
   batchFixtures,
   contentDetailFixtures,
   itemFixtures,
+  libraryItemFixtures,
   todayResponseFixtures,
 } from '@learning-feed/shared/fixtures';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
@@ -381,5 +382,78 @@ describe('Today: the end of the batch', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Review a saved item' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeDefined();
+  });
+});
+
+describe('Done: into the Library (LF-21)', () => {
+  /** Reaches Done by saving the paper (card 3) and skipping the rest. */
+  async function finishBatch() {
+    await currentCard();
+    press('s');
+    press('x');
+    press('x');
+    press('x');
+    return screen.findByRole('region', { name: "You're done for today." });
+  }
+
+  const longWaiting = { ...libraryItemFixtures.unread, savedAt: '2026-11-30T08:00:00Z' };
+
+  function withLongestUnread(item: typeof longWaiting | null): FeedSource {
+    const fixtures = createFixtureFeedSource();
+    return {
+      ...fixtures,
+      getLibrary: (request, signal) =>
+        request.order === 'oldest'
+          ? Promise.resolve({ items: item === null ? [] : [item], nextCursor: null })
+          : fixtures.getLibrary(request, signal),
+    };
+  }
+
+  it("lists what was saved today, including the server's earlier saves", async () => {
+    renderApp();
+    const done = await finishBatch();
+
+    const saved = within(done).getByRole('region', { name: 'Saved today' });
+    expect(
+      within(saved)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([todayResponseFixtures.ready.cards[0]?.item.title, paperTitle]);
+  });
+
+  it('offers one older unread item worth revisiting, and Open reads it', async () => {
+    const { services } = renderApp({ feedSource: withLongestUnread(longWaiting) });
+    const done = await finishBatch();
+
+    const revisit = await within(done).findByRole('region', { name: 'Worth revisiting' });
+    expect(within(revisit).getByText(longWaiting.title)).toBeDefined();
+    fireEvent.click(within(revisit).getByRole('button', { name: `Open ${longWaiting.title}` }));
+
+    expect(services.outbox.pending().at(-1)).toMatchObject({
+      type: 'open',
+      itemId: longWaiting.itemId,
+      batchId: null,
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: longWaiting.title })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Remove from Library' })).toBeDefined();
+  });
+
+  it('offers nothing to revisit when the oldest unread item is recent, or there is none', async () => {
+    renderApp({
+      feedSource: withLongestUnread({ ...longWaiting, savedAt: '2026-12-02T09:00:00Z' }),
+    });
+    await finishBatch();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('region', { name: 'Worth revisiting' })).toBeNull();
+    cleanup();
+
+    renderApp({ feedSource: withLongestUnread(null) });
+    await finishBatch();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole('region', { name: 'Worth revisiting' })).toBeNull();
   });
 });

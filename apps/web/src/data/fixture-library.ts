@@ -103,11 +103,15 @@ export function createFixtureLibrary(): FixtureLibrary {
   }
 
   return {
-    getLibrary: ({ state, cursor, limit = PAGE_LIMIT_DEFAULT }, signal) => {
+    getLibrary: ({ state, order = 'newest', cursor, limit = PAGE_LIMIT_DEFAULT }, signal) => {
       signal.throwIfAborted();
       const matching = [...saved.values()]
         .filter((item) => state === 'all' || item.state === state)
-        .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+        .sort((a, b) =>
+          order === 'newest'
+            ? b.savedAt.localeCompare(a.savedAt)
+            : a.savedAt.localeCompare(b.savedAt),
+        );
       // The fixture cursor is the next index; the server's is opaque, and so is this to callers.
       const start = cursor === undefined ? 0 : Number(cursor);
       const end = start + limit;

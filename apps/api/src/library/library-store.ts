@@ -15,11 +15,11 @@ export interface LibraryPage {
 }
 
 export interface LibraryStore {
-  /** One page of the user's saved library items, the most recently saved first. */
+  /** One page of the user's saved library items, in the order asked for. */
   list(userId: string, query: LibraryQuery): Promise<LibraryPage>;
 }
 
-/** Keyset position of the last item on a page: most recently saved first, then by item id. */
+/** Keyset position of the last item on a page: (saved at, item id) in the page's order. */
 const cursorSchema = z.object({ savedAt: utcTimestampSchema, itemId: z.uuid() });
 
 interface LibraryRow {
@@ -51,8 +51,12 @@ interface LibraryRow {
  */
 export function createLibraryStore(db: Kysely<Database>): LibraryStore {
   return {
-    async list(userId, { state, cursor, limit }) {
+    async list(userId, { state, order, cursor, limit }) {
       const after = cursor === undefined ? null : decodeCursor(cursor, cursorSchema);
+      // The order is one of two validated values, so these fragments are fixed SQL.
+      const newestFirst = order === 'newest';
+      const direction = sql.raw(newestFirst ? 'DESC' : 'ASC');
+      const beyond = sql.raw(newestFirst ? '<' : '>');
       const { rows } = await sql<LibraryRow>`
         WITH decisions AS (
           SELECT DISTINCT ON (item_id) item_id, type, occurred_at
@@ -98,8 +102,8 @@ export function createLibraryStore(db: Kysely<Database>): LibraryStore {
         SELECT * FROM saved
         WHERE (${state} = 'all' OR state = ${state})
           AND (${after === null}
-               OR (saved_at, item_id) < (${after?.savedAt ?? null}::timestamptz, ${after?.itemId ?? null}::uuid))
-        ORDER BY saved_at DESC, item_id DESC
+               OR (saved_at, item_id) ${beyond} (${after?.savedAt ?? null}::timestamptz, ${after?.itemId ?? null}::uuid))
+        ORDER BY saved_at ${direction}, item_id ${direction}
         LIMIT ${limit + 1}
       `.execute(db);
 

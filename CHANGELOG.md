@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Done leads into the Library (LF-21): Done lists the titles saved today and offers at most one older unread saved item worth revisiting (waiting more than three days), with one Open action. `GET /v1/library` gains `order=newest|oldest` (default `newest`, backward compatible). The first page of each Library view is kept on the device, so the Library and Done show offline.
+
 - Library screen (LF-20): the Library tab lists saved cards and lessons by Unread, Read, Done or All, with "Show older" instead of endless scrolling. Opening an item records an `open` outside any batch and reads it in the reader, where Done finishes it and "Remove from Library" removes it. Actions work offline through the outbox and show in the list at once. The placeholder screen is gone.
 
 - Library API (LF-19): `GET /v1/library?state=unread|read|done|all` lists the caller's saved library cards and lessons, newest saved first, paginated. Each item's state is derived from the interactions log. New interaction `unsave` (migration `20261212200000_interaction_unsave`; rolling back keeps existing rows) removes an item, and a later `save` restores it. `done` and `unsave` are accepted with `batchId: null`. Fixtures `libraryItemFixtures` and `libraryResponseFixtures`; test helper `insertTestLibraryItem`.
