@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Fixed
+
+- The installed app now picks up new versions on its own (LF-55). It looks for one each time it comes back to the screen and hourly while open, and switches (one reload) only while in the background or before anything was tapped, so nobody loses their place. Before, a resumed app could keep running an old version until it was fully closed twice.
+
 ### Added
 
 - Done leads into the Library (LF-21): Done lists the titles saved today and offers at most one older unread saved item worth revisiting (waiting more than three days), with one Open action. `GET /v1/library` gains `order=newest|oldest` (default `newest`, backward compatible). The first page of each Library view is kept on the device, so the Library and Done show offline.
