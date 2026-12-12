@@ -28,6 +28,8 @@ export class ApiError extends Error {
     public readonly type: ApiErrorType,
     message: string,
     public readonly fieldErrors?: FieldErrors,
+    /** Sent as `Retry-After` (whole seconds), for `rate_limited`. */
+    public readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -49,6 +51,9 @@ function errorResponse(context: Context<AppEnv>, error: ApiError): Response {
           }),
     },
   };
+  if (error.retryAfterSeconds !== undefined) {
+    context.header('Retry-After', String(error.retryAfterSeconds));
+  }
   return context.json(body, STATUS_BY_TYPE[error.type]);
 }
 

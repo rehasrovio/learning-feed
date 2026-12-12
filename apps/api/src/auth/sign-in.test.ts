@@ -30,10 +30,14 @@ afterAll(async () => {
  * redirect, then the OAuth callback. Returns the callback response and the
  * cookies the browser would hold afterwards.
  */
-async function signInWithGoogle(profile: FakeGoogleProfile, basePath: ApiBasePath = '') {
+async function signInWithGoogle(
+  profile: FakeGoogleProfile,
+  basePath: ApiBasePath = '',
+  config = testConfig,
+) {
   const google = createFakeGoogle(profile);
   const logger = createCapturingLogger();
-  const app = createApp({ config: testConfig, logger, db, googleFetch: google.fetch, basePath });
+  const app = createApp({ config, logger, db, googleFetch: google.fetch, basePath });
   const jar = new CookieJar();
   const apiRoot = `${API_ORIGIN}${basePath}`;
 
@@ -68,6 +72,40 @@ function sessionCookieHeader(response: Response): string | undefined {
     .getSetCookie()
     .find((header) => header.startsWith(`${SESSION_COOKIE_NAME}=`));
 }
+
+/** Sign-in open to any Google account with a verified email (LF-61). */
+const openConfig = { ...testConfig, auth: { ...testConfig.auth, allowedEmail: null } };
+
+describe('Google sign-in when open to anyone (LF-61)', () => {
+  it('gives any verified email a session', async () => {
+    const { app, jar, callbackResponse } = await signInWithGoogle(
+      { email: 'Newcomer@Example.org', emailVerified: true },
+      '',
+      openConfig,
+    );
+
+    expect(callbackResponse.headers.get('location')).toBe(`${API_ORIGIN}/`);
+    const meResponse = await app.request(`${API_ORIGIN}/me`, {
+      headers: { cookie: jar.header() },
+    });
+    expect(meResponseSchema.parse(await meResponse.json())).toEqual({
+      email: 'newcomer@example.org',
+    });
+  });
+
+  it('still refuses an email Google has not verified', async () => {
+    const { callbackResponse } = await signInWithGoogle(
+      { email: 'unverified@example.org', emailVerified: false },
+      '',
+      openConfig,
+    );
+
+    expect(callbackResponse.headers.get('location')).toBe(
+      `${API_ORIGIN}/auth/error?error=AccessDenied`,
+    );
+    expect(sessionCookieHeader(callbackResponse)).toBeUndefined();
+  });
+});
 
 describe('Google sign-in', () => {
   it('sends the browser to Google with the configured client id', async () => {

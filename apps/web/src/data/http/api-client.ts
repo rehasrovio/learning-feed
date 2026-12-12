@@ -15,6 +15,7 @@ import {
 export const REQUEST_TIMEOUT_MS = 15_000;
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
+const HTTP_NO_CONTENT = 204;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_CLIENT_ERROR_MIN = 400;
@@ -23,7 +24,7 @@ const HTTP_SERVER_ERROR_MIN = 500;
 export type QueryValue = string | number | undefined;
 
 export interface ApiRequest<Schema extends z.ZodType> {
-  readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT';
+  readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   /** Path below the API address, starting with `/`, for example `/v1/topics`. */
   readonly path: string;
   /** Query parameters; `undefined` values are left out. */
@@ -144,6 +145,13 @@ async function readResponse<Schema extends z.ZodType>(
   // one. Either way the way forward is signing in, with another account for a 403.
   const needsSignIn = response.status === HTTP_UNAUTHORIZED || response.status === HTTP_FORBIDDEN;
   const reason = response.status === HTTP_FORBIDDEN ? 'not_allowed' : 'signed_out';
+
+  // 204 No Content (an account deletion, LF-61): there is no body to read.
+  if (response.status === HTTP_NO_CONTENT) {
+    const parsed = schema.safeParse(undefined);
+    if (!parsed.success) throw unexpected('answered 204 where a body was expected');
+    return parsed.data;
+  }
 
   let json: unknown;
   try {

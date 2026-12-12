@@ -12,6 +12,11 @@ export interface SessionClient {
   refresh(signal: AbortSignal): Promise<SessionStatus>;
   /** Where to send the user to sign in, returning to `returnTo` afterwards. */
   signInUrl(returnTo: string): string;
+  /**
+   * Deletes the signed-in account and all its data on the server (`DELETE /v1/me`,
+   * LF-61), which also ends the session. Rejects with the usual request errors.
+   */
+  deleteAccount(): Promise<void>;
 }
 
 /**
@@ -20,9 +25,14 @@ export interface SessionClient {
  */
 export type SessionStatus = 'signed_in' | SignInReason;
 
+/** `deleted`: the user deleted their account on this device (LF-61). */
+export type SessionChange = SessionStatus | 'deleted';
+
 export const SESSION_PATH = '/auth/session';
 /** Auth.js' own sign-in page, which offers the Google button. */
 export const SIGN_IN_PATH = '/auth/signin';
+/** The signed-in user's own account (`/v1/me`). */
+export const ACCOUNT_PATH = '/v1/me';
 
 /**
  * Auth.js' answer to `GET /auth/session`: JSON `null` without a session (older versions
@@ -51,6 +61,9 @@ export function createHttpSessionClient(api: ApiClient): SessionClient {
       }
     },
     signInUrl: (returnTo) => api.url(SIGN_IN_PATH, { callbackUrl: returnTo }),
+    deleteAccount: async () => {
+      await api.request({ method: 'DELETE', path: ACCOUNT_PATH, schema: z.undefined() });
+    },
   };
 }
 
@@ -61,6 +74,7 @@ export const fixtureSessionClient: SessionClient = {
     return Promise.resolve('signed_in');
   },
   signInUrl: (returnTo) => returnTo,
+  deleteAccount: () => Promise.resolve(),
 };
 
 /**
@@ -68,11 +82,11 @@ export const fixtureSessionClient: SessionClient = {
  * the app opens on Today straight away instead of waiting for the server. Set from the
  * `refresh` on open and from any request the server answers with 401.
  */
-export type SessionKnowledge = 'unknown' | SessionStatus;
+export type SessionKnowledge = 'unknown' | SessionChange;
 
 export interface SessionState {
   current: () => SessionKnowledge;
-  set: (status: SessionStatus) => void;
+  set: (status: SessionChange) => void;
   /** For `useSyncExternalStore`; returns the unsubscribe function. */
   subscribe: (listener: () => void) => () => void;
 }

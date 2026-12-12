@@ -19,6 +19,7 @@ function sessionAnswering(answer: () => Promise<SessionStatus>): SessionClient {
   return {
     refresh: answer,
     signInUrl: (returnTo) => `https://api.example.com/auth/signin?callbackUrl=${returnTo}`,
+    deleteAccount: () => Promise.resolve(),
   };
 }
 

@@ -9,3 +9,4 @@ Manual operational tasks for the one production environment (AGENTS.md §14, §1
 | [rotate-keys.md](rotate-keys.md)                 | A secret may have leaked, or the yearly rotation                   |
 | [scheduled-workflows.md](scheduled-workflows.md) | A content, batch or migrate run is red                             |
 | [content-pipeline.md](content-pipeline.md)       | Writing the library: backlog, drafts, review, the pipeline report  |
+| [open-sign-in.md](open-sign-in.md)               | Letting anyone sign in; blocking an account                        |

@@ -35,6 +35,8 @@
     "content:auto-approve": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-auto-approve",
     "content:import": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-import",
     "content:backlog": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-backlog-import",
+    "user:block": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js user-block",
+    "user:unblock": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js user-unblock",
     "prepare": "husky"
   },
   "lint-staged": {

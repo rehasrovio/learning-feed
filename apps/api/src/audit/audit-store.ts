@@ -16,6 +16,7 @@ export const AUDIT_ACTIONS = [
   'content.regeneration_requested',
   'content.published',
   'content.archived',
+  'account.deleted',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -26,7 +27,7 @@ export interface AuditEvent {
   /** `null` for actions taken by a job rather than a person. */
   readonly actorUserId: string | null;
   readonly action: AuditAction;
-  readonly subjectType: 'content_item' | 'content_version' | 'concept';
+  readonly subjectType: 'content_item' | 'content_version' | 'concept' | 'user';
   readonly subjectId: string;
   readonly details?: AuditDetails;
   readonly occurredAt: Date;

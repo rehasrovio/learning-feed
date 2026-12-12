@@ -39,8 +39,11 @@ const BATCH_SCHEMA_TABLES = [
 /** Every table up to the draft review state (LF-41). */
 const APPLICATION_TABLES = [...BATCH_SCHEMA_TABLES, ...CONTENT_LIBRARY_TABLES].sort();
 
-/** Every table today: followed subjects came with library items (LF-45). */
-const LATEST_TABLES = [...APPLICATION_TABLES, 'user_subjects'].sort();
+/** Every table up to LF-19: followed subjects came with library items (LF-45). */
+const LIBRARY_TABLES = [...APPLICATION_TABLES, 'user_subjects'].sort();
+
+/** Every table today: request counters came with open sign-in (LF-61). */
+const LATEST_TABLES = [...LIBRARY_TABLES, 'request_counts'].sort();
 
 /** What the first two migrations create, so reverting the third leaves exactly these. */
 const ENRICHMENT_SCHEMA_TABLES = BATCH_SCHEMA_TABLES.filter(
@@ -102,6 +105,7 @@ describe('migrations', () => {
       { migrationName: '20261212120000_library_items_and_followed_subjects', direction: 'Up' },
       { migrationName: '20261212150000_interaction_done', direction: 'Up' },
       { migrationName: '20261212200000_interaction_unsave', direction: 'Up' },
+      { migrationName: '20261213090000_open_sign_in', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(LATEST_TABLES);
   });
@@ -116,15 +120,22 @@ describe('migrations', () => {
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
 
+    expect(await userColumns(db)).toContain('blocked_at');
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261213090000_open_sign_in', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(LIBRARY_TABLES);
+    expect(await userColumns(db)).not.toContain('blocked_at');
+
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261212200000_interaction_unsave', direction: 'Down' },
     ]);
-    expect(await tableNames(db)).toEqual(LATEST_TABLES);
+    expect(await tableNames(db)).toEqual(LIBRARY_TABLES);
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261212150000_interaction_done', direction: 'Down' },
     ]);
-    expect(await tableNames(db)).toEqual(LATEST_TABLES);
+    expect(await tableNames(db)).toEqual(LIBRARY_TABLES);
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261212120000_library_items_and_followed_subjects', direction: 'Down' },

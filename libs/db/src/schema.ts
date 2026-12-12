@@ -41,6 +41,16 @@ export interface UsersTable {
   time_zone: Defaulted<string>;
   /** `reader` (default) or `editor`, who can also reach the Content Studio. */
   role: Defaulted<UserRole>;
+  /** When set, every request of this account is refused (LF-61). */
+  blocked_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+}
+
+/** Requests per user per minute, for the API's rate limit (LF-61). */
+export interface RequestCountsTable {
+  user_id: string;
+  /** The start of the minute counted, in UTC. */
+  window_start: ColumnType<Date, Date, Date>;
+  count: number;
 }
 
 export interface TopicsTable {
@@ -443,6 +453,7 @@ export interface Database {
   content_reviews: ContentReviewsTable;
   generation_runs: GenerationRunsTable;
   audit_events: AuditEventsTable;
+  request_counts: RequestCountsTable;
   content_references: ContentReferencesTable;
   content_version_checks: ContentVersionChecksTable;
   user_subjects: UserSubjectsTable;

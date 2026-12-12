@@ -26,4 +26,10 @@ describe('isAllowedEmail', () => {
     expect(isAllowedEmail(42, allowed)).toBe(false);
     expect(isAllowedEmail('', allowed)).toBe(false);
   });
+
+  it('lets any email through when sign-in is open (LF-61), but never a missing one', () => {
+    expect(isAllowedEmail('Someone@Example.org', null)).toBe(true);
+    expect(isAllowedEmail('', null)).toBe(false);
+    expect(isAllowedEmail(undefined, null)).toBe(false);
+  });
 });

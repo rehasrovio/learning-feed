@@ -1,3 +1,4 @@
+import { AccountSettings } from '../settings/AccountSettings.js';
 import { BatchSettings } from '../settings/BatchSettings.js';
 import { SubjectSettings } from '../settings/SubjectSettings.js';
 import './subjects.css';
@@ -20,6 +21,7 @@ export function SubjectsScreen() {
       </header>
       <SubjectSettings />
       <BatchSettings />
+      <AccountSettings />
     </section>
   );
 }

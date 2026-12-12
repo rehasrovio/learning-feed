@@ -24,6 +24,7 @@ import { createSubjectsStore } from './subjects/subjects-store.js';
 import { createSettingsService } from './settings/settings-service.js';
 import { createSettingsStore } from './settings/settings-store.js';
 import { requireUser } from './users/require-user.js';
+import { createRequestCounter, rateLimit } from './rate-limit/rate-limit.js';
 import { createUsersStore } from './users/users-store.js';
 import { interactionsRoutes } from './interactions/interactions-routes.js';
 import { createInteractionsService } from './interactions/interactions-service.js';
@@ -99,8 +100,8 @@ export const VERCEL_BASE_PATH = '/api';
  * (Vercel functions, a local Node server) get their own instance.
  *
  * Public: `/health` and the Auth.js routes under `/auth`, none of which query the
- * database. Every other path, including `/ready` and unknown ones, needs the allowed
- * user's session. The data routes live under
+ * database. Every other path, including `/ready` and unknown ones, needs a signed-in
+ * session (any verified Google account, or the one `ALLOWED_EMAIL` when set). The data routes live under
  * `/v1` and act on the signed-in user's own rows only. All of them sit below
  * `basePath` when one is given.
  */
@@ -195,10 +196,12 @@ function withBodyLimit(maxBytes: number, routes: Hono<UserEnv>): Hono<UserEnv> {
  */
 function dataRoutes({ db, logger, now }: AppDependencies): Hono<UserEnv> {
   const v1 = new Hono<UserEnv>();
-  v1.use(requireUser(createUsersStore(db)));
+  const users = createUsersStore(db);
   const clock = now ?? (() => new Date());
+  v1.use(requireUser(users, logger));
+  v1.use(rateLimit({ counter: createRequestCounter(db), logger, now: clock }));
 
-  v1.route('/me', currentUserRoutes());
+  v1.route('/me', currentUserRoutes({ users, logger, now: clock }));
   v1.route(
     '/studio',
     withBodyLimit(
