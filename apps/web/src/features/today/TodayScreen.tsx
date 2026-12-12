@@ -4,18 +4,21 @@ import { useServices } from '../../app/services.js';
 import { useTodayQuery } from '../../data/queries.js';
 import { toLocalDate } from '../../platform/clock.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
+import type { ReaderTarget } from '../reader/reader-target.js';
 import { TodayReader } from './TodayReader.js';
 import './today.css';
 
 interface TodayScreenProps {
   onReviewSaved: () => void;
+  /** Opens a library card or lesson in the reader (LF-46). */
+  onOpenContent: (target: ReaderTarget) => void;
 }
 
 /**
  * The Today tab: loading, error, the two "not ready" states, an empty batch, or the
  * reader. There is no refresh gesture and no "load more"; Retry appears only on error.
  */
-export function TodayScreen({ onReviewSaved }: TodayScreenProps) {
+export function TodayScreen({ onReviewSaved, onOpenContent }: TodayScreenProps) {
   const { clock } = useServices();
   const query = useTodayQuery(toLocalDate(clock.now()));
 
@@ -47,15 +50,19 @@ export function TodayScreen({ onReviewSaved }: TodayScreenProps) {
     );
   }
 
-  return <TodayContent today={query.data} onReviewSaved={onReviewSaved} />;
+  return (
+    <TodayContent today={query.data} onReviewSaved={onReviewSaved} onOpenContent={onOpenContent} />
+  );
 }
 
 function TodayContent({
   today,
   onReviewSaved,
+  onOpenContent,
 }: {
   today: TodayResponse;
   onReviewSaved: () => void;
+  onOpenContent: (target: ReaderTarget) => void;
 }) {
   if (today.status === 'not_ready') {
     return (
@@ -77,7 +84,7 @@ function TodayContent({
     return (
       <TodayFrame>
         <StatusPanel tone="empty" title="Nothing new today">
-          Your sources had nothing new worth your time. The next batch arrives tomorrow.
+          You have read everything new in your subjects. The next batch arrives tomorrow.
         </StatusPanel>
       </TodayFrame>
     );
@@ -87,6 +94,7 @@ function TodayContent({
       key={today.batch.id}
       batch={{ id: today.batch.id, batchDate: today.batch.batchDate, cards: today.cards }}
       onReviewSaved={onReviewSaved}
+      onOpenContent={onOpenContent}
     />
   );
 }

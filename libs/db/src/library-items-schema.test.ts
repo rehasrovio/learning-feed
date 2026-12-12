@@ -133,7 +133,8 @@ describe('rolling back LF-45', () => {
     await libraryItem();
     await db.insertInto('user_subjects').values({ user_id: userId, subject: 'science' }).execute();
 
-    await migrateDown(db);
+    await migrateDown(db); // LF-46: the `done` interaction
+    await migrateDown(db); // LF-45
 
     const { rows } = await sql<{ count: number }>`SELECT count(*)::int AS count FROM items`.execute(
       db,

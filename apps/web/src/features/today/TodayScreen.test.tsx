@@ -1,5 +1,10 @@
 import type { TodayResponse } from '@learning-feed/shared';
-import { batchFixtures, itemFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
+import {
+  batchFixtures,
+  contentDetailFixtures,
+  itemFixtures,
+  todayResponseFixtures,
+} from '@learning-feed/shared/fixtures';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FeedSource } from '../../data/feed-source.js';
@@ -9,7 +14,9 @@ import { onboardedStore, renderApp } from '../../test-support.js';
 
 const paperTitle = itemFixtures.paper.title;
 const discussionTitle = itemFixtures.discussion.title;
-const lastTitle = itemFixtures.savedEarlier.title;
+const fifthTitle = itemFixtures.savedEarlier.title;
+/** The last card is the science card from the library (LF-45). */
+const lastTitle = contentDetailFixtures.science.card.title;
 
 function sourceWith(getToday: FeedSource['getToday']): FeedSource {
   return { ...createFixtureFeedSource(), getToday };
@@ -115,7 +122,7 @@ describe('Today: reading', () => {
     expect(within(card).getByRole('heading', { name: paperTitle })).toBeDefined();
     expect(
       screen.getByRole('progressbar', { name: "Today's batch" }).getAttribute('aria-valuetext'),
-    ).toBe('3 of 5');
+    ).toBe('3 of 6');
     expect(screen.getByText('Focus · Systems design')).toBeDefined();
     expect(screen.getByText('Friday 4 December')).toBeDefined();
     const footer = within(card).getByRole('contentinfo');
@@ -218,8 +225,7 @@ describe('Today: library cards (LF-45)', () => {
   };
 
   it('shows a library card with its subject and read time, and no link out', async () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    const { services } = renderApp({ feedSource: answering(libraryReady) });
+    renderApp({ feedSource: answering(libraryReady) });
     const card = await currentCard();
 
     expect(within(card).getByRole('heading', { name: 'Why the Earth has seasons' })).toBeDefined();
@@ -227,10 +233,19 @@ describe('Today: library cards (LF-45)', () => {
     expect(within(card).getByText('2 min read')).toBeDefined();
     expect(within(card).queryByRole('link')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Read' })).toBeDefined();
+  });
+
+  it('opens a library card in the reader with Enter, recording the open (LF-46)', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { services } = renderApp({ feedSource: answering(libraryReady) });
+    await currentCard();
 
     press('Enter');
+
     expect(open).not.toHaveBeenCalled();
-    expect(services.outbox.pending()).toEqual([]);
+    expect(services.outbox.pending().map((action) => action.type)).toEqual(['open']);
+    expect(await screen.findByRole('navigation', { name: 'Reader' })).toBeDefined();
   });
 });
 
@@ -249,7 +264,7 @@ describe('Today: keyboard and gestures', () => {
     press('x');
 
     expect(services.outbox.pending().map((action) => action.type)).toEqual(['save', 'skip']);
-    expect(within(await currentCard()).getByRole('heading', { name: lastTitle })).toBeDefined();
+    expect(within(await currentCard()).getByRole('heading', { name: fifthTitle })).toBeDefined();
   });
 
   it('opens the card with Enter', async () => {
@@ -292,6 +307,7 @@ describe('Today: the end of the batch', () => {
     expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
     press('j');
     press('j');
+    press('j');
 
     expect(within(await currentCard()).getByRole('heading', { name: lastTitle })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
@@ -306,18 +322,20 @@ describe('Today: the end of the batch', () => {
     press('s');
     press('x');
     press('s');
+    press('x');
 
     const done = await screen.findByRole('region', { name: "You're done for today." });
     const counts = within(done)
       .getAllByRole('definition')
       .map((count) => count.textContent);
-    // Five cards read; card 1 saved earlier on the server, cards 3 and 5 saved here.
-    expect(counts).toEqual(['5', '3']);
+    // Six cards read; card 1 saved earlier on the server, cards 3 and 5 saved here.
+    expect(counts).toEqual(['6', '3']);
   });
 
   it('offers exactly two ways out of Done', async () => {
     renderApp();
     await currentCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
@@ -339,6 +357,7 @@ describe('Today: the end of the batch', () => {
     press('j');
     press('j');
     press('j');
+    press('j');
     fireEvent.change(await screen.findByLabelText(/one thing that stuck/), {
       target: { value: 'Bound the queue.' },
     });
@@ -354,6 +373,7 @@ describe('Today: the end of the batch', () => {
   it('sends "Review a saved item" to the Library tab', async () => {
     renderApp();
     await currentCard();
+    press('j');
     press('j');
     press('j');
     press('j');

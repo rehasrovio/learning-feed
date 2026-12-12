@@ -1,4 +1,5 @@
 import {
+  contentDetailSchema,
   followedSubjectsSchema,
   recordInteractionsResponseSchema,
   todayResponseSchema,
@@ -16,6 +17,7 @@ export const API_PATHS = {
   today: '/v1/today',
   interactions: '/v1/interactions',
   settings: '/v1/settings',
+  content: '/v1/content',
   subjects: '/v1/subjects',
 } as const;
 
@@ -31,6 +33,14 @@ export function createHttpFeedSource(api: ApiClient): FeedSource {
         path: API_PATHS.today,
         query: { date },
         schema: todayResponseSchema,
+        signal,
+      }),
+
+    getContent: (id, signal) =>
+      api.request({
+        method: 'GET',
+        path: `${API_PATHS.content}/${encodeURIComponent(id)}`,
+        schema: contentDetailSchema,
         signal,
       }),
 

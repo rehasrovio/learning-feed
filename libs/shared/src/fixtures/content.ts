@@ -12,6 +12,7 @@ import {
   type LessonBody,
   type SubjectSlug,
 } from '../content/content.js';
+import type { ContentDetail, ContentSummary } from '../content/content-api.js';
 import { fixtureId } from './domain.js';
 
 /**
@@ -299,3 +300,59 @@ export const draftContentVersionFixture: ContentVersion = {
   version: null,
   publishedAt: null,
 };
+
+function summaryOf(
+  example: SubjectExample,
+  contentItem: ContentItem,
+  contentVersion: ContentVersion,
+): ContentSummary {
+  const { document } = contentVersion;
+  return {
+    id: contentItem.id,
+    type: contentItem.type,
+    subject: example.subject,
+    concept: example.concept,
+    difficulty: contentItem.difficulty,
+    title: document.title,
+    learningObjective: document.body.learningObjective,
+    readTimeMinutes: contentVersion.readTimeMinutes,
+    version: 1,
+    publishedAt: PUBLISHED_AT,
+  };
+}
+
+/**
+ * `GET /v1/content/:id` answers for every published fixture item: each card lists its
+ * lesson as related, and each lesson lists its card as a prerequisite.
+ */
+export const contentDetailFixtures = perSubject((example) => {
+  const cardItem = item(cardId(example.n), 'card', example);
+  const lessonItem = item(lessonId(example.n), 'lesson', example);
+  const card = cardVersion(example);
+  const lesson = lessonVersion(example);
+  const sources = [
+    {
+      id: fixtureId('contentSource', example.n),
+      url: example.sourceUrl,
+      title: example.sourceTitle,
+      publisher: example.publisher,
+      retrievedAt: CREATED_AT,
+    },
+  ];
+  return {
+    card: {
+      ...summaryOf(example, cardItem, card),
+      document: card.document,
+      sources,
+      related: [summaryOf(example, lessonItem, lesson)],
+      prerequisites: [],
+    } satisfies ContentDetail,
+    lesson: {
+      ...summaryOf(example, lessonItem, lesson),
+      document: lesson.document,
+      sources,
+      related: [],
+      prerequisites: [summaryOf(example, cardItem, card)],
+    } satisfies ContentDetail,
+  };
+});

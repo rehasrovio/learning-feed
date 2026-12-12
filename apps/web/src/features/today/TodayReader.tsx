@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { useServices } from '../../app/services.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import { DoneScreen } from '../done/DoneScreen.js';
+import type { ReaderTarget } from '../reader/reader-target.js';
 import { intentFromKey, type CardIntent } from './card-input.js';
 import { focusTopic } from './focus-topic.js';
 import { ProgressHeader } from './ProgressHeader.js';
@@ -26,13 +27,15 @@ export interface ReadyBatch {
 interface TodayReaderProps {
   batch: ReadyBatch;
   onReviewSaved: () => void;
+  /** Opens a library card or lesson in the reader (LF-46). */
+  onOpenContent: (target: ReaderTarget) => void;
 }
 
 /**
  * Reads today's batch one card at a time, then shows Done. Every action is queued in the
  * outbox before the screen moves on, so nothing depends on the network.
  */
-export function TodayReader({ batch, onReviewSaved }: TodayReaderProps) {
+export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReaderProps) {
   const { store, outbox, clock } = useServices();
   const { cards } = batch;
   const [progress, setProgress] = useState(() =>
@@ -61,6 +64,19 @@ export function TodayReader({ batch, onReviewSaved }: TodayReaderProps) {
     outbox.enqueue({ itemId: card.item.id, batchId: batch.id, type });
   }
 
+  /** A library card opens in the reader; a source card opens its link in a new tab. */
+  function openCard(card: TodayCard): void {
+    record(card, 'open');
+    if (card.content !== null) {
+      onOpenContent({
+        contentId: card.content.id,
+        from: { itemId: card.item.id, batchId: batch.id },
+      });
+      return;
+    }
+    if (card.item.url !== null) window.open(card.item.url, '_blank', 'noopener,noreferrer');
+  }
+
   function act(intent: CardIntent | 'more_like_this'): void {
     if (current === undefined) {
       return;
@@ -80,10 +96,7 @@ export function TodayReader({ batch, onReviewSaved }: TodayReaderProps) {
         }
         return;
       case 'open':
-        // A library card is read in the app (LF-46); until then it has nothing to open.
-        if (current.item.url === null) return;
-        record(current, 'open');
-        window.open(current.item.url, '_blank', 'noopener,noreferrer');
+        openCard(current);
         return;
       case 'more_like_this':
         record(current, 'more_like_this');
@@ -197,6 +210,17 @@ export function TodayReader({ batch, onReviewSaved }: TodayReaderProps) {
         >
           More like this
         </button>
+        {current.content === null ? null : (
+          <button
+            type="button"
+            className="today__action"
+            onClick={() => {
+              act('open');
+            }}
+          >
+            Read
+          </button>
+        )}
         {current.item.url === null ? null : (
           <a
             className="today__action"

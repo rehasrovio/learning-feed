@@ -1,5 +1,9 @@
 import { recordInteractionsRequestSchema } from '@learning-feed/shared';
-import { interactionsApiFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
+import {
+  contentDetailFixtures,
+  interactionsApiFixtures,
+  todayResponseFixtures,
+} from '@learning-feed/shared/fixtures';
 import { describe, expect, it } from 'vitest';
 import { NetworkError, UnauthenticatedError, UnexpectedResponseError } from '../request-errors.js';
 import { createApiClient } from './api-client.js';
@@ -60,6 +64,29 @@ describe('HTTP feed source: today', () => {
       UnauthenticatedError,
     );
     await expect(offline.feedSource.getToday('2026-12-04', signal)).rejects.toThrow(NetworkError);
+  });
+});
+
+describe('HTTP feed source: content (LF-46)', () => {
+  it('reads one published item from its route and validates it', async () => {
+    const detail = contentDetailFixtures.science.lesson;
+    const { fetch, feedSource } = sourceAnswering(() => jsonResponse(200, detail));
+
+    await expect(feedSource.getContent(detail.id, signal)).resolves.toEqual(detail);
+    expect(onlyCall(fetch)).toMatchObject({
+      url: `https://api.example.com/v1/content/${detail.id}`,
+      method: 'GET',
+    });
+  });
+
+  it('refuses an answer that breaks the content contract', async () => {
+    const { feedSource } = sourceAnswering(() =>
+      jsonResponse(200, { ...contentDetailFixtures.science.card, document: { type: 'card' } }),
+    );
+
+    await expect(
+      feedSource.getContent(contentDetailFixtures.science.card.id, signal),
+    ).rejects.toBeInstanceOf(UnexpectedResponseError);
   });
 });
 

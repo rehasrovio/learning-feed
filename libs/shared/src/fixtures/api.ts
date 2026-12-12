@@ -16,9 +16,12 @@ import {
   fixtureBatchDate,
   interactionFixtures,
   itemFixtures,
+  libraryItemFixtureId,
   sourceFixtures,
   topicFixtures,
 } from './domain.js';
+
+import { contentDetailFixtures } from './content.js';
 
 /** Request and response bodies built from the domain fixtures, so they agree with each other. */
 
@@ -124,10 +127,42 @@ const todayCards: TodayCard[] = [
     },
     notDecided,
   ),
+  libraryTodayCard(),
 ];
 
+/** The science card from the library, served at position 6 (LF-45), not acted on yet. */
+function libraryTodayCard(): TodayCard {
+  const card = todayBatchCard(6);
+  const detail = contentDetailFixtures.science.card;
+  return {
+    position: card.position,
+    kind: card.kind,
+    reason: card.reason,
+    item: {
+      id: libraryItemFixtureId,
+      url: null,
+      title: detail.title,
+      author: null,
+      publishedAt: detail.publishedAt,
+      durationSeconds: null,
+    },
+    source: null,
+    content: {
+      id: detail.id,
+      type: detail.type,
+      subject: detail.subject,
+      difficulty: detail.difficulty,
+      readTimeMinutes: detail.readTimeMinutes,
+    },
+    topic: null,
+    summary: detail.learningObjective,
+    tags: [],
+    ...notDecided,
+  };
+}
+
 export const todayResponseFixtures = {
-  /** Five cards in a batch of ten, two already acted on. */
+  /** Six cards in a batch of ten (five from sources, one from the library), two acted on. */
   ready: {
     status: 'ready',
     batch: {

@@ -100,6 +100,7 @@ describe('migrations', () => {
       { migrationName: '20261210160000_content_version_checks', direction: 'Up' },
       { migrationName: '20261210170000_draft_review_state', direction: 'Up' },
       { migrationName: '20261212120000_library_items_and_followed_subjects', direction: 'Up' },
+      { migrationName: '20261212150000_interaction_done', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(LATEST_TABLES);
   });
@@ -113,6 +114,11 @@ describe('migrations', () => {
 
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
+
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261212150000_interaction_done', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(LATEST_TABLES);
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261212120000_library_items_and_followed_subjects', direction: 'Down' },

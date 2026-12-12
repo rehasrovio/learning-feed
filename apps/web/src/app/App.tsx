@@ -4,6 +4,7 @@ import { loadOnboarding } from '../features/onboarding/onboarding-store.js';
 import { OnboardingScreen } from '../features/onboarding/OnboardingScreen.js';
 import { SignedOutScreen } from '../features/session/SignedOutScreen.js';
 import { useSession } from '../features/session/use-session.js';
+import type { ReaderTarget } from '../features/reader/reader-target.js';
 import { SubjectsScreen } from '../features/subjects/SubjectsScreen.js';
 import { TodayScreen } from '../features/today/TodayScreen.js';
 import { BottomNav, EDITOR_TABS, TABS, type Tab } from './BottomNav.js';
@@ -13,6 +14,7 @@ import { StatusPanel } from '../ui/StatusPanel.js';
 
 /** Its own chunk: fetched only when an editor opens the Studio, never by readers. */
 const StudioScreen = lazy(() => import('../features/studio/StudioScreen.js'));
+const ContentReader = lazy(() => import('../features/reader/ContentReader.js'));
 import './app.css';
 
 /** Where sign-in returns to: the app's start page, which always opens on Today. */
@@ -29,6 +31,8 @@ export function App() {
   const session = useSession();
   const [onboarded, setOnboarded] = useState(() => loadOnboarding(store) !== null);
   const [tab, setTab] = useState<Tab>('today');
+  // Library content being read (LF-46); it covers the tab's screen until closed.
+  const [reading, setReading] = useState<ReaderTarget | null>(null);
   // Only a hint for which tabs to show; the server checks the role on every Studio call.
   const role = useRoleQuery();
   const isEditor = role.data === 'editor';
@@ -54,27 +58,45 @@ export function App() {
   return (
     <div className="shell">
       <main className="shell__main">
-        {tab === 'today' ? (
+        {reading !== null ? (
+          <Suspense fallback={<StatusPanel tone="loading" title="Opening…" />}>
+            <ContentReader
+              target={reading}
+              onClose={() => {
+                setReading(null);
+              }}
+            />
+          </Suspense>
+        ) : null}
+        {reading === null && tab === 'today' ? (
           <TodayScreen
             onReviewSaved={() => {
               setTab('library');
             }}
+            onOpenContent={setReading}
           />
         ) : null}
-        {tab === 'library' ? (
+        {reading === null && tab === 'library' ? (
           <PlaceholderScreen title="Library">
             Your saved items will be here to review and keep. The Library arrives in a later update;
             saves you make now are kept until then.
           </PlaceholderScreen>
         ) : null}
-        {tab === 'subjects' ? <SubjectsScreen /> : null}
-        {tab === 'studio' && isEditor ? (
+        {reading === null && tab === 'subjects' ? <SubjectsScreen /> : null}
+        {reading === null && tab === 'studio' && isEditor ? (
           <Suspense fallback={<StatusPanel tone="loading" title="Opening the Studio…" />}>
             <StudioScreen />
           </Suspense>
         ) : null}
       </main>
-      <BottomNav current={tab} onSelect={setTab} tabs={isEditor ? EDITOR_TABS : TABS} />
+      <BottomNav
+        current={tab}
+        onSelect={(next) => {
+          setReading(null);
+          setTab(next);
+        }}
+        tabs={isEditor ? EDITOR_TABS : TABS}
+      />
     </div>
   );
 }

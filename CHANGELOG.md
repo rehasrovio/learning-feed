@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- Reader (LF-46): library cards and lessons are read in the app. A card shows its objective, explanation, example, takeaway and sources; a lesson goes section by section, then its questions with answers on request. Prerequisites and related content open within the reader, with Back. Opening a library card records `open`; finishing it records the new `done` interaction (migration `20261212150000_interaction_done`, which widens the `interactions.type` check; rolling back keeps existing `done` rows). The last 30 opened pieces are kept on the device for offline reading. The fixture batch gains a sixth card, from the library.
+
 ### Removed
 
 - External sources (LF-54, [decision 0006](docs/decisions/0006-library-only.md)). The library is now the only source of cards.

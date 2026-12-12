@@ -1,4 +1,5 @@
 import type {
+  ContentDetail,
   FollowedSubjects,
   LocalDate,
   TodayResponse,
@@ -18,6 +19,8 @@ import type {
 export interface FeedSource {
   /** Today's batch for the device's local day (`GET /v1/today`). */
   getToday(date: LocalDate, signal: AbortSignal): Promise<TodayResponse>;
+  /** One published card or lesson, to read in the app (`GET /v1/content/:id`). */
+  getContent(id: string, signal: AbortSignal): Promise<ContentDetail>;
   /** The library subjects the user follows, in catalogue order (`GET /v1/subjects`). */
   getSubjects(signal: AbortSignal): Promise<FollowedSubjects>;
   /** Replaces the followed subjects (`PUT /v1/subjects`). */
