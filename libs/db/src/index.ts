@@ -8,3 +8,4 @@ export {
 } from './migrator.js';
 export { isUniqueViolation } from './errors.js';
 export { createPostgresDatabase } from './postgres.js';
+export { addBacklogItem, type AddBacklogItemResult } from './content/backlog.js';

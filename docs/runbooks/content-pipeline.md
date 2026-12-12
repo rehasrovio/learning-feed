@@ -11,7 +11,26 @@ How a card or lesson goes from an idea to readers (decisions 0003 and 0004). Not
 
 ## The loop
 
-1. **Backlog.** Studio > _Add a concept_: subject, level, card or lesson, and 1–5 reference pages that say what the content should say. Prefer primary or reputable sources with the text in the HTML (no PDFs, no paywalls).
+1. **Backlog.** Studio > _Add a concept_: subject, level, card or lesson, and 1–5 reference pages that say what the content should say. Prefer primary or reputable sources with the text in the HTML (no PDFs, no paywalls). For many at once, `npm run content:backlog -- --file backlog.json` with:
+
+   ```json
+   {
+     "format": "learning-feed/backlog@1",
+     "items": [
+       {
+         "subject": "science",
+         "subtopic": "astronomy",
+         "concept": "Why seasons happen",
+         "type": "card",
+         "difficulty": "beginner",
+         "referenceUrls": ["https://…"]
+       }
+     ]
+   }
+   ```
+
+   Up to 500 items. Each follows the form's rules. A concept that already has that type is skipped, so the file can be run again. An invalid item is logged with its position and the rest are still added; the run then exits 1.
+
 2. **Collection** runs hourly (`content.yml`), or at once from Actions > Content > **Run workflow**, or locally with `npm run collect-sources`.
 3. **Drafting**, one of:
    - outside the app: `npm run content:export`, write the answers, `npm run content:import` ([below](#drafting-outside-the-app));

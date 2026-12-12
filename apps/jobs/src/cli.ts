@@ -22,6 +22,7 @@ import {
   EXPORT_LIMIT_MAX,
   runContentExport,
 } from './content/run-content-export.js';
+import { BacklogFileError, runBacklogImport } from './content/run-backlog-import.js';
 import { runContentGeneration } from './content/run-content-generation.js';
 import { runContentImport } from './content/run-content-import.js';
 import { runBatchBuild } from './batches/run-batch-build.js';
@@ -45,6 +46,7 @@ export const COMMANDS = [
   'content-report',
   'content-export',
   'content-import',
+  'content-backlog-import',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -83,6 +85,8 @@ interface CommandOptions {
   readonly directory: string;
   /** `--limit <n>`: most items `content-export` writes. */
   readonly limit: number;
+  /** `--file <path>`: the backlog file; required by `content-backlog-import` only. */
+  readonly file: string | null;
 }
 
 class UsageError extends Error {}
@@ -93,7 +97,7 @@ function parseCommandOptions(command: Command, args: readonly string[]): Command
   try {
     ({ values } = parseArgs({
       args: [...args],
-      options: { dir: { type: 'string' }, limit: { type: 'string' } },
+      options: { dir: { type: 'string' }, limit: { type: 'string' }, file: { type: 'string' } },
       strict: true,
       allowPositionals: false,
     }));
@@ -107,11 +111,17 @@ function parseCommandOptions(command: Command, args: readonly string[]): Command
   if (values.limit !== undefined && command !== 'content-export') {
     throw new UsageError(`${command} does not take --limit`);
   }
+  if (values.file !== undefined && command !== 'content-backlog-import') {
+    throw new UsageError(`${command} does not take --file`);
+  }
+  if (values.file === undefined && command === 'content-backlog-import') {
+    throw new UsageError(`${command} needs --file <path>`);
+  }
   const limit = values.limit === undefined ? EXPORT_LIMIT_DEFAULT : Number(values.limit);
   if (!Number.isInteger(limit) || limit < 1 || limit > EXPORT_LIMIT_MAX) {
     throw new UsageError(`--limit must be a whole number from 1 to ${String(EXPORT_LIMIT_MAX)}`);
   }
-  return { directory: values.dir ?? CONTENT_WORK_DIRECTORY, limit };
+  return { directory: values.dir ?? CONTENT_WORK_DIRECTORY, limit, file: values.file ?? null };
 }
 
 function logMigrationSteps(logger: Logger, steps: readonly MigrationStep[]): void {
@@ -223,6 +233,21 @@ async function runCommand(
         ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
       });
       return summary.cancelled || summary.unreadable > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
+    case 'content-backlog-import': {
+      // Duplicates are expected on a rerun; an invalid item or file marks the run failed.
+      try {
+        const summary = await runBacklogImport({
+          db,
+          logger: dependencies.logger,
+          file: options.file ?? '',
+        });
+        return summary.invalid > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
+      } catch (error) {
+        if (!(error instanceof BacklogFileError)) throw error;
+        dependencies.logger.log('error', 'content.backlog_file_invalid', { reason: error.message });
+        return EXIT_CODES.failure;
+      }
     }
     case 'content-report': {
       dependencies.logger.log('info', 'content.report', {

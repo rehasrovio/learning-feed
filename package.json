@@ -35,6 +35,7 @@
     "content-report": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-report",
     "content:export": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-export",
     "content:import": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-import",
+    "content:backlog": "nx build @learning-feed/jobs && node --env-file-if-exists=.env.local apps/jobs/dist/main.js content-backlog-import",
     "prepare": "husky"
   },
   "lint-staged": {
