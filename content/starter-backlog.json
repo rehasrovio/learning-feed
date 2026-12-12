@@ -1,0 +1,363 @@
+{
+  "format": "learning-feed/backlog@1",
+  "items": [
+    {
+      "subject": "technology",
+      "subtopic": "Databases",
+      "concept": "What a database index does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Database_index"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "How DNS turns names into addresses",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Domain_Name_System"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What HTTPS protects",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/HTTPS"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Why passwords are hashed",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Cryptographic_hash_function",
+        "https://en.wikipedia.org/wiki/Salt_(cryptography)"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Public-key cryptography in one idea",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Public-key_cryptography"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "What version control is for",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Version_control"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What a cache is and why it is fast",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Cache_(computing)"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "Big O notation, plainly",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Big_O_notation"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What an API is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/API"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "What a large language model does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Large_language_model"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "How the internet moves data in packets",
+      "type": "lesson",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Packet_switching"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Behaviour",
+      "concept": "Why we procrastinate",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Procrastination"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Confirmation bias",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Confirmation_bias"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The anchoring effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Anchoring_effect"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "The spacing effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Spacing_effect"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "The testing effect: recall beats rereading",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Testing_effect"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Attention",
+      "concept": "Why multitasking costs attention",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Human_multitasking"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Intrinsic and extrinsic motivation",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Motivation"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Habits",
+      "concept": "How habits form",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Habit"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The Dunning–Kruger effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Dunning–Kruger_effect"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Growth mindset",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mindset"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Thinking",
+      "concept": "Fast and slow thinking: dual process theory",
+      "type": "lesson",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Dual_process_theory"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "Why the Earth has seasons",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Season"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Why the sky is blue",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rayleigh_scattering"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How vaccines train the immune system",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Vaccine"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "What DNA stores",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/DNA"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How natural selection works",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Natural_selection"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "What pH measures",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/PH"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Entropy in everyday terms",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Entropy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "How plate tectonics shapes the Earth",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Plate_tectonics"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "What photosynthesis does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Photosynthesis"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Why objects float: buoyancy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Buoyancy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Climate",
+      "concept": "How the greenhouse effect works",
+      "type": "lesson",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Greenhouse_effect"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "Compound interest",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Compound_interest"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "Opportunity cost",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Opportunity_cost"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "Supply and demand",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Supply_and_demand"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "What inflation is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Inflation"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "Sunk cost and the sunk cost fallacy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Sunk_cost"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "Diversification",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Diversification_(finance)"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "Comparative advantage",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Comparative_advantage"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Economies of scale",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Economies_of_scale"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "What GDP measures",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Gross_domestic_product"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "Marginal utility",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Marginal_utility"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Economics",
+      "concept": "How central banks set interest rates",
+      "type": "lesson",
+      "difficulty": "beginner",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Central_bank",
+        "https://en.wikipedia.org/wiki/Monetary_policy"
+      ]
+    }
+  ]
+}

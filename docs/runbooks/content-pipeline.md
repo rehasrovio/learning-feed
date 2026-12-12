@@ -29,7 +29,7 @@ How a card or lesson goes from an idea to readers (decisions 0003 and 0004). Not
    }
    ```
 
-   Up to 500 items. Each follows the form's rules. A concept that already has that type is skipped, so the file can be run again. An invalid item is logged with its position and the rest are still added; the run then exits 1.
+   The first library is in `content/starter-backlog.json` (LF-44): 10 beginner cards and one lesson per subject, each grounded in an encyclopedia article. Up to 500 items. Each follows the form's rules. A concept that already has that type is skipped, so the file can be run again. An invalid item is logged with its position and the rest are still added; the run then exits 1.
 
 2. **Collection** runs hourly (`content.yml`), or at once from Actions > Content > **Run workflow**, or locally with `npm run collect-sources`.
 3. **Drafting**, one of:
