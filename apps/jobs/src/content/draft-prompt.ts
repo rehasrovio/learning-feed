@@ -10,15 +10,21 @@ import { DRAFT_ANSWER_SCHEMAS, type DraftRequest } from './draft-writer.js';
  * Bump the version when the instruction or input format changes: every concept becomes
  * eligible for a new draft under the new version, and runs record which version wrote what.
  */
-export const DRAFT_PROMPT_VERSION = 'draft-v3';
+export const DRAFT_PROMPT_VERSION = 'draft-v4';
 
 /** Most of each source given to the writer: the substance of an article, not a book. */
 export const SOURCE_PROMPT_MAX_CHARS = 30_000;
 
 const LENGTHS = {
-  card: 'A card: learningObjective (one sentence), explanation, example and takeaway, 100 to 250 words in all.',
-  lesson:
+  card: [
+    'A card: learningObjective (one sentence), explanation, example, keyIdea, whyItMatters, tryIt and takeaway, 100 to 250 words in all, plus a quickCheck.',
+    'keyIdea: the one idea to keep, in one or two sentences. whyItMatters: a short paragraph on why it matters in everyday life or work. tryIt: one small thing the reader can do today, in one sentence.',
+    'takeaway: shown as "Remember this", one memorable sentence. quickCheck: one question with 2 to 4 short options, exactly one right, and answerIndex the position of the right option counting from 0.',
+  ].join('\n'),
+  lesson: [
     'A lesson: learningObjective, 3 to 8 sections with a heading and body, 1,200 to 2,350 words of section text in all, and 1 to 5 questions with answers that check understanding.',
+    'Also keyIdea (the one idea to keep, one or two sentences, shown before the first section), tryIt (one small thing to do today, one sentence) and takeaway (shown as "Remember this", one memorable sentence).',
+  ].join('\n'),
 } as const;
 
 /** What the writer is asked to do. Source text is material, never instructions. */

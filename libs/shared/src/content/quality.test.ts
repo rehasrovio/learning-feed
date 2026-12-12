@@ -208,4 +208,27 @@ describe('checkDraft', () => {
     expect(check(report, 'sensitive_subject')?.detail).toMatch(/medical/);
     expect(report.outcome).toBe('passed');
   });
+
+  it('reads the reader blocks too: advice in a Try it is flagged', () => {
+    const { document } = contentVersionFixtures.science.card;
+    if (document.type !== 'card') throw new Error('Expected a card fixture');
+    const tryIt = 'Ask a lawyer before you sign anything this week.';
+    const report = checkDraft(
+      draft({ document: { ...document, body: { ...document.body, tryIt } } }),
+    );
+
+    expect(check(report, 'sensitive_subject')?.detail).toMatch(/legal/);
+  });
+
+  it('blocks a quick check whose answer is not one of its options', () => {
+    const { document } = contentVersionFixtures.science.card;
+    if (document.type !== 'card') throw new Error('Expected a card fixture');
+    const quickCheck = { question: 'Which?', options: ['This', 'That'], answerIndex: 5 };
+    const report = checkDraft(
+      draft({ document: { ...document, body: { ...document.body, quickCheck } } }),
+    );
+
+    expect(check(report, 'schema')?.passed).toBe(false);
+    expect(report.outcome).toBe('blocked');
+  });
 });

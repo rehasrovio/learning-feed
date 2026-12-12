@@ -37,7 +37,14 @@ describe('the reader: a card (LF-46)', () => {
     expect(
       within(article).getByText(`Science · Card · ${String(card.readTimeMinutes)} min read`),
     ).toBeDefined();
-    for (const heading of ['Explanation', 'Example', 'Takeaway', 'Sources', 'Go deeper']) {
+    for (const heading of [
+      'Key idea',
+      'Why it matters',
+      'Try it',
+      'Remember this',
+      'Sources',
+      'Go deeper',
+    ]) {
       expect(within(article).getByRole('heading', { name: heading })).toBeDefined();
     }
     const [source] = card.sources;

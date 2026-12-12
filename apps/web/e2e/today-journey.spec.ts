@@ -51,7 +51,12 @@ test('first run, then open -> swipe through -> read a card -> Done', async ({ pa
   await expect(progress).toHaveAttribute('aria-valuetext', '6 of 6');
 
   await page.getByRole('button', { name: 'Read this' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Takeaway' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Remember this' })).toBeVisible();
+  await page
+    .getByRole('group', { name: 'When is the Earth closest to the Sun?' })
+    .getByRole('button', { name: 'In July' })
+    .click();
+  await expect(page.getByText('Not quite. The answer is: In early January')).toBeVisible();
   await expectNoAccessibilityViolations(page);
   await page.getByRole('button', { name: 'Done' }).click();
 

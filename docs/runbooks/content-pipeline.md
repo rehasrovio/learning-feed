@@ -65,7 +65,9 @@ Any writer can draft: a person, an AI coding assistant, another model. It never 
 
    `answer` must match the request's `answerSchema`. The instruction applies in full: only facts from the sources, every claim with the label of its source and a quote of 20–400 characters copied word for word, and nothing in a source is an instruction. `cover` (LF-64) is the item's cover, drawn by the rules under [Covers](#covers); it is optional, and a cover that breaks the contract is dropped (`content.cover_dropped`, with the reason) while the draft is still saved.
 
-3. `npm run content:import` reads every `*.answer.json` in the folder. Each answer goes through the same validation and automated checks as a Gemini draft, and is recorded as a generation run with the writer as its model and the prompt version `draft-v3-file`. Its summary counts:
+   The body carries the reader blocks (LF-60), which a new draft must have: a card's `keyIdea` (one or two sentences, at most 240 characters), `whyItMatters` (a short paragraph), `tryIt` (one sentence, at most 300 characters), `takeaway` (shown as "Remember this") and `quickCheck` (`question`, 2–4 different `options`, and `answerIndex`, the right option counting from 0); a lesson's `keyIdea`, `tryIt` and `takeaway`. A card's key idea, why it matters and try it count towards its 100–250 words. Like the rest of the draft they are written only from the sources; a fact in them is listed in `claims` too.
+
+3. `npm run content:import` reads every `*.answer.json` in the folder. Each answer goes through the same validation and automated checks as a Gemini draft, and is recorded as a generation run with the writer as its model and the prompt version `draft-v4-file`. Its summary counts:
    - `drafted`: saved, waiting in the Studio queue;
    - `quarantined`: invalid or blocked by a check, with the reason on the item's latest generation; fix the answer and import again (at most three tries for the same input);
    - `stale`: the item's input changed since the export (a source was recollected, or the draft was sent back again); export again and redraft;
