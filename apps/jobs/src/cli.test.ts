@@ -199,7 +199,41 @@ describe('jobs CLI', () => {
       await expect(runCli(['content-import', '--dir', directory], dependencies())).resolves.toBe(1);
     });
 
+    it('imports a backlog file and fails on a file that is not one', async () => {
+      await runCli(['migrate'], dependencies());
+      const file = path.join(directory, 'backlog.json');
+      await writeFile(
+        file,
+        JSON.stringify({
+          format: 'learning-feed/backlog@1',
+          items: [
+            {
+              subject: 'science',
+              concept: 'Seasons',
+              type: 'card',
+              difficulty: 'beginner',
+              referenceUrls: ['https://example.org/seasons'],
+            },
+          ],
+        }),
+      );
+
+      await expect(
+        runCli(['content-backlog-import', '--file', file], dependencies()),
+      ).resolves.toBe(0);
+      await writeFile(file, 'nope');
+      await expect(
+        runCli(['content-backlog-import', '--file', file], dependencies()),
+      ).resolves.toBe(1);
+
+      expect(logs).toContainEqual(
+        expect.objectContaining({ event: 'content.backlog_file_invalid' }),
+      );
+    });
+
     it.each([
+      [['content-backlog-import']],
+      [['content-import', '--file', 'x.json']],
       [['content-export', '--limit', '0']],
       [['content-export', '--limit', 'ten']],
       [['content-import', '--limit', '5']],

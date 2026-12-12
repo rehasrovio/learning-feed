@@ -15,6 +15,7 @@ node apps/jobs/dist/main.js collect-sources  # read pending backlog reference pa
 node apps/jobs/dist/main.js generate-content # draft due backlog items with Gemini
 node apps/jobs/dist/main.js content-export [--dir content-work] [--limit 20]  # write due items as request files
 node apps/jobs/dist/main.js content-import [--dir content-work]               # import answer files as drafts
+node apps/jobs/dist/main.js content-backlog-import --file backlog.json      # add backlog concepts in bulk
 node apps/jobs/dist/main.js content-report   # log the editorial pipeline report
 npx nx test @learning-feed/jobs
 ```

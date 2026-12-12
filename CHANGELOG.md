@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Bulk backlog (LF-52): `npm run content:backlog -- --file <path>` adds many backlog items from a JSON file, each validated and created exactly as the Studio's "Add a concept" form does (`addBacklogItem`, now in `libs/db` and shared with the API). Concepts that already have that type are skipped, so a rerun is safe.
 - Drafting outside the app (LF-49):
   - `npm run content:export` writes each backlog item due for a draft to a request file (instruction, sources, answer schema);
   - any writer saves an answer file beside it;

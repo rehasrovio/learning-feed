@@ -58,6 +58,7 @@ Boundaries are enforced by `@nx/enforce-module-boundaries` in `eslint.config.js`
 | Draft backlog cards and lessons (Gemini) | `npm run generate-content`                              |
 | Export due backlog items for drafting    | `npm run content:export -- [--dir <d>] [--limit <n>]`   |
 | Import drafts written outside the app    | `npm run content:import -- [--dir <d>]`                 |
+| Add backlog concepts in bulk from a file | `npm run content:backlog -- --file <path>`              |
 | Editorial pipeline report (Neon)         | `npm run content-report`                                |
 | Build the Vercel deployment locally      | `npm run vercel-build` (writes `.vercel/output`)        |
 
