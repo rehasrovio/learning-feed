@@ -50,8 +50,8 @@ describe('the Library with the actions still on the device', () => {
     expect(reopened?.state).toBe('done');
   });
 
-  it('hides a removed item, and a later save shows it again on top', () => {
-    expect(withPendingActions(items, [action(read.itemId, 'unsave')], 'all')).toEqual([
+  it('takes a removed item out of Saved, and a later save brings it back', () => {
+    expect(withPendingActions(items, [action(read.itemId, 'unsave')], 'saved')).toEqual([
       unread,
       done,
     ]);
@@ -59,8 +59,21 @@ describe('the Library with the actions still on the device', () => {
       withPendingActions(
         items,
         [action(read.itemId, 'unsave', 1), action(read.itemId, 'save', 2)],
-        'all',
+        'saved',
       ),
-    ).toEqual([{ ...read, savedAt: '2026-12-05T09:02:00.000Z' }, unread, done]);
+    ).toEqual([unread, { ...read, savedAt: '2026-12-05T09:02:00.000Z' }, done]);
+  });
+
+  it('keeps a removed item under its stage: saved is a mark, not a stage', () => {
+    const [stillRead] = withPendingActions(items, [action(read.itemId, 'unsave')], 'read');
+
+    expect(stillRead).toMatchObject({ itemId: read.itemId, saved: false, savedAt: null });
+  });
+
+  it('takes a skipped card out of Unread, and never moves a card into Unread', () => {
+    const todays = { ...unread, saved: false, savedAt: null };
+
+    expect(withPendingActions([todays], [action(todays.itemId, 'skip')], 'unread')).toEqual([]);
+    expect(withPendingActions([], [action(todays.itemId, 'save')], 'unread', [todays])).toEqual([]);
   });
 });

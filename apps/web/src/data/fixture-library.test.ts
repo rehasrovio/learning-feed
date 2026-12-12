@@ -13,31 +13,53 @@ function action(
   return { id: '00000000-0000-4000-8000-000000000001', itemId, batchId: null, type, occurredAt };
 }
 
+const ids = (items: readonly { itemId: string }[]) => items.map((item) => item.itemId);
+
 describe('the fixture Library', () => {
+  it("lists the day's library card as unread until it is opened", async () => {
+    const library = createFixtureLibrary();
+
+    expect(ids((await library.getLibrary({ state: 'unread' }, signal)).items)).toEqual([
+      libraryItemFixtureId,
+    ]);
+
+    library.record([action(libraryItemFixtureId, 'open', '2026-12-05T09:01:00Z')]);
+
+    expect((await library.getLibrary({ state: 'unread' }, signal)).items).toEqual([]);
+    expect(ids((await library.getLibrary({ state: 'read' }, signal)).items)).toEqual([
+      libraryItemFixtureId,
+      libraryItemFixtures.read.itemId,
+    ]);
+  });
+
   it('follows the actions sent, as the server does', async () => {
     const library = createFixtureLibrary();
 
     library.record([
       action(libraryItemFixtureId, 'save', '2026-12-05T09:00:00Z'),
-      action(libraryItemFixtureId, 'open', '2026-12-05T09:01:00Z'),
       action(libraryItemFixtures.unread.itemId, 'unsave', '2026-12-05T09:02:00Z'),
-      action('00000000-0000-4000-8000-0000000000aa', 'save', '2026-12-05T09:03:00Z'),
+      action(libraryItemFixtures.read.itemId, 'done', '2026-12-05T09:03:00Z'),
+      action('00000000-0000-4000-8000-0000000000aa', 'save', '2026-12-05T09:04:00Z'),
     ]);
 
-    const { items } = await library.getLibrary({ state: 'all' }, signal);
-    expect(items.map((item) => [item.itemId, item.state])).toEqual([
-      [libraryItemFixtureId, 'read'],
-      [libraryItemFixtures.read.itemId, 'read'],
+    const saved = await library.getLibrary({ state: 'saved' }, signal);
+    expect(saved.items.map((item) => [item.itemId, item.state])).toEqual([
+      [libraryItemFixtureId, 'unread'],
+      [libraryItemFixtures.read.itemId, 'done'],
       [libraryItemFixtures.done.itemId, 'done'],
+    ]);
+    expect(ids((await library.getLibrary({ state: 'done' }, signal)).items)).toEqual([
+      libraryItemFixtures.read.itemId,
+      libraryItemFixtures.done.itemId,
     ]);
   });
 
   it('pages with a cursor', async () => {
     const library = createFixtureLibrary();
 
-    const first = await library.getLibrary({ state: 'all', limit: 2 }, signal);
+    const first = await library.getLibrary({ state: 'saved', limit: 2 }, signal);
     const second = await library.getLibrary(
-      { state: 'all', limit: 2, cursor: first.nextCursor ?? '' },
+      { state: 'saved', limit: 2, cursor: first.nextCursor ?? '' },
       signal,
     );
 

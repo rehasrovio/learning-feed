@@ -68,7 +68,7 @@ describe('App', () => {
     ).toEqual(['Today', 'Library', 'Explore']);
     fireEvent.click(within(nav).getByRole('button', { name: 'Library' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeDefined();
-    expect(await screen.findByRole('list', { name: 'Saved items' })).toBeDefined();
+    expect(await screen.findByRole('list', { name: 'Library items' })).toBeDefined();
     expect(within(nav).getByRole('button', { name: 'Library' }).getAttribute('aria-current')).toBe(
       'page',
     );

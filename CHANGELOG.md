@@ -6,6 +6,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- The Library shows where every card stands (LF-58): Unread is today's batch not opened yet (it follows the batch and empties when the next one arrives), Read is opened but not finished, Saved is everything saved whatever its stage, and Done is finished. Before, the Library listed only saved items, so cards seemed to vanish once opened or after Finish. `GET /v1/library` gains `state=saved`; `state=unread` now means the current batch's unopened cards (it was "saved, never opened"), and each item carries `saved` with `savedAt` null when not saved. Only the web app uses this route, and both deploy together. Done's "worth revisiting" now looks through the oldest saves for one never opened.
 - New look, "Quiet Editorial" (LF-56): a cream canvas with a deep green accent, Source Serif 4 for content and Inter for the interface (self-hosted), new icons, tiles and segmented controls in place of plain checkboxes and radios, and a green app icon. The Subjects tab is now Explore. After Save, "Saved to Library" offers Undo, which records `unsave` and puts the card back.
 
 ### Fixed

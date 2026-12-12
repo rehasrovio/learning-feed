@@ -6,25 +6,32 @@ import { queryKeys, useLibraryQuery } from '../../data/queries.js';
 import { formatReadTime, formatSubject } from '../../platform/format.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import type { ReaderTarget } from '../reader/reader-target.js';
-import { loadLibraryFilter, saveLibraryFilter } from './library-filter-store.js';
-import { withPendingActions, type LibraryFilter } from './pending-actions.js';
+import { loadLibraryFilter, saveLibraryFilter, type LibraryTab } from './library-filter-store.js';
+import { withPendingActions } from './pending-actions.js';
 import './library.css';
 
-const FILTERS: readonly { readonly value: LibraryFilter; readonly label: string }[] = [
+const FILTERS: readonly { readonly value: LibraryTab; readonly label: string }[] = [
   { value: 'unread', label: 'Unread' },
   { value: 'read', label: 'Read' },
+  { value: 'saved', label: 'Saved' },
   { value: 'done', label: 'Done' },
-  { value: 'all', label: 'All' },
 ];
 
-const EMPTY_MESSAGE: Record<LibraryFilter, string> = {
-  unread: 'Nothing unread. Everything you saved has been opened.',
-  read: 'Nothing here yet. Items you open move here.',
+const EMPTY_MESSAGE: Record<LibraryTab, string> = {
+  unread: "Nothing unread. Today's cards you haven't opened show here until the next batch.",
+  read: "Nothing here yet. Cards you open and don't finish show here.",
+  saved: 'Nothing saved yet. Save a card from Today to keep it here.',
   done: 'Nothing done yet. Finish a card or lesson to see it here.',
-  all: 'Nothing saved yet — save a card from Today.',
 };
 
-const savedDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
+
+/** The line under an item: when it was saved, else opened, else that it is today's. */
+function whenLine(item: LibraryItem): string {
+  if (item.savedAt !== null) return `Saved ${shortDate.format(new Date(item.savedAt))}`;
+  if (item.lastOpenedAt !== null) return `Opened ${shortDate.format(new Date(item.lastOpenedAt))}`;
+  return "In today's set";
+}
 
 interface LibraryScreenProps {
   /** Opens a saved card or lesson in the reader. */
@@ -32,10 +39,12 @@ interface LibraryScreenProps {
 }
 
 /**
- * The Library (LF-20): what the user saved, to revisit, filtered by Unread, Read, Done or
- * All. The list is finite: older items load only on "Show older". Opening an item records
- * an `open` outside any batch and reads it in the reader, where it can be finished or
- * removed. Actions wait on the device until sent, and the list shows them at once.
+ * The Library (LF-20, LF-58): where every card stands. Unread is today's batch not opened
+ * yet (it follows the batch), Read is opened but not finished, Saved is what the user
+ * kept, whatever its stage, and Done is finished. The list is finite: older items load
+ * only on "Show older". Opening an item records an `open` outside any batch and reads it
+ * in the reader, where it can be finished or, if saved, removed. Actions wait on the
+ * device until sent, and the list shows them at once.
  */
 export function LibraryScreen({ onOpenContent }: LibraryScreenProps) {
   const { store, outbox, outboxSync } = useServices();
@@ -51,7 +60,7 @@ export function LibraryScreen({ onOpenContent }: LibraryScreenProps) {
       .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.library }));
   }, [outboxSync, queryClient]);
 
-  function choose(next: LibraryFilter) {
+  function choose(next: LibraryTab) {
     saveLibraryFilter(store, next);
     setFilter(next);
   }
@@ -60,7 +69,7 @@ export function LibraryScreen({ onOpenContent }: LibraryScreenProps) {
     outbox.enqueue({ itemId: item.itemId, batchId: null, type: 'open' });
     onOpenContent({
       contentId: item.content.id,
-      from: { itemId: item.itemId, batchId: null, saved: true },
+      from: { itemId: item.itemId, batchId: null, saved: item.saved },
     });
   }
 
@@ -130,7 +139,7 @@ export function LibraryScreen({ onOpenContent }: LibraryScreenProps) {
       ) : null}
 
       {items.length === 0 ? null : (
-        <ul className="library__list" aria-label="Saved items">
+        <ul className="library__list" aria-label="Library items">
           {items.map((item) => (
             <li key={item.itemId}>
               <button
@@ -147,9 +156,7 @@ export function LibraryScreen({ onOpenContent }: LibraryScreenProps) {
                 </span>
                 <span className="library__item-title">{item.title}</span>
                 <span className="library__item-objective">{item.learningObjective}</span>
-                <span className="library__item-meta">
-                  Saved {savedDate.format(new Date(item.savedAt))}
-                </span>
+                <span className="library__item-meta">{whenLine(item)}</span>
               </button>
             </li>
           ))}
