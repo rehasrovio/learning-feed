@@ -1,0 +1,30 @@
+{
+  "name": "@learning-feed/batches",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Builds a user's daily batch: schedule, loading candidates, composing and saving. Used by the hourly job and by the API for a new user's first batch.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "nx": {
+    "tags": [
+      "type:lib",
+      "scope:batches"
+    ]
+  },
+  "dependencies": {
+    "@learning-feed/db": "^0.0.0",
+    "@learning-feed/ranking": "^0.0.0",
+    "@learning-feed/shared": "^0.0.0",
+    "kysely": "^0.29.9"
+  },
+  "devDependencies": {
+    "fast-check": "^4.11.0"
+  }
+}

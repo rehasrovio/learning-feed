@@ -55,6 +55,38 @@ export async function listBatchUsers(
   return { users, nextAfterId: users.length === USERS_PAGE_SIZE && last ? last.id : null };
 }
 
+/** The batch settings of one user, or `undefined` when unknown or blocked (LF-61, LF-63). */
+export async function findBatchUser(
+  db: Kysely<Database>,
+  userId: string,
+): Promise<BatchUser | undefined> {
+  const row = await db
+    .selectFrom('users')
+    .select(['id', 'batch_size', 'refresh_minute_of_day', 'time_zone'])
+    .where('id', '=', userId)
+    .where('blocked_at', 'is', null)
+    .executeTakeFirst();
+  return row === undefined
+    ? undefined
+    : {
+        id: row.id,
+        batchSize: row.batch_size,
+        refreshMinuteOfDay: row.refresh_minute_of_day,
+        timeZone: row.time_zone,
+      };
+}
+
+/** True when the user has ever had a batch, on any day (LF-63). */
+export async function hasAnyBatch(db: Kysely<Database>, userId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom('daily_batches')
+    .select('id')
+    .where('user_id', '=', userId)
+    .limit(1)
+    .executeTakeFirst();
+  return row !== undefined;
+}
+
 /** True when the user already has a batch for that local day. */
 export async function hasBatch(
   db: Kysely<Database>,

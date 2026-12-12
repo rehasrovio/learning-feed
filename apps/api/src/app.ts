@@ -41,6 +41,7 @@ import { studioRoutes } from './content/studio-routes.js';
 import { createStudioStore } from './content/studio-store.js';
 import { createTodayService } from './today/today-service.js';
 import { createTodayStore } from './today/today-store.js';
+import { createFirstBatchBuilder } from './today/first-batch.js';
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
 
@@ -234,7 +235,13 @@ function dataRoutes({ db, logger, now }: AppDependencies): Hono<UserEnv> {
     '/today',
     withBodyLimit(
       REQUEST_BODY_MAX_BYTES,
-      todayRoutes({ today: createTodayService({ store: createTodayStore(db), now: clock }) }),
+      todayRoutes({
+        today: createTodayService({
+          store: createTodayStore(db),
+          now: clock,
+          firstBatch: createFirstBatchBuilder(db, logger, clock),
+        }),
+      }),
     ),
   );
   v1.route(

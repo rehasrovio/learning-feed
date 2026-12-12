@@ -8,6 +8,7 @@ import {
   type TodayResponse,
 } from '@learning-feed/shared';
 import { InvalidInputError } from '../common/domain-errors.js';
+import type { FirstBatchBuilder } from './first-batch.js';
 
 /**
  * Application logic for the Today screen: the signed-in user's batch for one local day,
@@ -53,6 +54,8 @@ export interface TodayStore {
 export interface TodayServiceDependencies {
   readonly store: TodayStore;
   readonly now: () => Date;
+  /** Builds a new user's first batch when Today finds none (LF-63); optional in tests. */
+  readonly firstBatch?: FirstBatchBuilder;
 }
 
 /** `date` if it is within a day of the user's today; otherwise the request is refused. */
@@ -68,18 +71,26 @@ function boundedDate(requested: LocalDate | undefined, today: LocalDate): LocalD
   return requested;
 }
 
-export function createTodayService({ store, now }: TodayServiceDependencies) {
+export function createTodayService({ store, now, firstBatch }: TodayServiceDependencies) {
   return {
     /**
      * Today's batch for the user. `query.date` is the device's local day; without it, the
      * day in the user's stored time zone. Only a day within one of the user's today is
      * accepted (`TODAY_DATE_TOLERANCE_DAYS`), so `GET /today` cannot read other days.
+     *
+     * A user who never had a batch gets theirs built here for their today (LF-63), so a
+     * new user reads straight after onboarding instead of waiting for the hourly job.
      */
     async get(userId: string, query: TodayQuery): Promise<TodayResponse> {
       const timeZone = await store.findTimeZone(userId);
-      const batchDate = boundedDate(query.date, localDateAt(now(), timeZone));
+      const today = localDateAt(now(), timeZone);
+      const batchDate = boundedDate(query.date, today);
 
-      const stored = await store.findBatch(userId, batchDate);
+      let stored = await store.findBatch(userId, batchDate);
+      if (stored === undefined && batchDate === today && firstBatch !== undefined) {
+        await firstBatch.buildIfFirst(userId, batchDate);
+        stored = await store.findBatch(userId, batchDate);
+      }
       if (stored === undefined) {
         const reason = (await store.followsSubjects(userId)) ? 'not_built_yet' : 'no_sources';
         return { status: 'not_ready', batchDate, reason };

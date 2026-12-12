@@ -1,17 +1,13 @@
-import { newId, type Database } from '@learning-feed/db';
-import { selectLibraryCards } from '@learning-feed/ranking';
+import type { Database } from '@learning-feed/db';
+import {
+  batchDateToBuild,
+  buildUserBatch,
+  listBatchUsers,
+  type BatchUser,
+  type BuildOutcome,
+} from '@learning-feed/batches';
 import type { Kysely } from 'kysely';
 import type { Logger } from '../observability/logger.js';
-import { batchDateToBuild } from './batch-schedule.js';
-import {
-  hasBatch,
-  listBatchUsers,
-  loadFollowedSubjects,
-  loadLibraryCandidates,
-  saveBatch,
-  type BatchUser,
-} from './batch-store.js';
-import { composeBatch } from './compose-batch.js';
 
 export interface BatchBuildDependencies {
   readonly db: Kysely<Database>;
@@ -39,9 +35,9 @@ export interface BatchBuildSummary {
   readonly cancelled: boolean;
 }
 
-type UserOutcome = 'notDue' | 'built' | 'alreadyBuilt' | 'withoutSubjects' | 'withoutCandidates';
+type UserOutcome = 'notDue' | BuildOutcome;
 
-/** Builds one user's due batch if it does not exist yet. */
+/** Builds one user's due batch if it does not exist yet (`buildUserBatch`). */
 async function buildForUser(
   db: Kysely<Database>,
   logger: Logger,
@@ -50,49 +46,7 @@ async function buildForUser(
 ): Promise<UserOutcome> {
   const batchDate = batchDateToBuild(now, user);
   if (batchDate === null) return 'notDue';
-  if (await hasBatch(db, user.id, batchDate)) return 'alreadyBuilt';
-  const subjects = await loadFollowedSubjects(db, user.id);
-  if (subjects.length === 0) return 'withoutSubjects';
-
-  const libraryPool = await loadLibraryCandidates(db, user.id, subjects);
-  for (const row of libraryPool.unusable) {
-    logger.log('warn', 'batch.candidate_unusable', {
-      userId: user.id,
-      itemId: row.itemId,
-      reason: row.reason,
-    });
-  }
-
-  const library = selectLibraryCards({
-    candidates: libraryPool.candidates,
-    count: user.batchSize,
-  });
-  const cards = composeBatch({ library, size: user.batchSize, newItemId: () => newId() });
-  if (cards.length === 0) {
-    // An empty batch would be final for the day; leaving it unbuilt lets the next hourly
-    // run use content published in the meantime.
-    logger.log('info', 'batch.no_candidates', { userId: user.id, batchDate });
-    return 'withoutCandidates';
-  }
-
-  const stored = await saveBatch(db, {
-    userId: user.id,
-    batchDate,
-    size: user.batchSize,
-    generatedAt: now,
-    cards,
-  });
-  if (!stored) return 'alreadyBuilt';
-
-  logger.log('info', 'batch.built', {
-    userId: user.id,
-    batchDate,
-    size: user.batchSize,
-    cards: cards.length,
-    candidates: libraryPool.candidates.length,
-    subjects: subjects.length,
-  });
-  return 'built';
+  return buildUserBatch(db, logger, { user, batchDate, now });
 }
 
 /**

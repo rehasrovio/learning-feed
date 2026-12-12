@@ -64,7 +64,7 @@ Every `/v1` route also answers:
 
 ### Today (`src/today`)
 
-The batch is built by the daily job (`apps/jobs`, `build-batch`); this route only reads it.
+The batch is built by the daily job (`apps/jobs`, `build-batch`), with one exception: a user who has never had a batch gets theirs built here, for their today, by the same `buildUserBatch` from `libs/batches` (LF-63, [decision 0007](../../docs/decisions/0007-batch-build-library.md)). A new user therefore reads straight after onboarding. Logged as `batch.first_build` with the outcome.
 
 - **Which day.** `date` is the device's local day, so the app asks for the day the user is in. Without it, the server uses today in the user's stored time zone (`users.time_zone`, default `UTC`). A `date` more than one day from the user's today is refused with `400` (`fieldErrors.date`): every place on Earth is within a day of any other's date, so a real device always fits, but the route cannot be used to read other days.
 - **Not ready.** No batch for that day: `no_sources` when the user follows no subject (the name predates LF-54 and is kept for installed apps), otherwise `not_built_yet` (the build runs an hour before the refresh time).

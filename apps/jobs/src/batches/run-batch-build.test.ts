@@ -7,7 +7,7 @@ import {
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LogFields, Logger, LogLevel } from '../observability/logger.js';
-import { saveBatch } from './batch-store.js';
+import { saveBatch } from '@learning-feed/batches';
 import { runBatchBuild } from './run-batch-build.js';
 
 /** 06:10 UTC: after the build time (06:00) of the default 07:00 UTC refresh. */

@@ -45,11 +45,22 @@ export default tseslint.config(
             { sourceTag: 'scope:web', onlyDependOnLibsWithTags: ['scope:web', 'scope:shared'] },
             {
               sourceTag: 'scope:api',
-              onlyDependOnLibsWithTags: ['scope:api', 'scope:db', 'scope:shared'],
+              onlyDependOnLibsWithTags: ['scope:api', 'scope:batches', 'scope:db', 'scope:shared'],
             },
             {
               sourceTag: 'scope:jobs',
-              onlyDependOnLibsWithTags: ['scope:jobs', 'scope:db', 'scope:ranking', 'scope:shared'],
+              onlyDependOnLibsWithTags: [
+                'scope:jobs',
+                'scope:batches',
+                'scope:db',
+                'scope:ranking',
+                'scope:shared',
+              ],
+            },
+            // The batch build (decision 0007), shared by the job and the API (LF-63).
+            {
+              sourceTag: 'scope:batches',
+              onlyDependOnLibsWithTags: ['scope:db', 'scope:ranking', 'scope:shared'],
             },
             { sourceTag: 'scope:db', onlyDependOnLibsWithTags: ['scope:db', 'scope:shared'] },
             // Build tooling (tools/*) reads build results from disk and imports no project.
