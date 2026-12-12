@@ -53,31 +53,6 @@
   font-weight: 600;
 }
 
-.placeholder {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  max-width: var(--content-max-width);
-  margin: 0 auto;
-  padding: 28px var(--space-gutter);
-}
-
-.placeholder__title {
-  font-size: 1.375rem;
-  font-weight: 600;
-}
-
-.placeholder__badge {
-  align-self: flex-start;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--color-chip-bg);
-  color: var(--color-chip-text);
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-
 .placeholder__body {
   color: var(--color-text-muted);
 }

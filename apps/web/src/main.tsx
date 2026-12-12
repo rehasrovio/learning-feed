@@ -5,6 +5,7 @@ import { AppProviders, createQueryClient } from './app/AppProviders.js';
 import { createServices } from './app/create-services.js';
 import { readWebConfig } from './app/web-config.js';
 import { createFixtureFeedSource } from './data/fixture-feed-source.js';
+import { createFixtureLibrary, recordingInto } from './data/fixture-library.js';
 import { createFixtureStudioSource } from './data/fixture-studio-source.js';
 import { createApiClient } from './data/http/api-client.js';
 import { createHttpFeedSource, createHttpInteractionSender } from './data/http/http-feed-source.js';
@@ -26,10 +27,11 @@ if (rootElement === null) {
 function dataServices() {
   const config = readWebConfig(import.meta.env);
   if (config.dataSource === 'fixtures') {
+    const library = createFixtureLibrary();
     return {
-      feedSource: createFixtureFeedSource(),
+      feedSource: createFixtureFeedSource(library),
       studioSource: createFixtureStudioSource(),
-      interactionSender: fixtureInteractionSender,
+      interactionSender: recordingInto(library, fixtureInteractionSender),
       sessionClient: fixtureSessionClient,
     };
   }

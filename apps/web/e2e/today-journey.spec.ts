@@ -123,6 +123,30 @@ test('reads a lesson section by section, from a card link, and comes back', asyn
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
 });
 
+test('save on Today -> find it in the Library -> read it -> it moves to Done', async ({ page }) => {
+  await page.goto('/');
+  await finishOnboarding(page);
+  await expect(page.getByRole('article')).toBeVisible();
+  for (let card = 1; card < FIXTURE_CARDS_LEFT; card += 1) {
+    await page.keyboard.press('j');
+  }
+  await page.keyboard.press('s');
+  await page.getByRole('button', { name: 'Review a saved item' }).click();
+
+  const saved = page.getByRole('list', { name: 'Saved items' });
+  const seasons = saved.getByRole('button', { name: /Seasons come from tilt, not distance/ });
+  await expect(seasons).toBeVisible();
+  await expectNoAccessibilityViolations(page);
+  await seasons.click();
+  await expect(page.getByRole('button', { name: 'Remove from Library' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
+  await expect(seasons).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Done' }).check();
+  await expect(seasons).toBeVisible();
+});
+
 test('today is readable offline once loaded', async ({ page, context }) => {
   await page.goto('/');
   await finishOnboarding(page);

@@ -57,7 +57,7 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
   });
 
-  it('has three tabs only, and says plainly which screens come later', async () => {
+  it('has three tabs only, and opens each one', async () => {
     renderApp();
     const nav = await screen.findByRole('navigation', { name: 'Main' });
 
@@ -68,7 +68,7 @@ describe('App', () => {
     ).toEqual(['Today', 'Library', 'Subjects']);
     fireEvent.click(within(nav).getByRole('button', { name: 'Library' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeDefined();
-    expect(screen.getByText('Coming later')).toBeDefined();
+    expect(await screen.findByRole('list', { name: 'Saved items' })).toBeDefined();
     expect(within(nav).getByRole('button', { name: 'Library' }).getAttribute('aria-current')).toBe(
       'page',
     );

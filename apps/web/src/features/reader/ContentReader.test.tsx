@@ -67,6 +67,7 @@ describe('the reader: a card (LF-46)', () => {
 
   it('closes without recording done', async () => {
     const { services } = await openLibraryCard();
+    expect(screen.queryByRole('button', { name: 'Remove from Library' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
