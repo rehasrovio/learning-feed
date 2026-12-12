@@ -91,3 +91,41 @@
   flex-direction: column;
   gap: 10px;
 }
+
+.done__section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.done__subheading {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.done__saved {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 20px;
+}
+
+.done__hint,
+.done__pick-meta {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.done__pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.done__pick-title {
+  font-weight: 600;
+}

@@ -34,7 +34,7 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 | `src/features/library`    | The Library (LF-20): saved items by Unread, Read, Done or All, "Show older", queued actions shown at once        |
 | `src/features/reader`     | The reader (LF-46): a card, or a lesson section by section with its questions; links within the library          |
 | `src/features/today`      | The Today screen: card, progress, gestures and keys, progress kept on the device                                 |
-| `src/features/done`       | Done: counts, the optional reflection, two exits                                                                 |
+| `src/features/done`       | Done: counts, today's saves, one item worth revisiting (LF-21), the optional reflection, the exits               |
 | `src/features/onboarding` | Subjects, batch size, add to home screen; stores the picks on the server                                         |
 | `src/features/subjects`   | The Subjects tab: followed subjects and batch settings (`src/features/settings`)                                 |
 | `src/features/actions`    | The outbox: save/skip/open/more-like-this queued on the device, and its sync to the server                       |
@@ -52,6 +52,11 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
   - **Opening:** records `open` outside any batch, which counts as a revisit, and reads the item in the reader. There, Done records `done` and "Remove from Library" records `unsave`; both return to the Library.
   - **Offline:** actions wait in the outbox like Today's, and the list applies the queued ones at once (`withPendingActions`). An item a queued action moves to another filter is taken from that filter's cached pages. Once the outbox is sent, the Library is fetched again.
   - **Fixture build:** an in-memory Library (`fixture-library.ts`) follows the actions sent, as the server would.
+- **Done** (LF-21).
+  - **Saved today:** the titles of today's saves, which wait in the Library ("Review a saved item").
+  - **Worth revisiting:** at most one older item, the longest-waiting unread saved item, shown when it was saved more than three days ago (`GET /v1/library?state=unread&order=oldest&limit=1`). "Open" records `open` outside any batch and reads it.
+  - **Nothing more of today's feed:** nothing on Done leads back into today's batch.
+  - **Offline:** the first page of each Library view is kept on the device (`lf.library-cache.v1`), so Done and the Library show offline.
 - **Reader** (LF-46). "Read" (or Enter, or a tap) on a library card opens it in the reader, a lazy-loaded screen over the current tab, and records `open`. A card shows what you will learn, the explanation, an example, the takeaway and its sources; a lesson goes section by section with its progress, then its questions, whose answers show on request. "Read first" (prerequisites) and "Go deeper" (related) open within the reader, and Back walks back through them. Done (a card) or Finish lesson records `done` on the batch card and returns to Today; Close returns without it. Content reached through a link records nothing, since it has no batch card. Content is fetched with `GET /v1/content/:id` and the last 30 opened are kept on the device for offline reading.
 - **Subjects** (LF-45, LF-54). The Subjects tab has "Subjects you follow", one checkbox per subject in the catalogue (`SUBJECTS` in `libs/shared`), saved with `PUT /v1/subjects`, then the batch's size and time. The daily build draws Learning Feed's published cards and lessons from them; the library is the only source since LF-54. A library card on Today shows its subject, its type and its read time. Today without subjects says "Nothing to build from yet" and points here.
 - **Studio** (editors only, LF-42). The tab appears when `GET /v1/me` says the caller is an editor; the server checks the role on every Studio request regardless. The screen is its own chunk (`React.lazy`) and is left out of the service worker precache, so readers never download it. It has:
@@ -75,6 +80,7 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 | `lf.today-cache.v1`     | Today's batch, for instant and offline opening                                   |
 | `lf.content-cache.v1`   | The 30 cards and lessons opened most recently, for offline reading               |
 | `lf.library-filter.v1`  | The Library's filter (Unread, Read, Done or All)                                 |
+| `lf.library-cache.v1`   | The first page of up to 8 Library views, for the Library and Done offline        |
 | `lf.today-progress.v1`  | Current card and decisions for today's batch                                     |
 | `lf.outbox.v1`          | Actions not yet sent (at most 1000, oldest dropped first)                        |
 | `lf.outbox.rejected.v1` | Actions the server refused as invalid, with the reason (at most 1000)            |

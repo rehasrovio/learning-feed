@@ -65,8 +65,31 @@ test('first run, then open -> swipe through -> read a card -> Done', async ({ pa
   await expect(page.getByRole('article')).toHaveCount(0);
   await expect(page.getByText(/load more/i)).toHaveCount(0);
   const done = page.getByRole('region', { name: "You're done for today." });
-  await expect(done.getByRole('button')).toHaveText(['Review a saved item', 'Close']);
+  await expect(done.getByRole('region', { name: 'Saved today' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
+  // The fixture Library's unread item was saved on 3 December 2026, over three days ago.
+  await expect(done.getByRole('button')).toHaveText(['Open', 'Review a saved item', 'Close']);
   await expectNoAccessibilityViolations(page);
+});
+
+test('Done -> worth revisiting -> read it -> back to Done', async ({ page }) => {
+  await page.goto('/');
+  await finishOnboarding(page);
+  await expect(page.getByRole('article')).toBeVisible();
+  for (let card = 0; card < FIXTURE_CARDS_LEFT; card += 1) {
+    await page.keyboard.press('x');
+  }
+
+  const revisit = page.getByRole('region', { name: 'Worth revisiting' });
+  await revisit.getByRole('button', { name: /^Open / }).click();
+  await expect(page.getByRole('button', { name: 'Remove from Library' })).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: "You're done for today." }),
+  ).toBeVisible();
+  await expect(revisit).toHaveCount(0);
 });
 
 test('opens on Today every time, keeping its place', async ({ page }) => {

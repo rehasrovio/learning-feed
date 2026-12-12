@@ -46,11 +46,11 @@ export function createHttpFeedSource(api: ApiClient): FeedSource {
         signal,
       }),
 
-    getLibrary: ({ state, cursor, limit }, signal) =>
+    getLibrary: ({ state, order, cursor, limit }, signal) =>
       api.request({
         method: 'GET',
         path: API_PATHS.library,
-        query: { state, cursor, limit },
+        query: { state, order, cursor, limit },
         schema: libraryResponseSchema,
         signal,
       }),

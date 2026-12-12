@@ -2,6 +2,7 @@ import type { FeedSource } from '../data/feed-source.js';
 import { createSessionState, type SessionClient } from '../data/session.js';
 import type { StudioSource } from '../data/studio-source.js';
 import { createContentCache, withContentCache } from '../data/content-cache.js';
+import { createLibraryCache, withLibraryCache } from '../data/library-cache.js';
 import { createTodayCache, withTodayCache } from '../data/today-cache.js';
 import { createOutboxSync, withSyncOnEnqueue } from '../features/actions/outbox-sync.js';
 import { createOutbox, type InteractionSender } from '../features/actions/outbox.js';
@@ -48,7 +49,10 @@ export function createServices({
     },
   });
   return {
-    feedSource: withContentCache(withTodayCache(feedSource, todayCache), createContentCache(store)),
+    feedSource: withLibraryCache(
+      withContentCache(withTodayCache(feedSource, todayCache), createContentCache(store)),
+      createLibraryCache(store),
+    ),
     studioSource,
     sessionClient,
     session,

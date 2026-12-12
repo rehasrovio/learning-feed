@@ -128,6 +128,18 @@ describe('GET /v1/library', () => {
     expect(third.nextCursor).toBeNull();
   });
 
+  it('lists the longest-waiting first with order=oldest, paging the same way (LF-21)', async () => {
+    const ids = [];
+    for (const title of ['A', 'B', 'C']) ids.push(await card(title));
+    for (const id of ids) await act(id, 'save');
+
+    const first = await library('?order=oldest&limit=2');
+    const second = await library(`?order=oldest&limit=2&cursor=${first.nextCursor ?? ''}`);
+
+    expect([titles(first), titles(second)]).toEqual([['A', 'B'], ['C']]);
+    expect(second.nextCursor).toBeNull();
+  });
+
   it('lists only library content, not the source items from before LF-54', async () => {
     const sourceId = (await insertTestSource(db, { userId })).id;
     const sourceItem = (await insertTestItem(db, { userId, sourceId })).id;
@@ -146,7 +158,7 @@ describe('GET /v1/library', () => {
     expect(titles(await library('?state=all', OTHER_EMAIL))).toEqual(['Theirs']);
   });
 
-  it.each([['?state=saved'], ['?limit=0'], ['?cursor=not-a-cursor']])(
+  it.each([['?state=saved'], ['?order=random'], ['?limit=0'], ['?cursor=not-a-cursor']])(
     'refuses a bad query (%s) with 400',
     async (query) => {
       const response = await call(appFor(ALLOWED_EMAIL), 'GET', `/v1/library${query}`);

@@ -99,6 +99,8 @@ export interface BatchSummary {
   /** Cards the reader saw or decided on, here or on another device. */
   read: number;
   saved: number;
+  /** Titles of the cards saved, in card order (LF-21). */
+  savedTitles: readonly string[];
 }
 
 export function summarise(progress: TodayProgress, cards: readonly TodayCard[]): BatchSummary {
@@ -107,6 +109,9 @@ export function summarise(progress: TodayProgress, cards: readonly TodayCard[]):
     read: cards.filter((card) => seen.has(card.item.id) || decisionFor(progress, card) !== null)
       .length,
     saved: cards.filter((card) => decisionFor(progress, card) === 'save').length,
+    savedTitles: cards
+      .filter((card) => decisionFor(progress, card) === 'save')
+      .map((card) => card.item.title),
   };
 }
 

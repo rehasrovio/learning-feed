@@ -136,6 +136,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         onClose={() => {
           setClosed(true);
         }}
+        onOpenContent={onOpenContent}
       />
     );
   }
