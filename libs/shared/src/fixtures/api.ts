@@ -8,19 +8,21 @@ import type {
   RecordInteractionsResponse,
 } from '../interactions/interactions-api.js';
 import type { Item } from '../items/item.js';
+import type { LibraryItem, LibraryResponse, LibraryState } from '../library/library-api.js';
+import type { ContentDetail } from '../content/content-api.js';
 import type { Source } from '../sources/source.js';
 import type { Topic } from '../topics/topic.js';
 import {
   batchFixtures,
   enrichmentFixtures,
   fixtureBatchDate,
+  fixtureId,
   interactionFixtures,
   itemFixtures,
   libraryItemFixtureId,
   sourceFixtures,
   topicFixtures,
 } from './domain.js';
-
 import { contentDetailFixtures } from './content.js';
 
 /** Request and response bodies built from the domain fixtures, so they agree with each other. */
@@ -211,6 +213,45 @@ export const interactionsApiFixtures = {
   syncRequest: RecordInteractionsRequest;
   syncResponse: RecordInteractionsResponse;
 };
+
+/** A saved copy of `detail`, as `GET /v1/library` answers it (LF-19). */
+function libraryItem(
+  n: number,
+  detail: ContentDetail,
+  state: LibraryState,
+  savedAt: string,
+): LibraryItem {
+  return {
+    itemId: fixtureId('item', n),
+    title: detail.title,
+    learningObjective: detail.learningObjective,
+    content: {
+      id: detail.id,
+      type: detail.type,
+      subject: detail.subject,
+      difficulty: detail.difficulty,
+      readTimeMinutes: detail.readTimeMinutes,
+    },
+    savedAt,
+    lastOpenedAt: state === 'unread' ? null : '2026-12-03T21:00:00Z',
+    state,
+  };
+}
+
+/** Three saved items, one in each state, the most recently saved first. */
+export const libraryItemFixtures = {
+  unread: libraryItem(61, contentDetailFixtures.technology.card, 'unread', '2026-12-03T20:00:00Z'),
+  read: libraryItem(62, contentDetailFixtures.psychology.lesson, 'read', '2026-12-02T20:00:00Z'),
+  done: libraryItem(63, contentDetailFixtures.science.lesson, 'done', '2026-12-01T20:00:00Z'),
+} satisfies Record<LibraryState, LibraryItem>;
+
+export const libraryResponseFixtures = {
+  all: {
+    items: [libraryItemFixtures.unread, libraryItemFixtures.read, libraryItemFixtures.done],
+    nextCursor: null,
+  },
+  empty: { items: [], nextCursor: null },
+} satisfies Record<string, LibraryResponse>;
 
 export const apiErrorFixtures = {
   validationFailed: {

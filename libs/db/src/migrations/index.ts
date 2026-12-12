@@ -10,6 +10,7 @@ import { contentVersionChecks } from './20261210160000_content_version_checks.js
 import { draftReviewState } from './20261210170000_draft_review_state.js';
 import { libraryItemsAndFollowedSubjects } from './20261212120000_library_items_and_followed_subjects.js';
 import { interactionDone } from './20261212150000_interaction_done.js';
+import { interactionUnsave } from './20261212200000_interaction_unsave.js';
 
 /**
  * Every migration, keyed by its name: the UTC time it was written (`YYYYMMDDHHMMSS`) and
@@ -30,4 +31,5 @@ export const migrations: Readonly<Record<string, Migration>> = {
   '20261210170000_draft_review_state': draftReviewState,
   '20261212120000_library_items_and_followed_subjects': libraryItemsAndFollowedSubjects,
   '20261212150000_interaction_done': interactionDone,
+  '20261212200000_interaction_unsave': interactionUnsave,
 };

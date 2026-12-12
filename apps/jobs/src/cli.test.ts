@@ -126,8 +126,10 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
-    // LF-46's `done` interaction adds no table; LF-45 drops user_subjects; the draft
-    // review state (LF-41) adds no table.
+    // LF-19's `unsave` and LF-46's `done` interactions add no table; LF-45 drops
+    // user_subjects; the draft review state (LF-41) adds no table.
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(25);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(25);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);

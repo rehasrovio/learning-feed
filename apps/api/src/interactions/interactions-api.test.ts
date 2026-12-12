@@ -177,6 +177,17 @@ describe('POST /v1/interactions', () => {
     ]);
   });
 
+  it('records done and unsave from the Library, outside any batch (LF-19)', async () => {
+    const done = action({ batchId: null, type: 'done' });
+    const unsave = action({ batchId: null, type: 'unsave' });
+
+    expect(await resultsOf(await post([done, unsave]))).toEqual([
+      { id: done.id, status: 'recorded' },
+      { id: unsave.id, status: 'recorded' },
+    ]);
+    expect((await storedActions()).map((row) => row.type)).toEqual(['done', 'unsave']);
+  });
+
   describe('between users', () => {
     it('refuses an action on another user’s item or batch, as if it did not exist', async () => {
       await userIdFor(db, OTHER_EMAIL);
