@@ -18,7 +18,7 @@ To limit sign-in to one account again, set `ALLOWED_EMAIL` back and redeploy.
 
 ## A new user's first batch
 
-Batches are built by the hourly `batch.yml` workflow, so a new user waits up to an hour for their first one; Today says it is not ready yet. Building it at the end of onboarding is a follow-up.
+Built when they first open Today after onboarding (LF-63), so they read straight away. After that, the hourly `batch.yml` workflow builds each day's batch.
 
 ## Blocking an account
 

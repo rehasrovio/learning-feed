@@ -17,6 +17,7 @@
     ]
   },
   "dependencies": {
+    "@learning-feed/batches": "^0.0.0",
     "@learning-feed/db": "^0.0.0",
     "@learning-feed/ranking": "^0.0.0",
     "@learning-feed/shared": "^0.0.0",

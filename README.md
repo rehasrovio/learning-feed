@@ -55,9 +55,10 @@ Nx caches results, so a second run of an unchanged project is instant.
 | `libs/db`             | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md))                       |
 | `libs/shared`         | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))                                   |
 | `libs/ranking`        | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))                            |
+| `libs/batches`        | building a user's daily batch, for the job and the API ([batches](libs/batches/README.md))                      |
 | `tools/vercel-output` | builds the web app and the API and writes the Vercel deployment ([deploy runbook](docs/runbooks/deploy.md))     |
 
-Apps may depend on libraries, never on each other (`apps/jobs` uses `libs/db`, `libs/ranking` and `libs/shared`); `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo; `tools/vercel-output` imports no project and reads the builds from disk. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
+Apps may depend on libraries, never on each other (`apps/jobs` uses `libs/batches`, `libs/db`, `libs/ranking` and `libs/shared`; `apps/api` uses `libs/batches`, `libs/db` and `libs/shared`); `libs/batches` uses `libs/db`, `libs/ranking` and `libs/shared`; `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo; `tools/vercel-output` imports no project and reads the builds from disk. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
 ## Checks
 
