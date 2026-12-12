@@ -91,6 +91,32 @@ describe('applyCommand', () => {
   it('finishes early on request', () => {
     expect(isFinished(applyCommand(start, undecided, { type: 'finish' }), undecided)).toBe(true);
   });
+
+  it('undoes a save: the card is undecided and on screen again', () => {
+    const saved = applyCommand(start, undecided, { type: 'decide', decision: 'save' });
+    const undone = applyCommand(saved, undecided, { type: 'undo_save', itemId: idOf(0) });
+
+    expect(undone.decisions).toEqual({});
+    expect(undone.cursor).toBe(0);
+  });
+
+  it('undoes a save made on the last card, after the batch finished', () => {
+    const lastIndex = undecided.length - 1;
+    const onLast: TodayProgress = { ...start, cursor: lastIndex };
+    const saved = applyCommand(onLast, undecided, { type: 'decide', decision: 'save' });
+    expect(isFinished(saved, undecided)).toBe(true);
+
+    const undone = applyCommand(saved, undecided, { type: 'undo_save', itemId: idOf(lastIndex) });
+
+    expect(undone.cursor).toBe(lastIndex);
+    expect(isFinished(undone, undecided)).toBe(false);
+  });
+
+  it('leaves progress alone when undoing a card that was not saved here', () => {
+    const skipped = applyCommand(start, undecided, { type: 'decide', decision: 'skip' });
+
+    expect(applyCommand(skipped, undecided, { type: 'undo_save', itemId: idOf(0) })).toBe(skipped);
+  });
 });
 
 describe('summarise', () => {

@@ -20,8 +20,8 @@
 .bottom-nav {
   flex-shrink: 0;
   display: flex;
-  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--color-divider);
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 
@@ -31,8 +31,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-height: 48px;
+  gap: 4px;
+  min-height: 52px;
   border: 0;
   background: transparent;
   color: var(--color-text-muted);
@@ -43,16 +43,23 @@
 .bottom-nav__tab svg {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.75;
+  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+.bottom-nav__icon {
+  display: flex;
+  padding: 4px 18px;
+  border-radius: var(--radius-pill);
+  transition: background-color var(--motion-quick) ease;
+}
+
 .bottom-nav__tab[aria-current='page'] {
-  color: var(--color-text);
+  color: var(--color-accent);
   font-weight: 600;
 }
 
-.placeholder__body {
-  color: var(--color-text-muted);
+.bottom-nav__tab[aria-current='page'] .bottom-nav__icon {
+  background: var(--color-accent-soft);
 }

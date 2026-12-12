@@ -72,10 +72,10 @@ function BatchSettingsForm({ saved, update }: FormProps) {
       </h2>
 
       <fieldset className="batch-settings__field">
-        <legend>Cards per batch</legend>
-        <div className="batch-settings__sizes">
+        <legend className="batch-settings__label">Cards per batch</legend>
+        <div className="segmented">
           {BATCH_SIZES.map((size: BatchSize) => (
-            <label key={size} className="batch-settings__size">
+            <label key={size} className="segmented__option">
               <input
                 type="radio"
                 name={`${ids}-size`}
@@ -97,8 +97,11 @@ function BatchSettingsForm({ saved, update }: FormProps) {
       </fieldset>
 
       <div className="batch-settings__field">
-        <label htmlFor={`${ids}-time`}>New batch ready at</label>
+        <label className="batch-settings__label" htmlFor={`${ids}-time`}>
+          New batch ready at
+        </label>
         <input
+          className="input"
           id={`${ids}-time`}
           type="time"
           value={clockText}
@@ -118,7 +121,7 @@ function BatchSettingsForm({ saved, update }: FormProps) {
       </div>
 
       <div className="batch-settings__field">
-        <span>Time zone</span>
+        <span className="batch-settings__label">Time zone</span>
         <p className="batch-settings__zone">{draft.timeZone}</p>
         {deviceZone !== undefined && deviceZone !== draft.timeZone ? (
           <button

@@ -1,55 +1,80 @@
 /*
- * Design tokens. A calm, type-led reading app: neutral background, one accent used only
- * for the progress bar and Save, dark mode following the system. Every text pair here is
- * checked for at least 4.5:1 contrast by theme.test.ts; keep the two blocks in step.
+ * Design tokens: "Quiet Editorial" (LF-56). A cream reading canvas, one deep green accent
+ * kept for action, selection and progress, serif for content and sans for the interface.
+ * Dark mode follows the system. Every text pair here is checked for at least 4.5:1
+ * contrast by theme.test.ts; keep the two blocks in step.
+ *
+ * The focus ring uses the accent, not the design's amber highlight: amber on the cream
+ * canvas is about 2:1, under the 3:1 a focus indicator needs (WCAG 2.2, 1.4.11).
  */
 :root {
   color-scheme: light dark;
 
-  --font-reading: 'Iowan Old Style', 'Source Serif 4', 'Charter', 'Georgia', serif;
-  --font-ui: system-ui, -apple-system, 'Segoe UI', 'Inter', 'Roboto', 'Helvetica Neue', sans-serif;
+  --font-reading: 'Source Serif 4 Variable', 'Iowan Old Style', 'Charter', 'Georgia', serif;
+  --font-ui:
+    'Inter Variable', system-ui, -apple-system, 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
 
   --radius-card: 20px;
-  --radius-control: 14px;
+  --radius-control: 13px;
   --radius-pill: 999px;
-  --space-gutter: 16px;
-  --content-max-width: 40rem;
+  --space-gutter: 20px;
+  --content-max-width: 42rem;
+  --shadow-raised: 0 1px 2px rgb(32 36 31 / 6%), 0 8px 24px rgb(32 36 31 / 8%);
+  --motion-quick: 180ms;
+  --motion-screen: 280ms;
 
-  --color-bg: #f4f4f1;
-  --color-surface: #ffffff;
-  --color-text: #17191c;
-  --color-text-muted: #575d64;
-  --color-border: #c4c6bf;
-  --color-divider: #ecece8;
-  --color-chip-bg: #ecece7;
-  --color-chip-text: #3a3e44;
-  --color-track: #dcdcd6;
-  --color-accent: #1f5c99;
+  --color-bg: #f6f4ee;
+  --color-surface: #fffefa;
+  --color-raised: #ffffff;
+  --color-text: #20241f;
+  --color-text-body: #3a4039;
+  --color-text-muted: #59625a;
+  --color-border: #d8d8ce;
+  --color-divider: #e8e6de;
+  --color-chip-bg: #e5eee7;
+  --color-chip-text: #285c4d;
+  --color-track: #e3e2da;
+  --color-accent: #285c4d;
+  --color-accent-pressed: #1c4337;
+  --color-accent-soft: #e5eee7;
   --color-on-accent: #ffffff;
-  --color-strong: #17191c;
-  --color-on-strong: #ffffff;
-  --color-error: #9b2c1f;
-  --color-focus: #1f5c99;
-  --color-thumb: #dcddd7;
+  --color-strong: #20241f;
+  --color-on-strong: #f1f2ec;
+  --color-toast-action: #a7d4b7;
+  --color-highlight: #d8a45d;
+  --color-error: #a33d35;
+  --color-focus: #285c4d;
+  --color-thumb: #e5eee7;
+  --color-disabled-bg: #e3e2da;
+  --color-disabled-text: #5e645c;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #121315;
-    --color-surface: #1c1e21;
-    --color-text: #ecedee;
-    --color-text-muted: #a4a9af;
-    --color-border: #4a4e54;
-    --color-divider: #2a2d31;
-    --color-chip-bg: #2a2d31;
-    --color-chip-text: #d5d7da;
-    --color-track: #34373c;
-    --color-accent: #8ab8e6;
-    --color-on-accent: #0d1b29;
-    --color-strong: #ecedee;
-    --color-on-strong: #121315;
-    --color-error: #f2998e;
-    --color-focus: #8ab8e6;
-    --color-thumb: #2a2d31;
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 35%);
+
+    --color-bg: #151a17;
+    --color-surface: #1e2520;
+    --color-raised: #26302a;
+    --color-text: #f1f2ec;
+    --color-text-body: #dde1d9;
+    --color-text-muted: #b3bdb4;
+    --color-border: #3b463f;
+    --color-divider: #2a332d;
+    --color-chip-bg: #26392e;
+    --color-chip-text: #a7d4b7;
+    --color-track: #3b463f;
+    --color-accent: #a7d4b7;
+    --color-accent-pressed: #c3e3ce;
+    --color-accent-soft: #26392e;
+    --color-on-accent: #151a17;
+    --color-strong: #f1f2ec;
+    --color-on-strong: #151a17;
+    --color-toast-action: #285c4d;
+    --color-error: #f29a90;
+    --color-focus: #a7d4b7;
+    --color-thumb: #26392e;
+    --color-disabled-bg: #2a332d;
+    --color-disabled-text: #9aa39b;
   }
 }

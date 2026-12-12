@@ -24,7 +24,9 @@ export type ProgressCommand =
   | { type: 'next' }
   | { type: 'previous' }
   | { type: 'decide'; decision: CardDecision }
-  | { type: 'finish' };
+  | { type: 'finish' }
+  /** Takes back a save (the toast's Undo): the card is undecided and on screen again. */
+  | { type: 'undo_save'; itemId: string };
 
 export const TODAY_PROGRESS_KEY = 'lf.today-progress.v1';
 
@@ -61,6 +63,9 @@ export function applyCommand(
   cards: readonly TodayCard[],
   command: ProgressCommand,
 ): TodayProgress {
+  if (command.type === 'undo_save') {
+    return undoSave(progress, cards, command.itemId);
+  }
   const current = cards[progress.cursor];
   if (current === undefined) {
     // The batch is finished; there is nothing further to move to or decide on.
@@ -84,6 +89,21 @@ export function applyCommand(
     case 'finish':
       return { ...progress, seenItemIds, cursor: cards.length };
   }
+}
+
+function undoSave(
+  progress: TodayProgress,
+  cards: readonly TodayCard[],
+  itemId: string,
+): TodayProgress {
+  const index = cards.findIndex((card) => card.item.id === itemId);
+  if (index === -1 || progress.decisions[itemId] !== 'save') {
+    return progress;
+  }
+  const decisions = Object.fromEntries(
+    Object.entries(progress.decisions).filter(([id]) => id !== itemId),
+  );
+  return { ...progress, cursor: index, decisions };
 }
 
 export function isFinished(progress: TodayProgress, cards: readonly TodayCard[]): boolean {

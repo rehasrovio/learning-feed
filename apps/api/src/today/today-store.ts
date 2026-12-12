@@ -60,7 +60,10 @@ function originOf(row: OriginColumns): Pick<TodayCard, 'source' | 'content'> {
 
 /** `TodayStore` on Postgres. Every query filters on `user_id`. */
 export function createTodayStore(db: Kysely<Database>): TodayStore {
-  /** The latest save or skip per card of the batch (later `occurred_at`, then later receipt). */
+  /**
+   * The latest save or skip per card of the batch (later `occurred_at`, then later receipt).
+   * A later `unsave` (Undo after Save, LF-56) takes the save back, leaving no decision.
+   */
   async function latestDecisions(userId: string, batchId: string): Promise<Map<string, Decision>> {
     const rows = await db
       .selectFrom('interactions')
@@ -68,7 +71,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
       .select(['item_id', 'type'])
       .where('user_id', '=', userId)
       .where('batch_id', '=', batchId)
-      .where('type', 'in', ['save', 'skip'])
+      .where('type', 'in', ['save', 'skip', 'unsave'])
       .orderBy('item_id')
       .orderBy('occurred_at', 'desc')
       .orderBy('received_at', 'desc')

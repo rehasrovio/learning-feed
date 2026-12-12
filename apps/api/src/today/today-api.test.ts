@@ -218,6 +218,22 @@ describe('GET /v1/today', () => {
     ]);
   });
 
+  it('treats a save taken back with a later unsave as undecided', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    const { batchId, itemIds } = await seedBatch(db, { userId, batchDate: '2026-12-04' });
+    const [first = '', second = ''] = itemIds;
+    const act = (itemId: string, type: 'save' | 'unsave', occurredAt: string) =>
+      insertAction(db, { userId, itemId, batchId, type, occurredAt });
+    await act(first, 'save', '2026-12-04T07:00:00Z');
+    await act(first, 'unsave', '2026-12-04T07:00:05Z');
+    await act(second, 'unsave', '2026-12-04T07:00:00Z');
+    await act(second, 'save', '2026-12-04T07:01:00Z');
+
+    const cards = readyCards(await getToday());
+
+    expect(cards.slice(0, 2).map(({ decision }) => decision)).toEqual([null, 'save']);
+  });
+
   it('never shows one user’s batch to another', async () => {
     const ownerId = await userIdFor(db, ALLOWED_EMAIL);
     await seedBatch(db, { userId: ownerId, batchDate: '2026-12-04' });

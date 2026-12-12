@@ -142,10 +142,24 @@ describe('Today: reading', () => {
     expect(services.outbox.pending()).toMatchObject([
       { itemId: itemFixtures.paper.id, batchId: batchFixtures.today.id, type: 'save' },
     ]);
-    expect(screen.getByText('Saved to Library.')).toBeDefined();
+    expect(screen.getByText('Saved to Library')).toBeDefined();
     expect(
       within(await currentCard()).getByRole('heading', { name: discussionTitle }),
     ).toBeDefined();
+  });
+
+  it('undoes a save from the toast: removes it from the Library and shows the card again', async () => {
+    const { services } = renderApp();
+    await currentCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(services.outbox.pending().map((action) => action.type)).toEqual(['save', 'unsave']);
+    expect(services.outbox.pending()[1]?.itemId).toBe(itemFixtures.paper.id);
+    expect(screen.getByText('Removed from Library')).toBeDefined();
+    expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('skips a card and moves on', async () => {

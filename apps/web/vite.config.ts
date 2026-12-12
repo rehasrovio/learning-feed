@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 import { API_NAVIGATION_PATHS } from './src/app/api-paths.js';
 
 /** The light background, also the splash screen colour while the installed app starts. */
-const BACKGROUND_COLOR = '#f4f4f1';
+const BACKGROUND_COLOR = '#f6f4ee';
 
 export default defineConfig({
   plugins: [
@@ -42,7 +42,9 @@ export default defineConfig({
         // The app shell is precached so the app opens offline. API answers are not cached
         // by the service worker: today's batch is kept on the device by the app itself
         // (src/data/today-cache.ts), and every other answer must be fresh.
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // Fonts: only the Latin subsets are precached (English content); the others are
+        // fetched if a page ever needs them.
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}', '**/*-latin-*.woff2'],
         // The Content Studio is for editors only (LF-42): it is fetched when an editor
         // opens it, never precached onto every reader's device.
         globIgnores: ['**/StudioScreen-*'],

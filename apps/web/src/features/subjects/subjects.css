@@ -14,12 +14,6 @@
   gap: 6px;
 }
 
-.subjects__title {
-  font-size: 1.375rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
 .subjects__lead {
   color: var(--color-text-muted);
 }

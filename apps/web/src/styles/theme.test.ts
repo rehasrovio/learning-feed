@@ -50,6 +50,15 @@ const textPairs = [
   ['error', 'bg'],
   ['error', 'surface'],
   ['text', 'thumb'],
+  ['text', 'raised'],
+  ['text-body', 'surface'],
+  ['text-muted', 'raised'],
+  ['accent', 'bg'],
+  ['accent', 'surface'],
+  ['accent', 'accent-soft'],
+  ['on-accent', 'accent-pressed'],
+  ['toast-action', 'strong'],
+  ['disabled-text', 'disabled-bg'],
 ] as const;
 
 const nonTextPairs = [

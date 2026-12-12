@@ -81,13 +81,13 @@ export function LibraryScreen({ onOpenContent }: LibraryScreenProps) {
   return (
     <section className="library" aria-labelledby={`${ids}-title`}>
       <header className="library__header">
-        <h1 className="library__title" id={`${ids}-title`}>
+        <h1 className="screen-title" id={`${ids}-title`}>
           Library
         </h1>
-        <fieldset className="library__filter">
+        <fieldset className="segmented">
           <legend className="visually-hidden">Show</legend>
           {FILTERS.map(({ value, label }) => (
-            <label key={value} className="library__filter-option">
+            <label key={value} className="segmented__option">
               <input
                 type="radio"
                 name={`${ids}-filter`}
