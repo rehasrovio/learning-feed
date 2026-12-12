@@ -1,6 +1,7 @@
 import {
   createSourceResponseSchema,
   createTopicResponseSchema,
+  followedSubjectsSchema,
   listSourcesResponseSchema,
   listTopicsResponseSchema,
   recordInteractionsResponseSchema,
@@ -23,6 +24,7 @@ export const API_PATHS = {
   sources: '/v1/sources',
   interactions: '/v1/interactions',
   settings: '/v1/settings',
+  subjects: '/v1/subjects',
 } as const;
 
 /**
@@ -84,6 +86,20 @@ export function createHttpFeedSource(api: ApiClient): FeedSource {
         schema: createSourceResponseSchema,
       }),
 
+    getSubjects: (signal) =>
+      api.request({
+        method: 'GET',
+        path: API_PATHS.subjects,
+        schema: followedSubjectsSchema,
+        signal,
+      }),
+    updateSubjects: (followed) =>
+      api.request({
+        method: 'PUT',
+        path: API_PATHS.subjects,
+        body: followed,
+        schema: followedSubjectsSchema,
+      }),
     getSettings: (signal) =>
       api.request({ method: 'GET', path: API_PATHS.settings, schema: userSettingsSchema, signal }),
     updateSettings: (change) =>

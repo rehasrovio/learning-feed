@@ -23,7 +23,7 @@ const HTTP_SERVER_ERROR_MIN = 500;
 export type QueryValue = string | number | undefined;
 
 export interface ApiRequest<Schema extends z.ZodType> {
-  readonly method: 'GET' | 'POST' | 'PATCH';
+  readonly method: 'GET' | 'POST' | 'PATCH' | 'PUT';
   /** Path below the API address, starting with `/`, for example `/v1/topics`. */
   readonly path: string;
   /** Query parameters; `undefined` values are left out. */

@@ -1,5 +1,6 @@
 import type {
   CreateSourceRequestInput,
+  FollowedSubjects,
   ListSourcesResponse,
   LocalDate,
   SourceView,
@@ -27,6 +28,7 @@ export const queryKeys = {
   topics: ['topics'] as const,
   sources: ['sources'] as const,
   settings: ['settings'] as const,
+  subjects: ['subjects'] as const,
   role: ['role'] as const,
 };
 
@@ -135,6 +137,31 @@ export function useUpdateSourceMutation() {
         queryKeys.sources,
         (data) => replaceSource(data, updated),
       );
+    },
+  });
+}
+
+/** The library subjects the user follows (`GET /v1/subjects`). */
+export function useSubjectsQuery() {
+  const { feedSource } = useServices();
+  return useQuery({
+    queryKey: queryKeys.subjects,
+    queryFn: ({ signal }) => feedSource.getSubjects(signal),
+  });
+}
+
+/**
+ * Replaces the followed subjects and keeps the cached copy in step. Today is asked again,
+ * since a user who followed nothing now waits for a batch rather than onboarding.
+ */
+export function useUpdateSubjectsMutation() {
+  const { feedSource } = useServices();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (followed: FollowedSubjects) => feedSource.updateSubjects(followed),
+    onSuccess: (followed) => {
+      queryClient.setQueryData(queryKeys.subjects, followed);
+      void queryClient.invalidateQueries({ queryKey: ['today'] });
     },
   });
 }

@@ -1,6 +1,7 @@
 import { useSourcesQuery } from '../../data/queries.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import { BatchSettings } from '../settings/BatchSettings.js';
+import { SubjectSettings } from '../settings/SubjectSettings.js';
 import { AddSourceForm } from './AddSourceForm.js';
 import { SourceRow } from './SourceRow.js';
 import './sources.css';
@@ -90,6 +91,7 @@ export function SourcesScreen() {
       </header>
       <AddSourceForm />
       <SourcesList />
+      <SubjectSettings />
       <BatchSettings />
     </section>
   );

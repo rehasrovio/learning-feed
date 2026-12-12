@@ -154,6 +154,27 @@ describe('HTTP feed source: topics and sources', () => {
   });
 });
 
+describe('HTTP feed source: subjects (LF-45)', () => {
+  it('reads and replaces the followed subjects', async () => {
+    const { fetch, feedSource } = sourceAnswering(() =>
+      jsonResponse(200, { followed: ['science'] }),
+    );
+
+    await expect(feedSource.updateSubjects({ followed: ['science'] })).resolves.toEqual({
+      followed: ['science'],
+    });
+    const call = onlyCall(fetch);
+    expect(call).toMatchObject({ url: 'https://api.example.com/v1/subjects', method: 'PUT' });
+    expect(JSON.parse(bodyOf(call.body))).toEqual({ followed: ['science'] });
+  });
+
+  it('refuses an answer with a subject not in the catalogue', async () => {
+    const { feedSource } = sourceAnswering(() => jsonResponse(200, { followed: ['astrology'] }));
+
+    await expect(feedSource.getSubjects(signal)).rejects.toThrow(UnexpectedResponseError);
+  });
+});
+
 describe('HTTP interaction sender', () => {
   it('posts queued actions with their client ids and returns the server’s results', async () => {
     const { fetch, sender } = sourceAnswering(() =>
