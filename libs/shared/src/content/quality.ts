@@ -19,7 +19,7 @@ import {
  */
 
 /** Bump when a check or threshold changes, so stored results say which rules made them. */
-export const CONTENT_CHECKS_VERSION = 'checks-v1';
+export const CONTENT_CHECKS_VERSION = 'checks-v2';
 
 export const CHECK_NAMES = [
   'schema',
@@ -220,14 +220,31 @@ export const MAX_GRADE_BY_DIFFICULTY: Readonly<Record<Difficulty, number>> = {
 
 /** The prose of a document that a reader reads, as one text. */
 export function documentProse(document: ContentDocument): string {
+  const { body } = document;
+  // A reader block is prose too (LF-60): readability and sensitive subjects cover it.
+  const blocks = [body.keyIdea, body.tryIt, body.takeaway];
   if (document.type === 'card') {
-    const { learningObjective, explanation, example, takeaway } = document.body;
-    return [learningObjective, explanation, example, takeaway].join(' ');
+    const { learningObjective, explanation, example, whyItMatters, quickCheck } = document.body;
+    return [
+      learningObjective,
+      explanation,
+      example,
+      ...blocks,
+      whyItMatters,
+      quickCheck?.question,
+      ...(quickCheck?.options ?? []),
+    ]
+      .filter((part) => part !== undefined)
+      .join(' ');
   }
   return [
     document.body.learningObjective,
     ...document.body.sections.map((section) => section.body),
-  ].join(' ');
+    ...blocks,
+    ...document.body.questions.flatMap((question) => [question.question, question.answer]),
+  ]
+    .filter((part) => part !== undefined)
+    .join(' ');
 }
 
 // --- Sensitive subjects -------------------------------------------------------------

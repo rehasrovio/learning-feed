@@ -1,5 +1,6 @@
 import type { LessonBody } from '@learning-feed/shared';
 import { useEffect, useRef, useState } from 'react';
+import { KeyIdea, Paragraphs, RememberThis, TryIt } from './ReaderBlocks.js';
 
 interface LessonBodyViewProps {
   readonly body: LessonBody;
@@ -9,7 +10,9 @@ interface LessonBodyViewProps {
 
 /**
  * A lesson one section at a time, with its progress, then the check-your-understanding
- * questions. Answers are revealed on request and nothing is scored.
+ * questions. Answers are revealed on request and nothing is scored. A lesson written with the
+ * reader blocks (LF-60) shows its Key idea before the first section, and Remember this and
+ * Try it after the last.
  */
 export function LessonBodyView({ body, onFinish }: LessonBodyViewProps) {
   const { sections, questions } = body;
@@ -31,6 +34,7 @@ export function LessonBodyView({ body, onFinish }: LessonBodyViewProps) {
   return (
     <div className="reader__body">
       <p className="reader__objective">{body.learningObjective}</p>
+      {step === 0 && body.keyIdea !== undefined ? <KeyIdea text={body.keyIdea} /> : null}
       <div className="reader__progress">
         <progress max={steps} value={step + 1} aria-label="Lesson progress" />
         <span>
@@ -56,11 +60,15 @@ export function LessonBodyView({ body, onFinish }: LessonBodyViewProps) {
           <h2 className="reader__subheading" tabIndex={-1} ref={heading}>
             {section.heading}
           </h2>
-          {section.body.split(/\n{2,}/).map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
+          <Paragraphs text={section.body} />
         </section>
       )}
+      {step === sections.length - 1 && body.takeaway !== undefined ? (
+        <RememberThis text={body.takeaway} />
+      ) : null}
+      {step === sections.length - 1 && body.tryIt !== undefined ? (
+        <TryIt text={body.tryIt} />
+      ) : null}
 
       <div className="reader__steps">
         <button

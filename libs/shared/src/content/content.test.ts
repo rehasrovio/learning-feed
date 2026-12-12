@@ -16,6 +16,7 @@ import {
   READING_WORDS_PER_MINUTE,
   SUBJECT_SLUGS,
   cardBodySchema,
+  cardDraftBodySchema,
   conceptSchema,
   contentDocumentSchema,
   contentItemSchema,
@@ -25,6 +26,8 @@ import {
   countWords,
   documentReadTimeMinutes,
   lessonBodySchema,
+  lessonDraftBodySchema,
+  quickCheckSchema,
   readTimeMinutes,
   type CardBody,
   type ContentDocument,
@@ -50,9 +53,14 @@ function words(n: number): string {
   return Array.from({ length: n }, () => 'word').join(' ');
 }
 
-/** A card whose three counted parts hold `total` words between them. */
+/** A card without reader blocks whose three counted parts hold `total` words between them. */
 function cardWithWords(total: number): CardBody {
-  return { ...card, explanation: words(total - 2), example: 'One', takeaway: 'Two' };
+  return {
+    learningObjective: card.learningObjective,
+    explanation: words(total - 2),
+    example: 'One',
+    takeaway: 'Two',
+  };
 }
 
 describe('content fixtures', () => {
@@ -108,6 +116,51 @@ describe('cardBodySchema', () => {
   it('rejects a card with an empty takeaway', () => {
     expect(cardBodySchema.safeParse({ ...card, takeaway: '   ' }).success).toBe(false);
   });
+
+  it('accepts a card published before the reader blocks, without them', () => {
+    expect(cardBodySchema.safeParse(cardWithWords(CARD_WORDS_MIN)).success).toBe(true);
+  });
+
+  it('counts the key idea, why it matters and try it towards the card length', () => {
+    const full = { ...cardWithWords(CARD_WORDS_MAX - 3), keyIdea: 'One', whyItMatters: 'Two' };
+    expect(cardBodySchema.safeParse({ ...full, tryIt: 'Three' }).success).toBe(true);
+    expect(cardBodySchema.safeParse({ ...full, tryIt: 'Three four' }).success).toBe(false);
+  });
+});
+
+describe('cardDraftBodySchema', () => {
+  it('accepts a card with every reader block', () => {
+    expect(cardDraftBodySchema.safeParse(card).success).toBe(true);
+  });
+
+  it.each(['keyIdea', 'whyItMatters', 'tryIt', 'quickCheck'] as const)(
+    'rejects a new card without %s',
+    (block) => {
+      const withoutBlock = Object.fromEntries(
+        Object.entries(card).filter(([key]) => key !== block),
+      );
+      expect(cardDraftBodySchema.safeParse(withoutBlock).success).toBe(false);
+    },
+  );
+});
+
+describe('quickCheckSchema', () => {
+  const check = { question: 'Which?', options: ['This', 'That'], answerIndex: 1 };
+
+  it('accepts a question whose answer is one of its options', () => {
+    expect(quickCheckSchema.safeParse(check).success).toBe(true);
+  });
+
+  it('rejects an answer that points past the options', () => {
+    expect(quickCheckSchema.safeParse({ ...check, answerIndex: 2 }).success).toBe(false);
+  });
+
+  it('rejects repeated options and fewer than two', () => {
+    expect(quickCheckSchema.safeParse({ ...check, options: ['This', 'This'] }).success).toBe(false);
+    expect(
+      quickCheckSchema.safeParse({ ...check, options: ['This'], answerIndex: 0 }).success,
+    ).toBe(false);
+  });
 });
 
 describe('lessonBodySchema', () => {
@@ -141,6 +194,26 @@ describe('lessonBodySchema', () => {
 
   it('rejects a lesson without a question', () => {
     expect(lessonBodySchema.safeParse({ ...lessonBody, questions: [] }).success).toBe(false);
+  });
+
+  it('accepts a lesson published before the reader blocks, without them', () => {
+    const { learningObjective, sections, questions } = lessonBody;
+    expect(lessonBodySchema.safeParse({ learningObjective, sections, questions }).success).toBe(
+      true,
+    );
+  });
+});
+
+describe('lessonDraftBodySchema', () => {
+  it('accepts a lesson with every reader block', () => {
+    expect(lessonDraftBodySchema.safeParse(lessonBody).success).toBe(true);
+  });
+
+  it.each(['keyIdea', 'tryIt', 'takeaway'] as const)('rejects a new lesson without %s', (block) => {
+    const withoutBlock = Object.fromEntries(
+      Object.entries(lessonBody).filter(([key]) => key !== block),
+    );
+    expect(lessonDraftBodySchema.safeParse(withoutBlock).success).toBe(false);
   });
 });
 

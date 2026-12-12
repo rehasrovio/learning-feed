@@ -2,14 +2,14 @@ import {
   LESSON_WORDS_MIN,
   countWords,
   documentReadTimeMinutes,
-  type CardBody,
+  type CardDraftBody,
   type Concept,
   type ContentDocument,
   type ContentItem,
   type ContentRelationship,
   type ContentSource,
   type ContentVersion,
-  type LessonBody,
+  type LessonDraftBody,
   type SubjectSlug,
 } from '../content/content.js';
 import { coverSchema, type Cover } from '../content/cover.js';
@@ -34,7 +34,7 @@ interface SubjectExample {
   readonly sourceTitle: string;
   readonly publisher: string;
   readonly cardTitle: string;
-  readonly card: CardBody;
+  readonly card: CardDraftBody;
   readonly lessonTitle: string;
   readonly lessonObjective: string;
   readonly lessonParagraphs: readonly [string, string, string];
@@ -59,6 +59,15 @@ const EXAMPLES = {
         'A table of ten million orders might need ten million comparisons without an index. A B-tree index on the id column finds the row in roughly four or five page reads, because each level of the tree narrows the search by hundreds of entries.',
       takeaway:
         'Indexes trade extra storage and slower writes for much faster reads, so add them for the columns you filter and join on most.',
+      keyIdea: 'A sorted index lets the database jump to a row instead of reading every row.',
+      whyItMatters:
+        'Most slow pages in an app come down to a query reading far more rows than it needs.',
+      tryIt: 'Ask your database to explain one slow query and look for a full table scan.',
+      quickCheck: {
+        question: 'What does an index cost?',
+        options: ['Nothing at all', 'Extra storage and slower writes'],
+        answerIndex: 1,
+      },
     },
     lessonTitle: 'How databases find data quickly',
     lessonObjective: 'Understand how indexes, query plans and their costs fit together.',
@@ -86,6 +95,16 @@ const EXAMPLES = {
         'Someone avoids starting a report because a blank page makes them anxious. Checking email feels better for a moment. The deadline gets closer, the anxiety grows, and the next attempt to start feels even worse than the first.',
       takeaway:
         'Making the first step smaller and less threatening often helps more than a stricter schedule, because it changes the feeling that drives the delay.',
+      keyIdea:
+        'Putting a task off repairs a bad mood for a moment, and that relief feeds the habit.',
+      whyItMatters:
+        'Treating delay as a feeling to manage, not a lack of discipline, points to fixes that work.',
+      tryIt: 'Pick a task you are avoiding and do only its first two minutes.',
+      quickCheck: {
+        question: 'What does delaying a dreaded task bring?',
+        options: ['Quick relief from a bad feeling', 'A better plan for the task'],
+        answerIndex: 0,
+      },
     },
     lessonTitle: 'The psychology of procrastination',
     lessonObjective: 'Understand why people delay important tasks and what helps.',
@@ -113,6 +132,14 @@ const EXAMPLES = {
         'In June the northern hemisphere leans towards the Sun: days are long and sunlight arrives steeply, so it is summer in Europe. At the same moment Australia leans away, gets shorter days and lower sunlight, and has winter.',
       takeaway:
         'The angle and duration of sunlight, set by the tilt, matter far more for temperature than the small change in distance.',
+      keyIdea: 'The tilt of the Earth, not its distance from the Sun, makes the seasons.',
+      whyItMatters: 'It explains why the two hemispheres have opposite seasons at the same time.',
+      tryIt: 'Note when the Sun sets today, and again in a month.',
+      quickCheck: {
+        question: 'When is the Earth closest to the Sun?',
+        options: ['In July', 'In early January'],
+        answerIndex: 1,
+      },
     },
     lessonTitle: 'Why the Earth has seasons',
     lessonObjective: 'Understand how axial tilt shapes sunlight and temperature.',
@@ -141,6 +168,14 @@ const EXAMPLES = {
         'Put 10,000 rupees in at 10% a year. After one year you have 11,000; after two, 12,100; after three, 13,310. Each year adds more than the one before, and after 25 years the balance is more than ten times the starting amount.',
       takeaway:
         'Starting early matters more than starting big, because compounding needs years to show its effect.',
+      keyIdea: 'Interest earned on past interest makes each year add more than the year before.',
+      whyItMatters: 'The same effect works against you on unpaid debt.',
+      tryIt: 'Work out what one amount you save today could grow to in ten years.',
+      quickCheck: {
+        question: 'What matters most for compound growth?',
+        options: ['Time', 'The starting amount', 'Checking the balance often'],
+        answerIndex: 0,
+      },
     },
     lessonTitle: 'Understanding compound growth',
     lessonObjective: 'Understand compound growth, its formula and what weakens it.',
@@ -169,7 +204,7 @@ function lessonRepeats(example: SubjectExample): number {
   return Math.ceil(LESSON_WORDS_MIN / wordsPerRound);
 }
 
-function lessonBody(example: SubjectExample): LessonBody {
+function lessonBody(example: SubjectExample): LessonDraftBody {
   const repeats = lessonRepeats(example);
   return {
     learningObjective: example.lessonObjective,
@@ -183,6 +218,9 @@ function lessonBody(example: SubjectExample): LessonBody {
         answer: example.lessonParagraphs[0],
       },
     ],
+    keyIdea: example.card.keyIdea,
+    tryIt: example.card.tryIt,
+    takeaway: example.card.takeaway,
   };
 }
 

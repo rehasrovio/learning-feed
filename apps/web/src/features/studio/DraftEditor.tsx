@@ -1,6 +1,7 @@
 import {
   contentDocumentSchema,
   type ContentDocument,
+  type QuickCheck,
   type StudioDraft,
 } from '@learning-feed/shared';
 import { useState } from 'react';
@@ -23,6 +24,15 @@ function errorsUnder(errors: FieldErrors, prefix: string): string[] {
   return Object.entries(errors)
     .filter(([path]) => path === prefix || path.startsWith(`${prefix}.`))
     .flatMap(([, messages]) => messages);
+}
+
+/**
+ * A reader block's text (LF-60): blocks are optional, so clearing the field removes the block
+ * rather than leaving an empty one the schema would refuse.
+ */
+function withBlock<Body extends object>(body: Body, field: string, value: string): Body {
+  const rest = Object.fromEntries(Object.entries(body).filter(([key]) => key !== field));
+  return (value.trim() === '' ? rest : { ...rest, [field]: value }) as Body;
 }
 
 /**
@@ -94,7 +104,7 @@ export function DraftEditor({ itemId, draft, onDirtyChange, onReload }: DraftEdi
               ['learningObjective', 'Learning objective', 2],
               ['explanation', 'Explanation', 6],
               ['example', 'Example', 4],
-              ['takeaway', 'Takeaway', 2],
+              ['takeaway', 'Takeaway (Remember this)', 2],
             ] as const
           ).map(([field, label, rows]) => (
             <TextField
@@ -109,6 +119,28 @@ export function DraftEditor({ itemId, draft, onDirtyChange, onReload }: DraftEdi
               errors={errors[`document.body.${field}`]}
             />
           ))}
+          {(
+            [
+              ['keyIdea', 'Key idea', 2],
+              ['whyItMatters', 'Why it matters', 3],
+              ['tryIt', 'Try it', 2],
+            ] as const
+          ).map(([field, label, rows]) => (
+            <TextField
+              key={field}
+              label={label}
+              value={document.body[field] ?? ''}
+              multiline
+              rows={rows}
+              onChange={(value) => {
+                change({ ...document, body: withBlock(document.body, field, value) });
+              }}
+              errors={errors[`document.body.${field}`]}
+            />
+          ))}
+          {document.body.quickCheck === undefined ? null : (
+            <QuickCheckSummary check={document.body.quickCheck} />
+          )}
         </>
       ) : (
         <>
@@ -122,6 +154,25 @@ export function DraftEditor({ itemId, draft, onDirtyChange, onReload }: DraftEdi
             }}
             errors={errors['document.body.learningObjective']}
           />
+          {(
+            [
+              ['keyIdea', 'Key idea', 2],
+              ['tryIt', 'Try it', 2],
+              ['takeaway', 'Remember this', 2],
+            ] as const
+          ).map(([field, label, rows]) => (
+            <TextField
+              key={field}
+              label={label}
+              value={document.body[field] ?? ''}
+              multiline
+              rows={rows}
+              onChange={(value) => {
+                change({ ...document, body: withBlock(document.body, field, value) });
+              }}
+              errors={errors[`document.body.${field}`]}
+            />
+          ))}
           <fieldset className="studio-group">
             <legend className="studio-field__label">Sections</legend>
             {errorsUnder(errors, 'document.body.sections').length > 0 ? (
@@ -212,5 +263,23 @@ export function DraftEditor({ itemId, draft, onDirtyChange, onReload }: DraftEdi
         {update.isPending ? 'Saving…' : 'Save draft'}
       </button>
     </form>
+  );
+}
+
+/** The card's quick check as the writer drew it; editing it is a follow-up. */
+function QuickCheckSummary({ check }: { readonly check: QuickCheck }) {
+  return (
+    <div className="studio-field">
+      <p className="studio-field__label">Quick check</p>
+      <p>{check.question}</p>
+      <ol>
+        {check.options.map((option, index) => (
+          <li key={option}>
+            {option}
+            {index === check.answerIndex ? ' (right answer)' : ''}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

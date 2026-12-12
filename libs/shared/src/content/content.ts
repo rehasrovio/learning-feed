@@ -99,32 +99,96 @@ const textSchema = z.string().trim().min(1).max(FIELD_MAX_CHARS);
 /** What the reader should be able to do or explain afterwards, in one sentence. */
 export const learningObjectiveSchema = objectiveSchema;
 
+// --- Reader blocks (LF-60) ---------------------------------------------------------------
+//
+// The reader shows semantic blocks: a Key idea, Why it matters, Try it, Remember this (the
+// takeaway) and an optional Quick check. They are optional in a stored document, so every
+// version published before them stays valid and reads as before; a new draft must have them
+// (see `cardDraftBodySchema` and `lessonDraftBodySchema`).
+
+/** The key idea in one or two sentences, shown in its own box. */
+export const KEY_IDEA_MAX_CHARS = 240;
+/** One small thing to do, now or today. */
+export const TRY_IT_MAX_CHARS = 300;
+export const QUICK_CHECK_QUESTION_MAX_CHARS = 200;
+export const QUICK_CHECK_OPTION_MAX_CHARS = 120;
+export const QUICK_CHECK_OPTIONS_MIN = 2;
+export const QUICK_CHECK_OPTIONS_MAX = 4;
+
+const keyIdeaSchema = z.string().trim().min(1).max(KEY_IDEA_MAX_CHARS);
+const tryItSchema = z.string().trim().min(1).max(TRY_IT_MAX_CHARS);
+
+/**
+ * One multiple-choice question to check the idea landed. Optional for the reader and never
+ * scored: picking an option shows whether it was right.
+ */
+export const quickCheckSchema = z
+  .object({
+    question: z.string().trim().min(1).max(QUICK_CHECK_QUESTION_MAX_CHARS),
+    options: z
+      .array(z.string().trim().min(1).max(QUICK_CHECK_OPTION_MAX_CHARS))
+      .min(QUICK_CHECK_OPTIONS_MIN)
+      .max(QUICK_CHECK_OPTIONS_MAX)
+      .refine(hasNoDuplicates, 'Each option is different'),
+    /** Position of the right option in `options`, from 0. */
+    answerIndex: z.number().int().min(0),
+  })
+  .refine((check) => check.answerIndex < check.options.length, {
+    error: 'The answer is one of the options',
+    path: ['answerIndex'],
+  });
+export type QuickCheck = z.infer<typeof quickCheckSchema>;
+
 /** The words of a card that count towards its length: everything the reader reads. */
 export function cardWords(card: CardBody): number {
-  return [card.explanation, card.example, card.takeaway].reduce(
-    (total, part) => total + countWords(part),
-    0,
-  );
+  return [
+    card.explanation,
+    card.example,
+    card.takeaway,
+    card.keyIdea ?? '',
+    card.whyItMatters ?? '',
+    card.tryIt ?? '',
+  ].reduce((total, part) => total + countWords(part), 0);
 }
 
-export const cardBodySchema = z
+const cardFields = {
+  learningObjective: objectiveSchema,
+  explanation: textSchema,
+  example: textSchema,
+  /** Shown as "Remember this". */
+  takeaway: textSchema,
+  keyIdea: keyIdeaSchema.optional(),
+  whyItMatters: textSchema.optional(),
+  tryIt: tryItSchema.optional(),
+  quickCheck: quickCheckSchema.optional(),
+};
+
+const cardLengthRule = {
+  check: (card: CardBody) => {
+    const words = cardWords(card);
+    return words >= CARD_WORDS_MIN && words <= CARD_WORDS_MAX;
+  },
+  params: {
+    error: `A card has ${String(CARD_WORDS_MIN)}–${String(CARD_WORDS_MAX)} words`,
+    path: ['explanation'],
+  },
+};
+
+const cardObjectSchema = z.object(cardFields);
+export type CardBody = z.infer<typeof cardObjectSchema>;
+export const cardBodySchema = cardObjectSchema.refine(cardLengthRule.check, cardLengthRule.params);
+
+/** A new card's body: the same, with every reader block written. */
+export const cardDraftBodySchema = z
   .object({
-    learningObjective: objectiveSchema,
-    explanation: textSchema,
-    example: textSchema,
-    takeaway: textSchema,
+    ...cardFields,
+    keyIdea: keyIdeaSchema,
+    whyItMatters: textSchema,
+    tryIt: tryItSchema,
+    quickCheck: quickCheckSchema,
   })
-  .refine(
-    (card) => {
-      const words = cardWords(card);
-      return words >= CARD_WORDS_MIN && words <= CARD_WORDS_MAX;
-    },
-    {
-      error: `A card has ${String(CARD_WORDS_MIN)}–${String(CARD_WORDS_MAX)} words`,
-      path: ['explanation'],
-    },
-  );
-export type CardBody = z.infer<typeof cardBodySchema>;
+  .refine(cardLengthRule.check, cardLengthRule.params);
+export type CardDraftBody = z.infer<typeof cardDraftBodySchema>;
 
 export const lessonSectionSchema = z.object({
   heading: titleSchema,
@@ -139,28 +203,51 @@ export const lessonQuestionSchema = z.object({
 });
 export type LessonQuestion = z.infer<typeof lessonQuestionSchema>;
 
-/** The words of a lesson that count towards its reading time. */
+/**
+ * The words of a lesson that count towards its reading time: its sections. The reader blocks
+ * are a few sentences beside 1,200 or more words, so they are left out and the length
+ * contract stays the section text.
+ */
 export function lessonWords(lesson: LessonBody): number {
   return lesson.sections.reduce((total, section) => total + countWords(section.body), 0);
 }
 
-export const lessonBodySchema = z
-  .object({
-    learningObjective: objectiveSchema,
-    sections: z.array(lessonSectionSchema).min(LESSON_SECTIONS_MIN).max(LESSON_SECTIONS_MAX),
-    questions: z.array(lessonQuestionSchema).min(LESSON_QUESTIONS_MIN).max(LESSON_QUESTIONS_MAX),
-  })
-  .refine(
-    (lesson) => {
-      const words = lessonWords(lesson);
-      return words >= LESSON_WORDS_MIN && words <= LESSON_WORDS_MAX;
-    },
-    {
-      error: `A lesson takes ${String(LESSON_READ_MINUTES_MIN)}–${String(LESSON_READ_MINUTES_MAX)} minutes to read (${String(LESSON_WORDS_MIN)}–${String(LESSON_WORDS_MAX)} words)`,
-      path: ['sections'],
-    },
-  );
-export type LessonBody = z.infer<typeof lessonBodySchema>;
+const lessonFields = {
+  learningObjective: objectiveSchema,
+  sections: z.array(lessonSectionSchema).min(LESSON_SECTIONS_MIN).max(LESSON_SECTIONS_MAX),
+  /** The lesson's quick check: questions whose answers are revealed on request. */
+  questions: z.array(lessonQuestionSchema).min(LESSON_QUESTIONS_MIN).max(LESSON_QUESTIONS_MAX),
+  /** Shown before the first section. */
+  keyIdea: keyIdeaSchema.optional(),
+  /** Shown with "Remember this" after the last section. */
+  tryIt: tryItSchema.optional(),
+  /** Shown as "Remember this" after the last section. */
+  takeaway: textSchema.optional(),
+};
+
+const lessonLengthRule = {
+  check: (lesson: LessonBody) => {
+    const words = lessonWords(lesson);
+    return words >= LESSON_WORDS_MIN && words <= LESSON_WORDS_MAX;
+  },
+  params: {
+    error: `A lesson takes ${String(LESSON_READ_MINUTES_MIN)}–${String(LESSON_READ_MINUTES_MAX)} minutes to read (${String(LESSON_WORDS_MIN)}–${String(LESSON_WORDS_MAX)} words)`,
+    path: ['sections'],
+  },
+};
+
+const lessonObjectSchema = z.object(lessonFields);
+export type LessonBody = z.infer<typeof lessonObjectSchema>;
+export const lessonBodySchema = lessonObjectSchema.refine(
+  lessonLengthRule.check,
+  lessonLengthRule.params,
+);
+
+/** A new lesson's body: the same, with every reader block written. */
+export const lessonDraftBodySchema = z
+  .object({ ...lessonFields, keyIdea: keyIdeaSchema, tryIt: tryItSchema, takeaway: textSchema })
+  .refine(lessonLengthRule.check, lessonLengthRule.params);
+export type LessonDraftBody = z.infer<typeof lessonDraftBodySchema>;
 
 /** A card or a lesson, told apart by `type`. */
 export const contentDocumentSchema = z.discriminatedUnion('type', [
