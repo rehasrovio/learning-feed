@@ -20,12 +20,19 @@ interface CoverArtProps {
  */
 export function CoverArt({ cover }: CoverArtProps) {
   return (
-    <div className="cover-art" data-motif={cover.motif}>
+    <div
+      className="cover-art"
+      data-motif={cover.motif}
+      // The frame is wider than the drawing; its own ground fills the sides.
+      style={{ ['--cover-ground' as string]: COVER_COLORS[cover.background] }}
+    >
       <svg
         aria-hidden="true"
         focusable="false"
         viewBox={`0 0 ${String(COVER_WIDTH)} ${String(COVER_HEIGHT)}`}
-        preserveAspectRatio="xMidYMid slice"
+        // `meet`, never `slice`: the whole drawing always shows. Slicing a 280 × 240 drawing
+        // into a wide, short frame cut most of it away (half the steps, the sun's top).
+        preserveAspectRatio="xMidYMid meet"
       >
         <rect width={COVER_WIDTH} height={COVER_HEIGHT} fill={COVER_COLORS[cover.background]} />
         {cover.shapes.map((shape, index) => (

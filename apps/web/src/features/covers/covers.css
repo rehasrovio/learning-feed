@@ -3,9 +3,14 @@
 
 .cover-art {
   position: relative;
+  /* Never shrink: inside the Today card (a fixed-height flex column) the cover was the
+     only child that could give way, and it squashed to a thin strip. */
+  flex: none;
   overflow: hidden;
-  height: 184px;
+  aspect-ratio: 16 / 9;
+  max-height: 220px;
   border-radius: 14px;
+  background: var(--cover-ground);
   animation: cover-art-in 320ms ease-out both;
 }
 
