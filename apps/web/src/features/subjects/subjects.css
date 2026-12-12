@@ -1,0 +1,25 @@
+.subjects {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 20px var(--space-gutter) 24px;
+}
+
+.subjects__header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.subjects__title {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.subjects__lead {
+  color: var(--color-text-muted);
+}

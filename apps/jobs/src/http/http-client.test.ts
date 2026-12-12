@@ -4,7 +4,7 @@ import {
   PUBLIC_TEST_ADDRESS,
   requestUrl,
   resolveToPublicAddress,
-} from '../testing/recorded-fetch.js';
+} from '../testing/fake-network.js';
 import { BlockedTargetError, SourceFetchError } from './source-fetch-error.js';
 
 const FEED_URL = 'https://blog.example.com/feed.xml';

@@ -68,7 +68,7 @@ describe('GET /v1/today', () => {
     expect((await errorOf(response)).type).toBe('unauthenticated');
   });
 
-  it('says there are no sources yet, for the user’s today', async () => {
+  it('says there is nothing to build from yet, for the user’s today', async () => {
     expect(await getToday()).toEqual({
       status: 'not_ready',
       batchDate: '2026-12-04',
@@ -76,8 +76,17 @@ describe('GET /v1/today', () => {
     });
   });
 
-  it('says the batch is not built yet when the user has sources but no batch for the day', async () => {
+  it('says there is nothing to build from while the user follows only sources (LF-54)', async () => {
     await insertTestSource(db, { userId: await userIdFor(db, ALLOWED_EMAIL) });
+
+    expect(await getToday()).toMatchObject({ status: 'not_ready', reason: 'no_sources' });
+  });
+
+  it('says the batch is not built yet when the user follows a subject but has no batch for the day', async () => {
+    await db
+      .insertInto('user_subjects')
+      .values({ user_id: await userIdFor(db, ALLOWED_EMAIL), subject: 'science' })
+      .execute();
 
     expect(await getToday()).toEqual({
       status: 'not_ready',
@@ -266,16 +275,6 @@ describe('GET /v1/today', () => {
         .execute();
       return { ...content, itemId };
     }
-
-    it('says the batch is not built yet when the user follows a subject but has no sources', async () => {
-      const userId = await userIdFor(db, ALLOWED_EMAIL);
-      await db
-        .insertInto('user_subjects')
-        .values({ user_id: userId, subject: 'science' })
-        .execute();
-
-      expect(await getToday()).toMatchObject({ status: 'not_ready', reason: 'not_built_yet' });
-    });
 
     it('serves a library card with its content, no source and no link', async () => {
       const userId = await userIdFor(db, ALLOWED_EMAIL);

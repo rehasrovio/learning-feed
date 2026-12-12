@@ -80,7 +80,7 @@ async function serve(listener: NodeRequestListener) {
 
 describe('withHttpsScheme', () => {
   it('gives an http request its https address and keeps method, headers and body', async () => {
-    const request = new Request('http://example.app/api/v1/topics?limit=5', {
+    const request = new Request('http://example.app/api/v1/subjects?limit=5', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{"name":"Rust"}',
@@ -88,7 +88,7 @@ describe('withHttpsScheme', () => {
 
     const result = withHttpsScheme(request);
 
-    expect(result.url).toBe('https://example.app/api/v1/topics?limit=5');
+    expect(result.url).toBe('https://example.app/api/v1/subjects?limit=5');
     expect(result.method).toBe('POST');
     expect(result.headers.get('content-type')).toBe('application/json');
     expect(await result.text()).toBe('{"name":"Rust"}');

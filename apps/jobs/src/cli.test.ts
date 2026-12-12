@@ -3,21 +3,18 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Database } from '@learning-feed/db';
+import { insertTestPublishedContent, insertTestUser } from '@learning-feed/db/testing';
 import { Kysely, PGliteDialect } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runCli, type CliDependencies } from './cli.js';
-import { SummarizerError } from './enrichment/summarizer.js';
-import { answer, fakeSummarizer } from './enrichment/testing/fake-summarizer.js';
 import { fakeDraftWriter } from './content/testing/fake-draft-writer.js';
 import { createHttpClient } from './http/http-client.js';
-import { createFetchers } from './ingestion/fetchers/fetchers.js';
 import type { LogFields, LogLevel } from './observability/logger.js';
-import { recordedFetch, resolveToPublicAddress } from './testing/recorded-fetch.js';
+import { resolveToPublicAddress } from './testing/fake-network.js';
 
 const DATABASE_URL = 'postgres://jobs@db.example.test/learning_feed';
-const FEED_URL = 'https://engineering.example.com/feed.xml';
-/** A made-up key, built at runtime so the secret scanner does not flag a literal. */
-const GEMINI_API_KEY = ['test', 'key', 'x'.repeat(30)].join('-');
+/** After 06:00 UTC, the build time of the default 07:00 UTC refresh. */
+const BATCH_BUILD_AT = new Date('2026-12-04T06:10:00Z');
 
 /**
  * Each command closes its database when done, as it must in production. The tests keep
@@ -68,22 +65,13 @@ describe('jobs CLI', () => {
         openedUrls.push(url);
         return new Kysely<Database>({ dialect: new PGliteDialect({ pglite: keepOpen(pglite) }) });
       },
-      createFetchers: () =>
-        createFetchers(
-          createHttpClient({
-            fetch: recordedFetch({ [FEED_URL]: { fixture: 'blog-rss2.xml' } }).fetch,
-            sleep: () => Promise.resolve(),
-            resolveHost: resolveToPublicAddress,
-          }),
-        ),
       createHttpClient: () =>
         createHttpClient({
-          fetch: recordedFetch({}).fetch,
+          fetch: () => Promise.resolve(new Response('not found', { status: 404 })),
           sleep: () => Promise.resolve(),
           resolveHost: resolveToPublicAddress,
         }),
       createDraftWriter: () => fakeDraftWriter([]),
-      createSummarizer: () => fakeSummarizer([answer('A short summary.', ['queues'])]),
       signal: new AbortController().signal,
       ...overrides,
     };
@@ -96,22 +84,28 @@ describe('jobs CLI', () => {
     return rows[0]?.count ?? 0;
   }
 
-  async function addFeedSource(url: string): Promise<void> {
-    const userId = 'a0000000-0000-4000-8000-000000000001';
-    await pglite.query(
-      "INSERT INTO users (id, email) VALUES ($1, 'owner@example.com') ON CONFLICT DO NOTHING",
-      [userId],
-    );
-    await pglite.query(
-      "INSERT INTO sources (id, user_id, type, name, url) VALUES (gen_random_uuid(), $1, 'rss', $2, $2)",
-      [userId, url],
-    );
+  /** Publishes one science card and makes a user who follows science. */
+  async function addFollowerOfPublishedContent(): Promise<void> {
+    const db = new Kysely<Database>({ dialect: new PGliteDialect({ pglite: keepOpen(pglite) }) });
+    const user = await insertTestUser(db);
+    await db.insertInto('user_subjects').values({ user_id: user.id, subject: 'science' }).execute();
+    await insertTestPublishedContent(db, { subject: 'science' });
+    await insertTestPublishedContent(db, { subject: 'science' });
   }
 
   it('refuses an unknown command without touching the database', async () => {
     await expect(runCli(['seed'], dependencies())).resolves.toBe(2);
     expect(openedUrls).toEqual([]);
     expect(logs[0]).toMatchObject({ level: 'error', event: 'jobs.unknown_command' });
+  });
+
+  it('refuses generate-content without GEMINI_API_KEY, naming it, without touching the database', async () => {
+    await expect(
+      runCli(['generate-content'], dependencies({ environment: { DATABASE_URL } })),
+    ).resolves.toBe(2);
+    expect(openedUrls).toEqual([]);
+    expect(logs[0]).toMatchObject({ event: 'jobs.config_invalid' });
+    expect(String(logs[0]?.fields['issues'])).toContain('GEMINI_API_KEY');
   });
 
   it('refuses to start without DATABASE_URL', async () => {
@@ -250,27 +244,10 @@ describe('jobs CLI', () => {
     });
   });
 
-  it('ingests the active sources and succeeds', async () => {
-    await runCli(['migrate'], dependencies());
-    await addFeedSource(FEED_URL);
-
-    await expect(runCli(['ingest'], dependencies())).resolves.toBe(0);
-
-    const { rows } = await pglite.query<{ count: number }>(
-      'SELECT count(*)::int AS count FROM items',
-    );
-    expect(rows[0]?.count).toBe(2);
-  });
-
-  it('fails the run when every source failed, so the scheduled job shows red', async () => {
-    await runCli(['migrate'], dependencies());
-    await addFeedSource('https://gone.example.com/feed.xml');
-
-    await expect(runCli(['ingest'], dependencies())).resolves.toBe(1);
-  });
-
   it('logs and fails when the database is not migrated', async () => {
-    await expect(runCli(['ingest'], dependencies())).resolves.toBe(1);
+    await expect(
+      runCli(['build-batch'], dependencies({ now: () => BATCH_BUILD_AT })),
+    ).resolves.toBe(1);
     expect(logs.at(-1)).toMatchObject({ level: 'error', event: 'jobs.failed' });
   });
 
@@ -282,29 +259,11 @@ describe('jobs CLI', () => {
       return rows[0] ?? { batches: 0, cards: 0 };
     }
 
-    /** After 06:00 UTC, the build time of the default 07:00 UTC refresh. */
-    const BUILD_AT = new Date('2026-12-04T06:10:00Z');
+    const BUILD_AT = BATCH_BUILD_AT;
 
-    async function addItem(n: number): Promise<void> {
-      await pglite.query(
-        `INSERT INTO items (id, user_id, source_id, dedupe_key, canonical_url, content_hash, kind,
-           url, title, fetched_at, raw_payload_format, raw_payload_body)
-         SELECT gen_random_uuid(), user_id, id, $1, $2, $3, 'article', $2, $1, $4, 'xml', '<item/>'
-         FROM sources LIMIT 1`,
-        [
-          `Post ${String(n)}`,
-          `https://blog.example.com/${String(n)}`,
-          String(n).padStart(64, '0'),
-          '2026-12-04T05:00:00Z',
-        ],
-      );
-    }
-
-    it('builds the due batch from unenriched items, and a rerun changes nothing', async () => {
+    it('builds the due batch from the library, and a rerun changes nothing', async () => {
       await runCli(['migrate'], dependencies());
-      await addFeedSource(FEED_URL);
-      await addItem(1);
-      await addItem(2);
+      await addFollowerOfPublishedContent();
       const atBuildTime = dependencies({ now: () => BUILD_AT });
 
       await expect(runCli(['build-batch'], atBuildTime)).resolves.toBe(0);
@@ -319,92 +278,11 @@ describe('jobs CLI', () => {
 
     it('fails the run when a user cannot be built, so the scheduled job shows red', async () => {
       await runCli(['migrate'], dependencies());
-      await addFeedSource(FEED_URL);
+      await addFollowerOfPublishedContent();
       await pglite.query("UPDATE users SET time_zone = 'Mars/Olympus_Mons'");
 
       await expect(runCli(['build-batch'], dependencies({ now: () => BUILD_AT }))).resolves.toBe(1);
       expect(logs.some((entry) => entry.event === 'batch.user_failed')).toBe(true);
-    });
-  });
-
-  describe('enrich', () => {
-    const enrichEnvironment = { DATABASE_URL, GEMINI_API_KEY, GEMINI_MODEL: 'gemini-3.8-flash' };
-
-    async function countRows(table: 'items' | 'item_enrichments'): Promise<number> {
-      const { rows } = await pglite.query<{ count: number }>(
-        `SELECT count(*)::int AS count FROM ${table}`,
-      );
-      return rows[0]?.count ?? 0;
-    }
-
-    it('refuses to start without GEMINI_API_KEY, naming it, without touching the database', async () => {
-      await expect(
-        runCli(['enrich'], dependencies({ environment: { DATABASE_URL } })),
-      ).resolves.toBe(2);
-      expect(openedUrls).toEqual([]);
-      expect(logs[0]).toMatchObject({ event: 'jobs.config_invalid' });
-      expect(String(logs[0]?.fields['issues'])).toContain('GEMINI_API_KEY');
-    });
-
-    it('enriches the ingested items with the configured model and succeeds', async () => {
-      const models: string[] = [];
-      await runCli(['migrate'], dependencies());
-      await addFeedSource(FEED_URL);
-      await runCli(['ingest'], dependencies());
-
-      await expect(
-        runCli(
-          ['enrich'],
-          dependencies({
-            environment: enrichEnvironment,
-            createSummarizer: (config) => {
-              models.push(config.geminiModel);
-              return fakeSummarizer([answer('A short summary.', ['queues'])], config.geminiModel);
-            },
-          }),
-        ),
-      ).resolves.toBe(0);
-
-      expect(models).toEqual(['gemini-3.8-flash']);
-      expect(await countRows('item_enrichments')).toBe(await countRows('items'));
-      expect(await countRows('item_enrichments')).toBeGreaterThan(0);
-    });
-
-    it('succeeds on a used-up quota, using the fallback', async () => {
-      await runCli(['migrate'], dependencies());
-      await addFeedSource(FEED_URL);
-      await runCli(['ingest'], dependencies());
-
-      await expect(
-        runCli(
-          ['enrich'],
-          dependencies({
-            environment: enrichEnvironment,
-            createSummarizer: () =>
-              fakeSummarizer([new SummarizerError('quota_exhausted', 'HTTP 429')]),
-          }),
-        ),
-      ).resolves.toBe(0);
-      expect(await countRows('item_enrichments')).toBe(await countRows('items'));
-    });
-
-    it('fails the run when the model refuses the request, so the scheduled job shows red', async () => {
-      await runCli(['migrate'], dependencies());
-      await addFeedSource(FEED_URL);
-      await runCli(['ingest'], dependencies());
-
-      await expect(
-        runCli(
-          ['enrich'],
-          dependencies({
-            environment: enrichEnvironment,
-            createSummarizer: () =>
-              fakeSummarizer([new SummarizerError('misconfigured', 'HTTP 400: API key not valid')]),
-          }),
-        ),
-      ).resolves.toBe(1);
-      expect(logs.at(-1)).toMatchObject({ level: 'error', event: 'jobs.failed' });
-      expect(JSON.stringify(logs)).not.toContain(GEMINI_API_KEY);
     });
   });
 });

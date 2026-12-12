@@ -10,9 +10,7 @@ import { parseArgs } from 'node:util';
 import {
   ConfigError,
   loadConfig,
-  loadEnrichmentConfig,
   loadGenerationConfig,
-  type EnrichmentConfig,
   type GenerationConfig,
 } from './config/config.js';
 import type { DraftWriter } from './content/draft-writer.js';
@@ -29,18 +27,12 @@ import { runContentImport } from './content/run-content-import.js';
 import { runBatchBuild } from './batches/run-batch-build.js';
 import { runSourceCollection } from './content/run-source-collection.js';
 import type { HttpClient } from './http/http-client.js';
-import { runEnrichment } from './enrichment/run-enrichment.js';
-import type { Summarizer } from './enrichment/summarizer.js';
-import type { Fetchers } from './ingestion/fetchers/fetcher.js';
-import { runIngestion } from './ingestion/run-ingestion.js';
 import type { Logger } from './observability/logger.js';
 
 /** What the jobs CLI can do: `node apps/jobs/dist/main.js <command>`. */
 export const COMMANDS = [
   'migrate',
   'migrate:down',
-  'ingest',
-  'enrich',
   'build-batch',
   'collect-sources',
   'generate-content',
@@ -61,11 +53,8 @@ export interface CliDependencies {
   readonly logger: Logger;
   /** Opens the database; production connects to Neon, tests to PGlite. */
   readonly openDatabase: (databaseUrl: string) => Kysely<Database>;
-  readonly createFetchers: () => Fetchers;
   /** The guarded HTTP client `collect-sources` reads reference pages with. */
   readonly createHttpClient: () => HttpClient;
-  /** Builds the summarizer for `enrich`; production talks to Gemini, tests use a fake. */
-  readonly createSummarizer: (config: EnrichmentConfig) => Summarizer;
   /** Builds the draft writer for `generate-content`; production talks to Gemini. */
   readonly createDraftWriter: (config: GenerationConfig) => DraftWriter;
   /** Aborted when the process is asked to stop (SIGTERM, SIGINT). */
@@ -137,7 +126,7 @@ async function runCommand(
   command: Command,
   db: Kysely<Database>,
   dependencies: CliDependencies,
-  { enrichment: enrichmentConfig, generation: generationConfig }: CommandConfig,
+  { generation: generationConfig }: CommandConfig,
   options: CommandOptions,
 ): Promise<ExitCode> {
   switch (command) {
@@ -147,33 +136,6 @@ async function runCommand(
     case 'migrate:down':
       logMigrationSteps(dependencies.logger, await migrateDown(db));
       return EXIT_CODES.success;
-    case 'ingest': {
-      const summary = await runIngestion({
-        db,
-        fetchers: dependencies.createFetchers(),
-        logger: dependencies.logger,
-        signal: dependencies.signal,
-      });
-      // Some broken feeds are normal and already recorded. Every source failing points
-      // at something bigger (the network, a bug), so the run is marked failed.
-      const everySourceFailed = summary.sourcesFailed > 0 && summary.sourcesSucceeded === 0;
-      return summary.cancelled || everySourceFailed ? EXIT_CODES.failure : EXIT_CODES.success;
-    }
-    case 'enrich': {
-      if (enrichmentConfig === null) {
-        // runCli loads it for `enrich` before opening the database; this guards a refactor.
-        throw new ConfigError(['GEMINI_API_KEY: not loaded']);
-      }
-      // A used-up quota or an unavailable model degrades the run but is not a failure;
-      // a refused request (bad key, unknown model) throws and fails it.
-      const summary = await runEnrichment({
-        db,
-        summarizer: dependencies.createSummarizer(enrichmentConfig),
-        logger: dependencies.logger,
-        signal: dependencies.signal,
-      });
-      return summary.cancelled ? EXIT_CODES.failure : EXIT_CODES.success;
-    }
     case 'build-batch': {
       // A user whose build failed gets another try next hour, but the run is marked
       // failed so the red run is noticed.
@@ -271,8 +233,6 @@ async function runCommand(
 
 interface CommandConfig {
   readonly databaseUrl: string;
-  /** Loaded for `enrich` only. */
-  readonly enrichment: EnrichmentConfig | null;
   /** Loaded for `generate-content` only. */
   readonly generation: GenerationConfig | null;
 }
@@ -295,14 +255,12 @@ function loadCommandConfig(
 ): CommandConfig {
   const issues: string[] = [];
   const jobs = collectIssues(issues, () => loadConfig(environment));
-  const enrichment =
-    command === 'enrich' ? collectIssues(issues, () => loadEnrichmentConfig(environment)) : null;
   const generation =
     command === 'generate-content'
       ? collectIssues(issues, () => loadGenerationConfig(environment))
       : null;
   if (issues.length > 0 || jobs === null) throw new ConfigError(issues);
-  return { databaseUrl: jobs.databaseUrl, enrichment, generation };
+  return { databaseUrl: jobs.databaseUrl, generation };
 }
 
 /**

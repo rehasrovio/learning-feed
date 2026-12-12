@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SummarizerError } from '../enrichment/summarizer.js';
+import { ModelError } from './model-error.js';
 import { backoffDelayMs, type BackoffPolicy } from '../http/backoff.js';
 
 /**
@@ -87,7 +87,7 @@ export interface ModelAnswer {
 
 /**
  * Gemini over the Interactions API. Shared by enrichment (summaries) and content
- * generation (drafts). Failures are `SummarizerError`s, whose kinds name model
+ * generation (drafts). Failures are `ModelError`s, whose kinds name model
  * failures in general: quota used up, unavailable, misconfigured, cancelled.
  */
 export interface GeminiClient {
@@ -185,7 +185,7 @@ function readAnswer(body: string): ModelAnswer {
 function sleepFor(delayMs: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {
-      reject(new SummarizerError('cancelled', 'Cancelled'));
+      reject(new ModelError('cancelled', 'Cancelled'));
       return;
     }
     const timer = setTimeout(resolve, delayMs);
@@ -193,7 +193,7 @@ function sleepFor(delayMs: number, signal: AbortSignal): Promise<void> {
       'abort',
       () => {
         clearTimeout(timer);
-        reject(new SummarizerError('cancelled', 'Cancelled while waiting'));
+        reject(new ModelError('cancelled', 'Cancelled while waiting'));
       },
       { once: true },
     );
@@ -203,7 +203,7 @@ function sleepFor(delayMs: number, signal: AbortSignal): Promise<void> {
 /** One failed attempt, and whether another may succeed. */
 class AttemptFailure {
   constructor(
-    readonly error: SummarizerError,
+    readonly error: ModelError,
     readonly retryable: boolean,
     readonly retryDelayMs?: number,
   ) {}
@@ -242,15 +242,15 @@ export function createGeminiClient(options: GeminiClientOptions): GeminiClient {
       const tooLong =
         details.retryDelayMs !== undefined && details.retryDelayMs > MAX_RETRY_DELAY_MS;
       return new AttemptFailure(
-        new SummarizerError('quota_exhausted', label),
+        new ModelError('quota_exhausted', label),
         !details.dailyQuota && !tooLong,
         details.retryDelayMs,
       );
     }
     if (status === HTTP_REQUEST_TIMEOUT || status >= HTTP_FIRST_SERVER_ERROR) {
-      return new AttemptFailure(new SummarizerError('unavailable', label), true);
+      return new AttemptFailure(new ModelError('unavailable', label), true);
     }
-    return new AttemptFailure(new SummarizerError('misconfigured', label), false);
+    return new AttemptFailure(new ModelError('misconfigured', label), false);
   }
 
   async function attemptOnce(
@@ -289,14 +289,11 @@ export function createGeminiClient(options: GeminiClientOptions): GeminiClient {
         ? readAnswer(body)
         : failureForStatus(response.status, readErrorDetails(body));
     } catch (error) {
-      if (signal.aborted) throw new SummarizerError('cancelled', 'Cancelled', { cause: error });
+      if (signal.aborted) throw new ModelError('cancelled', 'Cancelled', { cause: error });
       const message = timeout.aborted
         ? `No answer within ${String(timeoutMs)} ms`
         : `Network error: ${error instanceof Error ? error.message : String(error)}`;
-      return new AttemptFailure(
-        new SummarizerError('unavailable', message, { cause: error }),
-        true,
-      );
+      return new AttemptFailure(new ModelError('unavailable', message, { cause: error }), true);
     }
   }
 

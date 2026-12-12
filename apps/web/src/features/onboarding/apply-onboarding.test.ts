@@ -1,128 +1,50 @@
-import { PAGE_LIMIT_MAX } from '@learning-feed/shared';
-import { sourceFixtures, topicFixtures } from '@learning-feed/shared/fixtures';
-import { describe, expect, it, vi } from 'vitest';
-import type { FeedSource, StarterSource } from '../../data/feed-source.js';
+import { describe, expect, it } from 'vitest';
+import type { FeedSource } from '../../data/feed-source.js';
 import { createFixtureFeedSource } from '../../data/fixture-feed-source.js';
-import { NetworkError, RejectedRequestError } from '../../data/request-errors.js';
+import { NetworkError } from '../../data/request-errors.js';
 import { applyOnboarding } from './apply-onboarding.js';
 
 const signal = new AbortController().signal;
-/** A settings change that keeps the defaults' batch size; these tests are about topics and sources. */
-const NO_SETTINGS = { batchSize: 10 } as const;
-const newStarter: StarterSource = {
-  name: 'Julia Evans',
-  url: 'https://jvns.ca/atom.xml',
-  type: 'rss',
-};
-const followedStarter: StarterSource = {
-  name: sourceFixtures.engineeringBlog.name,
-  url: sourceFixtures.engineeringBlog.url,
-  type: 'rss',
-};
-
-async function topicNames(feedSource: FeedSource): Promise<string[]> {
-  const page = await feedSource.listTopics({ limit: PAGE_LIMIT_MAX }, signal);
-  return page.items.map((topic) => topic.name);
-}
 
 describe('applying the onboarding picks', () => {
-  it('creates picked suggestions, keeps existing topics, and returns every picked id', async () => {
+  it('follows the picked subjects and saves the batch size and time zone', async () => {
     const feedSource = createFixtureFeedSource();
-    const createTopic = vi.spyOn(feedSource, 'createTopic');
 
-    const { topicIds } = await applyOnboarding(
-      feedSource,
-      {
-        topics: [
-          { id: topicFixtures.systemsDesign.id, name: topicFixtures.systemsDesign.name },
-          { id: null, name: 'Databases' },
-          { id: null, name: 'Security' },
-        ],
-        sources: [],
-        settings: NO_SETTINGS,
-      },
-      signal,
-    );
+    await applyOnboarding(feedSource, {
+      subjects: ['science', 'psychology'],
+      settings: { batchSize: 20, timeZone: 'Asia/Kolkata' },
+    });
 
-    expect(createTopic).toHaveBeenCalledTimes(2);
-    expect(topicIds).toHaveLength(3);
-    expect(topicIds[0]).toBe(topicFixtures.systemsDesign.id);
-    expect(await topicNames(feedSource)).toEqual(expect.arrayContaining(['Databases', 'Security']));
+    expect((await feedSource.getSubjects(signal)).followed.toSorted()).toEqual([
+      'psychology',
+      'science',
+    ]);
+    expect(await feedSource.getSettings(signal)).toEqual({
+      batchSize: 20,
+      refreshMinuteOfDay: 420,
+      timeZone: 'Asia/Kolkata',
+    });
   });
 
-  it('looks up a topic created by an earlier, interrupted attempt instead of failing', async () => {
+  it('gives the same result when run again after an interrupted attempt', async () => {
     const feedSource = createFixtureFeedSource();
-    const earlier = await feedSource.createTopic({ name: 'Databases' });
+    const picked = { subjects: ['technology'], settings: { batchSize: 10 } } as const;
 
-    const { topicIds } = await applyOnboarding(
-      feedSource,
-      { topics: [{ id: null, name: 'databases' }], sources: [], settings: NO_SETTINGS },
-      signal,
-    );
+    await applyOnboarding(feedSource, picked);
+    await applyOnboarding(feedSource, picked);
 
-    expect(topicIds).toEqual([earlier.id]);
-  });
-
-  it('adds approved starter sources and counts one already followed as added', async () => {
-    const feedSource = createFixtureFeedSource();
-    const addSource = vi.spyOn(feedSource, 'addSource');
-
-    await applyOnboarding(
-      feedSource,
-      { topics: [], sources: [newStarter, followedStarter], settings: NO_SETTINGS },
-      signal,
-    );
-
-    expect(addSource).toHaveBeenCalledWith({ url: newStarter.url, name: newStarter.name });
-    const page = await feedSource.listSources({ limit: PAGE_LIMIT_MAX }, signal);
-    expect(page.items.map((source) => source.url)).toContain(newStarter.url);
-  });
-
-  it('names the starter the server refused, so the user can untick it', async () => {
-    const feedSource: FeedSource = {
-      ...createFixtureFeedSource(),
-      addSource: () =>
-        Promise.reject(new RejectedRequestError('No feed was found at this address.')),
-    };
-
-    await expect(
-      applyOnboarding(
-        feedSource,
-        { topics: [], sources: [newStarter], settings: NO_SETTINGS },
-        signal,
-      ),
-    ).rejects.toThrow('Could not add Julia Evans: No feed was found at this address.');
+    expect((await feedSource.getSubjects(signal)).followed).toEqual(['technology']);
   });
 
   it('passes a network failure on unchanged', async () => {
     const offline = new NetworkError('Could not reach the server.');
     const feedSource: FeedSource = {
       ...createFixtureFeedSource(),
-      createTopic: () => Promise.reject(offline),
+      updateSubjects: () => Promise.reject(offline),
     };
 
     await expect(
-      applyOnboarding(
-        feedSource,
-        { topics: [{ id: null, name: 'Rust' }], sources: [], settings: NO_SETTINGS },
-        signal,
-      ),
+      applyOnboarding(feedSource, { subjects: ['science'], settings: { batchSize: 10 } }),
     ).rejects.toBe(offline);
-  });
-
-  it('saves the batch size and time zone on the server', async () => {
-    const feedSource = createFixtureFeedSource();
-
-    await applyOnboarding(
-      feedSource,
-      { topics: [], sources: [], settings: { batchSize: 20, timeZone: 'Asia/Kolkata' } },
-      signal,
-    );
-
-    expect(await feedSource.getSettings(signal)).toEqual({
-      batchSize: 20,
-      refreshMinuteOfDay: 420,
-      timeZone: 'Asia/Kolkata',
-    });
   });
 });

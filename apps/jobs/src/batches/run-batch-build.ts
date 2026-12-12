@@ -1,13 +1,11 @@
 import { newId, type Database } from '@learning-feed/db';
-import { selectBatch, selectLibraryCards } from '@learning-feed/ranking';
+import { selectLibraryCards } from '@learning-feed/ranking';
 import type { Kysely } from 'kysely';
 import type { Logger } from '../observability/logger.js';
 import { batchDateToBuild } from './batch-schedule.js';
 import {
   hasBatch,
-  hasSources,
   listBatchUsers,
-  loadBatchCandidates,
   loadFollowedSubjects,
   loadLibraryCandidates,
   saveBatch,
@@ -31,9 +29,9 @@ export interface BatchBuildSummary {
   readonly built: number;
   /** Users whose due batch already existed (an earlier or overlapping run built it). */
   readonly alreadyBuilt: number;
-  /** Users with no source and no followed subject: nothing to build from; Today shows onboarding. */
-  readonly withoutSources: number;
-  /** Users with sources or subjects but nothing new to show; the next run tries again. */
+  /** Users who follow no subject: nothing to build from; Today points them to the subjects. */
+  readonly withoutSubjects: number;
+  /** Users with subjects but nothing new to show; the next run tries again. */
   readonly withoutCandidates: number;
   /** Users whose build failed (logged with the reason); the next run tries again. */
   readonly failed: number;
@@ -41,7 +39,7 @@ export interface BatchBuildSummary {
   readonly cancelled: boolean;
 }
 
-type UserOutcome = 'notDue' | 'built' | 'alreadyBuilt' | 'withoutSources' | 'withoutCandidates';
+type UserOutcome = 'notDue' | 'built' | 'alreadyBuilt' | 'withoutSubjects' | 'withoutCandidates';
 
 /** Builds one user's due batch if it does not exist yet. */
 async function buildForUser(
@@ -53,15 +51,11 @@ async function buildForUser(
   const batchDate = batchDateToBuild(now, user);
   if (batchDate === null) return 'notDue';
   if (await hasBatch(db, user.id, batchDate)) return 'alreadyBuilt';
-  const followsSources = await hasSources(db, user.id);
   const subjects = await loadFollowedSubjects(db, user.id);
-  if (!followsSources && subjects.length === 0) return 'withoutSources';
+  if (subjects.length === 0) return 'withoutSubjects';
 
-  const { topics, candidates, unusable } = followsSources
-    ? await loadBatchCandidates(db, user.id, now)
-    : { topics: [], candidates: [], unusable: [] };
   const libraryPool = await loadLibraryCandidates(db, user.id, subjects);
-  for (const row of [...unusable, ...libraryPool.unusable]) {
+  for (const row of libraryPool.unusable) {
     logger.log('warn', 'batch.candidate_unusable', {
       userId: user.id,
       itemId: row.itemId,
@@ -73,11 +67,10 @@ async function buildForUser(
     candidates: libraryPool.candidates,
     count: user.batchSize,
   });
-  const sources = selectBatch({ candidates, topics, size: user.batchSize, now });
-  const cards = composeBatch({ library, sources, size: user.batchSize, newItemId: () => newId() });
+  const cards = composeBatch({ library, size: user.batchSize, newItemId: () => newId() });
   if (cards.length === 0) {
     // An empty batch would be final for the day; leaving it unbuilt lets the next hourly
-    // run use items that ingestion fetches in the meantime.
+    // run use content published in the meantime.
     logger.log('info', 'batch.no_candidates', { userId: user.id, batchDate });
     return 'withoutCandidates';
   }
@@ -96,11 +89,8 @@ async function buildForUser(
     batchDate,
     size: user.batchSize,
     cards: cards.length,
-    libraryCards: cards.filter((card) => card.origin === 'library').length,
-    candidates: candidates.length,
-    libraryCandidates: libraryPool.candidates.length,
-    sources: new Set(candidates.map(({ source }) => source.id)).size,
-    enrichedCandidates: candidates.filter(({ tags }) => tags.length > 0).length,
+    candidates: libraryPool.candidates.length,
+    subjects: subjects.length,
   });
   return 'built';
 }
@@ -125,7 +115,7 @@ export async function runBatchBuild({
     notDue: 0,
     built: 0,
     alreadyBuilt: 0,
-    withoutSources: 0,
+    withoutSubjects: 0,
     withoutCandidates: 0,
     failed: 0,
   };

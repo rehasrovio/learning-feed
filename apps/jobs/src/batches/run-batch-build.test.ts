@@ -1,8 +1,7 @@
-import { newId, type Database } from '@learning-feed/db';
+import type { Database } from '@learning-feed/db';
 import {
   createTestDatabase,
-  insertTestItem,
-  insertTestSource,
+  insertTestPublishedContent,
   insertTestUser,
 } from '@learning-feed/db/testing';
 import type { Kysely } from 'kysely';
@@ -23,10 +22,6 @@ function capturingLogger() {
     },
   };
   return { logger, entries };
-}
-
-function hoursBefore(instant: Date, hours: number): Date {
-  return new Date(instant.getTime() - hours * HOUR_MS);
 }
 
 describe('daily batch build', () => {
@@ -53,11 +48,16 @@ describe('daily batch build', () => {
     });
   }
 
-  async function addItems(sourceId: string, count: number, owner = userId): Promise<string[]> {
+  /** Publishes `count` science cards and makes `owner` follow science. */
+  async function addContent(count: number, owner = userId): Promise<string[]> {
+    await db
+      .insertInto('user_subjects')
+      .values({ user_id: owner, subject: 'science' })
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
     const ids: string[] = [];
     for (let n = 0; n < count; n += 1) {
-      const fetchedAt = hoursBefore(BUILD_AT, n + 1);
-      ids.push((await insertTestItem(db, { userId: owner, sourceId, fetchedAt })).id);
+      ids.push((await insertTestPublishedContent(db, { subject: 'science' })).contentItemId);
     }
     return ids;
   }
@@ -81,8 +81,7 @@ describe('daily batch build', () => {
   }
 
   it('builds a batch of the user’s size for their day, each card with its reason', async () => {
-    const sourceId = (await insertTestSource(db, { userId, name: 'Systems Blog' })).id;
-    await addItems(sourceId, 12);
+    await addContent(12);
 
     const summary = await build();
 
@@ -93,9 +92,9 @@ describe('daily batch build', () => {
     const cards = await cardsOf(batch?.id ?? '');
     expect(cards.map((card) => card.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(cards[0]).toMatchObject({
-      kind: 'article',
-      reason_code: 'fresh_from_source',
-      reason_label: 'New from Systems Blog',
+      kind: 'concept',
+      reason_code: 'key_concept',
+      reason_label: 'New in Science',
       topic_id: null,
     });
     expect(log.entries.find((entry) => entry.event === 'batch.built')?.fields).toMatchObject({
@@ -108,8 +107,7 @@ describe('daily batch build', () => {
 
   it('uses the user’s batch size', async () => {
     await db.updateTable('users').set({ batch_size: 20 }).where('id', '=', userId).execute();
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await addItems(sourceId, 25);
+    await addContent(25);
 
     await build();
 
@@ -119,12 +117,11 @@ describe('daily batch build', () => {
   });
 
   it('rebuilding the same day changes nothing: the same batch, never a second one', async () => {
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await addItems(sourceId, 5);
+    await addContent(5);
     await build();
     const before = await batches();
     const cardsBefore = await cardsOf(before[0]?.id ?? '');
-    await addItems(sourceId, 5);
+    await addContent(5);
 
     const summary = await build(new Date(BUILD_AT.getTime() + HOUR_MS));
 
@@ -154,8 +151,7 @@ describe('daily batch build', () => {
   });
 
   it('builds nothing before the build time, two and a half hours before the refresh time', async () => {
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await addItems(sourceId, 3);
+    await addContent(3);
 
     const summary = await build(new Date('2026-12-04T04:29:00Z'));
 
@@ -170,18 +166,16 @@ describe('daily batch build', () => {
       .set({ time_zone: 'Asia/Kolkata', refresh_minute_of_day: 9 * 60 + 30 })
       .where('id', '=', userId)
       .execute();
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await addItems(sourceId, 3);
+    await addContent(3);
 
     expect(await build(new Date('2026-12-04T01:29:00Z'))).toMatchObject({ notDue: 1 });
     expect(await build(new Date('2026-12-04T01:30:00Z'))).toMatchObject({ built: 1 });
     expect((await batches()).map((batch) => batch.batch_date)).toEqual(['2026-12-04']);
   });
 
-  it('never shows an item twice: the next day draws only on items not shown before', async () => {
+  it('never serves a piece twice: the next day draws only on content not served before', async () => {
     await db.updateTable('users').set({ batch_size: 10 }).where('id', '=', userId).execute();
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await addItems(sourceId, 13);
+    await addContent(13);
     await build();
 
     await build(new Date(BUILD_AT.getTime() + 24 * HOUR_MS));
@@ -194,111 +188,39 @@ describe('daily batch build', () => {
     expect(shownTomorrow.filter((id) => shownToday.includes(id))).toEqual([]);
   });
 
-  it('ranks enriched items on their tags and shows the matching topic on the chip', async () => {
-    const topicId = (
-      await db
-        .insertInto('topics')
-        .values({ id: newId(), user_id: userId, name: 'Rust' })
-        .returning('id')
-        .executeTakeFirstOrThrow()
-    ).id;
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    const [plain, tagged] = await addItems(sourceId, 2);
-    await db
-      .insertInto('item_enrichments')
-      .values({
-        item_id: tagged ?? '',
-        user_id: userId,
-        summary: 'About Rust.',
-        tags: ['rust'],
-        method: 'extractive',
-        model: null,
-      })
-      .execute();
-
-    await build();
-
-    const cards = await cardsOf((await batches())[0]?.id ?? '');
-    expect(cards.map((card) => card.item_id)).toEqual([tagged, plain]);
-    expect(cards[0]).toMatchObject({
-      topic_id: topicId,
-      reason_code: 'topic_match',
-      reason_label: 'About Rust, one of your topics',
-    });
-  });
-
-  it('without enrichment, still builds and matches on the source’s own topics', async () => {
-    const topicId = (
-      await db
-        .insertInto('topics')
-        .values({ id: newId(), user_id: userId, name: 'Databases' })
-        .returning('id')
-        .executeTakeFirstOrThrow()
-    ).id;
-    const filed = (await insertTestSource(db, { userId })).id;
-    await db
-      .insertInto('source_topics')
-      .values({ user_id: userId, source_id: filed, topic_id: topicId })
-      .execute();
-    await addItems(filed, 1);
-
-    await build();
-
-    const cards = await cardsOf((await batches())[0]?.id ?? '');
-    expect(cards[0]?.topic_id).toBe(topicId);
-  });
-
-  it('leaves out muted sources and keeps any source to its fair share', async () => {
-    const loud = (await insertTestSource(db, { userId, weight: 5 })).id;
-    const quiet = (await insertTestSource(db, { userId, weight: 1 })).id;
-    const muted = (await insertTestSource(db, { userId, weight: 5, muted: true })).id;
-    await addItems(loud, 10);
-    await addItems(quiet, 10);
-    const mutedItems = await addItems(muted, 10);
-
-    await build();
-
-    const cards = await cardsOf((await batches())[0]?.id ?? '');
-    const items = await db
-      .selectFrom('items')
-      .select(['id', 'source_id'])
-      .where(
-        'id',
-        'in',
-        cards.map((card) => card.item_id),
-      )
-      .execute();
-    const perSource = (sourceId: string) =>
-      items.filter((item) => item.source_id === sourceId).length;
-    expect(cards).toHaveLength(10);
-    expect(cards.some((card) => mutedItems.includes(card.item_id))).toBe(false);
-    expect(perSource(loud)).toBe(5);
-    expect(perSource(quiet)).toBe(5);
-  });
-
-  it('builds nothing for a user without sources, or with nothing new to show', async () => {
+  it('builds nothing for a user without subjects, or with nothing new to show', async () => {
     const withNothingNew = (await insertTestUser(db)).id;
-    await insertTestSource(db, { userId: withNothingNew });
+    await db
+      .insertInto('user_subjects')
+      .values({ user_id: withNothingNew, subject: 'psychology' })
+      .execute();
 
     const summary = await build();
 
-    expect(summary).toMatchObject({ withoutSources: 1, withoutCandidates: 1, built: 0 });
+    expect(summary).toMatchObject({ withoutSubjects: 1, withoutCandidates: 1, built: 0 });
     expect(await db.selectFrom('daily_batches').select('id').execute()).toEqual([]);
   });
 
-  it('only uses the user’s own items', async () => {
+  it('serves each user only the subjects they follow', async () => {
     const otherUserId = (await insertTestUser(db)).id;
-    const othersSource = (await insertTestSource(db, { userId: otherUserId })).id;
-    const othersItems = await addItems(othersSource, 5, otherUserId);
-    const ownSource = (await insertTestSource(db, { userId })).id;
-    await addItems(ownSource, 2);
+    await db
+      .insertInto('user_subjects')
+      .values({ user_id: otherUserId, subject: 'psychology' })
+      .execute();
+    const othersContent = await insertTestPublishedContent(db, { subject: 'psychology' });
+    await addContent(2);
 
     await build();
 
-    const own = await cardsOf((await batches(userId))[0]?.id ?? '');
+    const own = await db
+      .selectFrom('items')
+      .select(['content_item_id', 'user_id'])
+      .where('user_id', '=', userId)
+      .execute();
     expect(own).toHaveLength(2);
-    expect(own.some((card) => othersItems.includes(card.item_id))).toBe(false);
-    expect(own.every((card) => card.user_id === userId)).toBe(true);
+    expect(own.some((item) => item.content_item_id === othersContent.contentItemId)).toBe(false);
+    const others = await cardsOf((await batches(otherUserId))[0]?.id ?? '');
+    expect(others.every((card) => card.user_id === otherUserId)).toBe(true);
   });
 
   it('logs one user’s failure and still builds for the others', async () => {
@@ -308,8 +230,7 @@ describe('daily batch build', () => {
       .set({ time_zone: 'Mars/Olympus_Mons' })
       .where('id', '=', broken)
       .execute();
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await addItems(sourceId, 2);
+    await addContent(2);
 
     const summary = await build();
 
@@ -324,8 +245,7 @@ describe('daily batch build', () => {
   });
 
   it('starts no user once shutdown is requested', async () => {
-    const sourceId = (await insertTestSource(db, { userId })).id;
-    await addItems(sourceId, 2);
+    await addContent(2);
     const shutdown = new AbortController();
     shutdown.abort();
 

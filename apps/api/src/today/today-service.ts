@@ -46,8 +46,8 @@ export interface TodayStore {
    * `undefined` when there is none.
    */
   findBatch(userId: string, batchDate: LocalDate): Promise<StoredTodayBatch | undefined>;
-  /** True when the user follows at least one source or subject (LF-45). */
-  hasSourcesOrSubjects(userId: string): Promise<boolean>;
+  /** True when the user follows at least one subject (library only since LF-54). */
+  followsSubjects(userId: string): Promise<boolean>;
 }
 
 export interface TodayServiceDependencies {
@@ -81,7 +81,7 @@ export function createTodayService({ store, now }: TodayServiceDependencies) {
 
       const stored = await store.findBatch(userId, batchDate);
       if (stored === undefined) {
-        const reason = (await store.hasSourcesOrSubjects(userId)) ? 'not_built_yet' : 'no_sources';
+        const reason = (await store.followsSubjects(userId)) ? 'not_built_yet' : 'no_sources';
         return { status: 'not_ready', batchDate, reason };
       }
       return {

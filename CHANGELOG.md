@@ -4,6 +4,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Removed
+
+- External sources (LF-54, [decision 0006](docs/decisions/0006-library-only.md)). The library is now the only source of cards.
+  - Gone: the `ingest` and `enrich` jobs and their workflows; `GET`/`POST`/`PATCH /v1/sources` and `/v1/topics`, with their shared request schemas and fixtures; the Sources tab; and source ranking in `libs/ranking`.
+  - The batch build serves only published library content in the followed subjects.
+  - Onboarding asks for subjects and the batch size. The Subjects tab holds the subject picker and the batch settings.
+  - `GET /v1/today` still reads source cards in batches built before this change. `no_sources` now means the user follows no subject.
+  - The source tables and their data are kept.
+
 ### Changed
 
 - Automatic approval (LF-53, [decision 0005](docs/decisions/0005-automatic-approval.md)): a draft that passes every blocking check is published as soon as it is saved, by Gemini or by `content:import`, with an `approved` review without an editor and audit events `content.auto_approved` and `content.published`. `npm run content:auto-approve` publishes the drafts that were waiting. The Studio's publish code moved to `publishDraft` in `libs/db`, shared with the jobs.

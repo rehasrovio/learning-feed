@@ -74,13 +74,12 @@ describe('today cache', () => {
     await expect(source.getToday(today, signal)).rejects.toBeInstanceOf(UnauthenticatedError);
   });
 
-  it('passes the topic calls through unchanged', async () => {
+  it('passes the subject calls through unchanged', async () => {
     const cache = createTodayCache(createMemoryStore());
     const source = withTodayCache(createFixtureFeedSource(), cache);
 
-    const created = await source.createTopic({ name: 'Rust' });
-    const listed = await source.listTopics({ limit: 100 }, signal);
+    await source.updateSubjects({ followed: ['science'] });
 
-    expect(listed.items.map((topic) => topic.id)).toContain(created.id);
+    expect((await source.getSubjects(signal)).followed).toEqual(['science']);
   });
 });

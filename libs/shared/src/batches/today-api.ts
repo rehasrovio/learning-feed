@@ -94,8 +94,10 @@ export const todayReadySchema = z
   });
 
 /**
- * Why there is no batch to show: the user has no sources yet (show onboarding), or the
- * daily build has not run yet for this day (show "come back soon").
+ * Why there is no batch to show:
+ * - `no_sources`: the user follows nothing to build from. Since LF-54 that means no
+ *   subject; the name is kept so installed apps still read it.
+ * - `not_built_yet`: the daily build has not run yet for this day (show "come back soon").
  */
 export const TODAY_NOT_READY_REASONS = ['no_sources', 'not_built_yet'] as const;
 

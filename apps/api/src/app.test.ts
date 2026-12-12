@@ -206,13 +206,13 @@ describe('the API mounted under /api (as on Vercel, sharing the web app origin)'
   });
 
   it('still requires a session for data routes', async () => {
-    const response = await mounted().request('/api/v1/topics');
+    const response = await mounted().request('/api/v1/subjects');
 
     expect(response.status).toBe(401);
   });
 
   it('answers data routes for the allowed user', async () => {
-    const response = await mounted().request('/api/v1/topics', {
+    const response = await mounted().request('/api/v1/subjects', {
       headers: { cookie: await ownerCookie() },
     });
 
@@ -243,17 +243,17 @@ describe('the API mounted under /api (as on Vercel, sharing the web app origin)'
   });
 
   it('keeps the default body limit on the other data routes', async () => {
-    const response = await mounted().request('/api/v1/topics', {
-      method: 'POST',
+    const response = await mounted().request('/api/v1/subjects', {
+      method: 'PUT',
       headers: { cookie: await ownerCookie(), 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'x'.repeat(REQUEST_BODY_MAX_BYTES * 2) }),
+      body: JSON.stringify({ subjects: ['x'.repeat(REQUEST_BODY_MAX_BYTES * 2)] }),
     });
 
     expect(response.status).toBe(413);
   });
 
   it('does not answer the routes outside the mount path', async () => {
-    const response = await mounted().request('/v1/topics', {
+    const response = await mounted().request('/v1/subjects', {
       headers: { cookie: await ownerCookie() },
     });
 
@@ -261,7 +261,7 @@ describe('the API mounted under /api (as on Vercel, sharing the web app origin)'
   });
 
   it('gives the 404 for a path outside the mount a request id, like every other error', async () => {
-    const response = await mounted().request('/v1/topics');
+    const response = await mounted().request('/v1/subjects');
 
     const body = (await response.json()) as { error: { requestId: string } };
     expect(body.error.requestId.length).toBeGreaterThan(0);

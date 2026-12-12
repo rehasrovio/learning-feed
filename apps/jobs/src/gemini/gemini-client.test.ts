@@ -1,15 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import { SummarizerError, type SummaryRequest } from '../summarizer.js';
 import {
-  createGeminiSummarizer,
+  createGeminiClient,
   GEMINI_API_REVISION,
   GEMINI_INTERACTIONS_URL,
-  type GeminiSummarizerOptions,
-} from './gemini-summarizer.js';
+  type GeminiClientOptions,
+  type GeminiRequest,
+} from './gemini-client.js';
+import { ModelError } from './model-error.js';
 
 /**
- * The adapter against recorded Gemini responses in `./fixtures`, served by a fake
+ * The client against recorded Gemini responses in `./fixtures`, served by a fake
  * `fetch`. No test reaches the network.
  */
 
@@ -18,11 +19,11 @@ const FIXTURES = new URL('./fixtures/', import.meta.url);
 const API_KEY = ['test', 'key', 'not', 'real'].join('-');
 const MODEL = 'gemini-3.8-flash';
 
-const request: SummaryRequest = {
-  title: 'What we learned running queues at scale',
-  kind: 'article',
-  text: 'Backpressure beat bigger queues. Here is how we bounded ours.',
-  preferredTags: ['distributed systems', 'databases'],
+const request: GeminiRequest = {
+  systemInstruction: 'Answer in JSON.',
+  input: 'Title: What we learned running queues at scale',
+  schema: { type: 'object' },
+  maxOutputTokens: 1_000,
 };
 
 type Reply = { readonly fixture: string; readonly status: number } | { readonly throws: Error };
@@ -47,9 +48,9 @@ function fakeServer(replies: readonly Reply[]): FakeServer {
   return { fetch: fakeFetch, calls };
 }
 
-function summarizerWith(server: FakeServer, overrides: Partial<GeminiSummarizerOptions> = {}) {
+function clientWith(server: FakeServer, overrides: Partial<GeminiClientOptions> = {}) {
   const waits: number[] = [];
-  const summarizer = createGeminiSummarizer({
+  const client = createGeminiClient({
     apiKey: API_KEY,
     model: MODEL,
     fetch: server.fetch,
@@ -61,40 +62,40 @@ function summarizerWith(server: FakeServer, overrides: Partial<GeminiSummarizerO
     random: () => 0.5,
     ...overrides,
   });
-  return { summarizer, waits };
+  return { client, waits };
 }
 
 const signal = new AbortController().signal;
 
-async function failureOf(promise: Promise<unknown>): Promise<SummarizerError> {
+async function failureOf(promise: Promise<unknown>): Promise<ModelError> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof SummarizerError) return error;
+    if (error instanceof ModelError) return error;
     throw error;
   }
-  throw new Error('Expected a SummarizerError');
+  throw new Error('Expected a ModelError');
 }
 
-describe('Gemini summarizer', () => {
+describe('Gemini client', () => {
   it('returns the text of a completed answer', async () => {
     const server = fakeServer([{ fixture: 'interaction-completed.json', status: 200 }]);
-    const { summarizer } = summarizerWith(server);
+    const { client } = clientWith(server);
 
-    const answer = await summarizer.summarize(request, signal);
+    const answer = await client.generate(request, signal);
 
     expect(answer.finish).toBe('completed');
     expect(JSON.parse(answer.text)).toMatchObject({
       tags: ['Queues', 'backpressure', 'distributed systems'],
     });
-    expect(summarizer.model).toBe(MODEL);
+    expect(client.model).toBe(MODEL);
   });
 
   it('sends the key only in a header and asks for JSON without storing anything', async () => {
     const server = fakeServer([{ fixture: 'interaction-completed.json', status: 200 }]);
-    const { summarizer } = summarizerWith(server);
+    const { client } = clientWith(server);
 
-    await summarizer.summarize(request, signal);
+    await client.generate(request, signal);
 
     const [call] = server.calls;
     expect(call?.url).toBe(GEMINI_INTERACTIONS_URL);
@@ -115,17 +116,18 @@ describe('Gemini summarizer', () => {
       store: false,
       response_format: { type: 'text', mime_type: 'application/json' },
     });
-    expect(body['input']).toContain('Title: What we learned running queues at scale');
-    expect(body['input']).toContain('Preferred tags: distributed systems, databases');
-    expect(body['input']).toContain('Backpressure beat bigger queues.');
+    expect(body).toMatchObject({
+      system_instruction: 'Answer in JSON.',
+      input: 'Title: What we learned running queues at scale',
+    });
   });
 
   it('asks for the low thinking level, which every Gemini 3 Flash model accepts', async () => {
     // gemini-3.8-flash answers HTTP 400 to thinking_level "minimal" (first live run, 2026-12-05).
     const server = fakeServer([{ fixture: 'interaction-completed.json', status: 200 }]);
-    const { summarizer } = summarizerWith(server);
+    const { client } = clientWith(server);
 
-    await summarizer.summarize(request, signal);
+    await client.generate(request, signal);
 
     const sentBody = server.calls[0]?.init?.body;
     const body = JSON.parse(typeof sentBody === 'string' ? sentBody : '{}') as Record<
@@ -137,9 +139,9 @@ describe('Gemini summarizer', () => {
 
   it('returns an empty answer, with its status, when the model wrote nothing', async () => {
     const server = fakeServer([{ fixture: 'interaction-incomplete.json', status: 200 }]);
-    const { summarizer } = summarizerWith(server);
+    const { client } = clientWith(server);
 
-    await expect(summarizer.summarize(request, signal)).resolves.toEqual({
+    await expect(client.generate(request, signal)).resolves.toEqual({
       text: '',
       finish: 'incomplete',
     });
@@ -150,9 +152,9 @@ describe('Gemini summarizer', () => {
       { fixture: 'error-429-per-minute.json', status: 429 },
       { fixture: 'interaction-completed.json', status: 200 },
     ]);
-    const { summarizer, waits } = summarizerWith(server);
+    const { client, waits } = clientWith(server);
 
-    await expect(summarizer.summarize(request, signal)).resolves.toMatchObject({
+    await expect(client.generate(request, signal)).resolves.toMatchObject({
       finish: 'completed',
     });
     expect(server.calls).toHaveLength(2);
@@ -161,9 +163,9 @@ describe('Gemini summarizer', () => {
 
   it('reports the quota as exhausted at once, without retrying, when the daily quota ran out', async () => {
     const server = fakeServer([{ fixture: 'error-429-per-day.json', status: 429 }]);
-    const { summarizer } = summarizerWith(server);
+    const { client } = clientWith(server);
 
-    const failure = await failureOf(summarizer.summarize(request, signal));
+    const failure = await failureOf(client.generate(request, signal));
 
     expect(failure.failure).toBe('quota_exhausted');
     expect(server.calls).toHaveLength(1);
@@ -172,11 +174,9 @@ describe('Gemini summarizer', () => {
   it('reports the quota as exhausted when per-minute 429s outlast every retry', async () => {
     const reply = { fixture: 'error-429-per-minute.json', status: 429 };
     const server = fakeServer([reply, reply, reply]);
-    const { summarizer } = summarizerWith(server);
+    const { client } = clientWith(server);
 
-    expect((await failureOf(summarizer.summarize(request, signal))).failure).toBe(
-      'quota_exhausted',
-    );
+    expect((await failureOf(client.generate(request, signal))).failure).toBe('quota_exhausted');
     expect(server.calls).toHaveLength(3);
   });
 
@@ -186,9 +186,9 @@ describe('Gemini summarizer', () => {
       { throws: new TypeError('fetch failed') },
       { fixture: 'error-503.json', status: 503 },
     ]);
-    const { summarizer, waits } = summarizerWith(server);
+    const { client, waits } = clientWith(server);
 
-    const failure = await failureOf(summarizer.summarize(request, signal));
+    const failure = await failureOf(client.generate(request, signal));
 
     expect(failure.failure).toBe('unavailable');
     expect(failure.message).toContain('overloaded');
@@ -204,12 +204,9 @@ describe('Gemini summarizer', () => {
           reject(new DOMException('aborted', 'AbortError'));
         });
       });
-    const { summarizer } = summarizerWith(
-      { fetch: hangs, calls: [] },
-      { timeoutMs: 5, maxAttempts: 1 },
-    );
+    const { client } = clientWith({ fetch: hangs, calls: [] }, { timeoutMs: 5, maxAttempts: 1 });
 
-    const failure = await failureOf(summarizer.summarize(request, signal));
+    const failure = await failureOf(client.generate(request, signal));
 
     expect(failure.failure).toBe('unavailable');
     expect(failure.message).toContain('No answer within 5 ms');
@@ -217,9 +214,9 @@ describe('Gemini summarizer', () => {
 
   it('treats a refused key as misconfigured, does not retry, and never echoes the key', async () => {
     const server = fakeServer([{ fixture: 'error-400-api-key.json', status: 400 }]);
-    const { summarizer } = summarizerWith(server);
+    const { client } = clientWith(server);
 
-    const failure = await failureOf(summarizer.summarize(request, signal));
+    const failure = await failureOf(client.generate(request, signal));
 
     expect(failure.failure).toBe('misconfigured');
     expect(failure.message).toContain('API key not valid');
@@ -231,9 +228,9 @@ describe('Gemini summarizer', () => {
     const controller = new AbortController();
     controller.abort();
     const hangs: typeof fetch = () => Promise.reject(new DOMException('aborted', 'AbortError'));
-    const { summarizer } = summarizerWith({ fetch: hangs, calls: [] });
+    const { client } = clientWith({ fetch: hangs, calls: [] });
 
-    expect((await failureOf(summarizer.summarize(request, controller.signal))).failure).toBe(
+    expect((await failureOf(client.generate(request, controller.signal))).failure).toBe(
       'cancelled',
     );
   });
@@ -242,14 +239,14 @@ describe('Gemini summarizer', () => {
     const reply = { fixture: 'interaction-completed.json', status: 200 };
     const server = fakeServer([reply, reply]);
     let clockMs = 0;
-    const { summarizer, waits } = summarizerWith(server, {
+    const { client, waits } = clientWith(server, {
       nowMs: () => clockMs,
       minIntervalMs: 6_000,
     });
 
-    await summarizer.summarize(request, signal);
+    await client.generate(request, signal);
     clockMs = 1_500;
-    await summarizer.summarize(request, signal);
+    await client.generate(request, signal);
 
     expect(waits).toEqual([4_500]);
   });
