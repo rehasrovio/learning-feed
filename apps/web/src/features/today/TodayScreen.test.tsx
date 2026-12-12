@@ -229,6 +229,7 @@ describe('Today: library cards (LF-45)', () => {
               subject: 'science',
               difficulty: 'beginner',
               readTimeMinutes: 2,
+              cover: null,
             },
             topic: null,
             summary: 'Explain why the Earth has seasons.',
@@ -249,6 +250,14 @@ describe('Today: library cards (LF-45)', () => {
     expect(within(card).queryByRole('link')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Read' })).toBeDefined();
+  });
+
+  it('shows the subject’s cover above a library card that has none of its own (LF-62)', async () => {
+    renderApp({ feedSource: answering(libraryReady) });
+    const card = await currentCard();
+
+    expect(within(card).getByText('Slow orbit')).toBeDefined();
+    expect(card.querySelector('.cover-art svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
   it('opens a library card in the reader with Enter, recording the open (LF-46)', async () => {

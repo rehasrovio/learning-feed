@@ -191,6 +191,18 @@
   letter-spacing: -0.01em;
 }
 
+/* Under a cover the title rises into place just after the art fades in (LF-62). */
+.today-card__title--rise {
+  animation: today-title-rise 280ms ease-out 120ms both;
+}
+
+@keyframes today-title-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 .today-card__title a {
   text-decoration: none;
 }

@@ -28,6 +28,8 @@ import { runBatchBuild } from './batches/run-batch-build.js';
 import { deleteOldRequestCounts } from './maintenance/request-counts.js';
 import { setAccountBlocked } from './users/block-user.js';
 import { runSourceCollection } from './content/run-source-collection.js';
+import { runCoverExport } from './covers/run-cover-export.js';
+import { runCoverImport } from './covers/run-cover-import.js';
 import type { HttpClient } from './http/http-client.js';
 import type { Logger } from './observability/logger.js';
 
@@ -43,6 +45,8 @@ export const COMMANDS = [
   'content-import',
   'content-backlog-import',
   'content-auto-approve',
+  'cover-export',
+  'cover-import',
   'user-block',
   'user-unblock',
 ] as const;
@@ -74,11 +78,11 @@ function isCommand(value: string | undefined): value is Command {
 /** Folder `content-export` writes to and `content-import` reads from, unless `--dir` says otherwise. */
 export const CONTENT_WORK_DIRECTORY = 'content-work';
 
-/** Options after the command; only `content-export` and `content-import` take any. */
+/** Options after the command, each taken only by the commands that use it. */
 interface CommandOptions {
-  /** `--dir <folder>`: the export folder. */
+  /** `--dir <folder>`: the export folder of the draft and cover files. */
   readonly directory: string;
-  /** `--limit <n>`: most items `content-export` writes. */
+  /** `--limit <n>`: most items `content-export` or `cover-export` writes. */
   readonly limit: number;
   /** `--file <path>`: the backlog file; required by `content-backlog-import` only. */
   readonly file: string | null;
@@ -106,11 +110,15 @@ function parseCommandOptions(command: Command, args: readonly string[]): Command
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
   }
-  const takesDirectory = command === 'content-export' || command === 'content-import';
+  const takesDirectory =
+    command === 'content-export' ||
+    command === 'content-import' ||
+    command === 'cover-export' ||
+    command === 'cover-import';
   if (values.dir !== undefined && !takesDirectory) {
     throw new UsageError(`${command} does not take --dir`);
   }
-  if (values.limit !== undefined && command !== 'content-export') {
+  if (values.limit !== undefined && command !== 'content-export' && command !== 'cover-export') {
     throw new UsageError(`${command} does not take --limit`);
   }
   if (values.file !== undefined && command !== 'content-backlog-import') {
@@ -236,6 +244,25 @@ async function runCommand(
         ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
       });
       return summary.cancelled || summary.unreadable > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
+    }
+    case 'cover-export': {
+      await runCoverExport({
+        db,
+        logger: dependencies.logger,
+        directory: options.directory,
+        limit: options.limit,
+      });
+      return EXIT_CODES.success;
+    }
+    case 'cover-import': {
+      // A file outside the cover contract marks the run failed, so it is fixed and rerun.
+      const summary = await runCoverImport({
+        db,
+        logger: dependencies.logger,
+        directory: options.directory,
+        ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
+      });
+      return summary.invalid > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
     }
     case 'content-backlog-import': {
       // Duplicates are expected on a rerun; an invalid item or file marks the run failed.

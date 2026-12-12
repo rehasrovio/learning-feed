@@ -8,6 +8,8 @@ import {
   formatReadTime,
   formatSubject,
 } from '../../platform/format.js';
+import { CoverArt } from '../covers/CoverArt.js';
+import { coverFor } from '../covers/subject-covers.js';
 import { intentFromGesture, type CardIntent } from './card-input.js';
 
 interface TodayCardViewProps {
@@ -67,8 +69,16 @@ export function TodayCardView({ card, now, onIntent, onOpenLink }: TodayCardView
       {card.kind === 'video' ? (
         <VideoThumbnail durationSeconds={card.item.durationSeconds} />
       ) : null}
+      {card.content === null ? null : (
+        <CoverArt cover={coverFor(card.content.cover, card.content.subject)} />
+      )}
 
-      <h2 className="today-card__title" id={titleId}>
+      <h2
+        className={
+          card.content === null ? 'today-card__title' : 'today-card__title today-card__title--rise'
+        }
+        id={titleId}
+      >
         {card.item.url === null ? (
           card.item.title
         ) : (

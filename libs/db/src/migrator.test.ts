@@ -43,7 +43,8 @@ const APPLICATION_TABLES = [...BATCH_SCHEMA_TABLES, ...CONTENT_LIBRARY_TABLES].s
 const LIBRARY_TABLES = [...APPLICATION_TABLES, 'user_subjects'].sort();
 
 /** Every table today: request counters came with open sign-in (LF-61). */
-const LATEST_TABLES = [...LIBRARY_TABLES, 'request_counts'].sort();
+const SIGN_IN_TABLES = [...LIBRARY_TABLES, 'request_counts'].sort();
+const LATEST_TABLES = [...SIGN_IN_TABLES, 'content_covers'].sort();
 
 /** What the first two migrations create, so reverting the third leaves exactly these. */
 const ENRICHMENT_SCHEMA_TABLES = BATCH_SCHEMA_TABLES.filter(
@@ -106,6 +107,7 @@ describe('migrations', () => {
       { migrationName: '20261212150000_interaction_done', direction: 'Up' },
       { migrationName: '20261212200000_interaction_unsave', direction: 'Up' },
       { migrationName: '20261213090000_open_sign_in', direction: 'Up' },
+      { migrationName: '20261213120000_content_covers', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(LATEST_TABLES);
   });
@@ -119,6 +121,11 @@ describe('migrations', () => {
 
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
+
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261213120000_content_covers', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(SIGN_IN_TABLES);
 
     expect(await userColumns(db)).toContain('blocked_at');
     expect(await migrateDown(db)).toEqual([

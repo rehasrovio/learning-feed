@@ -45,6 +45,18 @@ export interface UsersTable {
   blocked_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
+/**
+ * A library item's cover art (LF-62), JSON matching `coverSchema` from
+ * `@learning-feed/shared`. Shared library data: no `user_id` (decision 0004).
+ */
+export interface ContentCoversTable {
+  content_item_id: string;
+  cover: ColumnType<unknown, string, string>;
+  /** Who drew it, such as `claude-code/claude-opus-5-5`. */
+  writer: string;
+  updated_at: DefaultedTimestamp;
+}
+
 /** Requests per user per minute, for the API's rate limit (LF-61). */
 export interface RequestCountsTable {
   user_id: string;
@@ -454,6 +466,7 @@ export interface Database {
   generation_runs: GenerationRunsTable;
   audit_events: AuditEventsTable;
   request_counts: RequestCountsTable;
+  content_covers: ContentCoversTable;
   content_references: ContentReferencesTable;
   content_version_checks: ContentVersionChecksTable;
   user_subjects: UserSubjectsTable;

@@ -317,6 +317,7 @@ describe('GET /v1/today', () => {
           subject: 'science',
           difficulty: 'beginner',
           readTimeMinutes: expect.any(Number) as number,
+          cover: null,
         },
         topic: null,
         summary: 'Explain why the Earth has seasons.',

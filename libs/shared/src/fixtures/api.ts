@@ -23,7 +23,7 @@ import {
   sourceFixtures,
   topicFixtures,
 } from './domain.js';
-import { contentDetailFixtures } from './content.js';
+import { contentDetailFixtures, seasonsCoverFixture } from './content.js';
 
 /** Request and response bodies built from the domain fixtures, so they agree with each other. */
 
@@ -155,6 +155,7 @@ function libraryTodayCard(): TodayCard {
       subject: detail.subject,
       difficulty: detail.difficulty,
       readTimeMinutes: detail.readTimeMinutes,
+      cover: seasonsCoverFixture,
     },
     topic: null,
     summary: detail.learningObjective,

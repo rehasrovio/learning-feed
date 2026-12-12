@@ -12,6 +12,7 @@ import {
   type LessonBody,
   type SubjectSlug,
 } from '../content/content.js';
+import { coverSchema, type Cover } from '../content/cover.js';
 import type { ContentDetail, ContentSummary } from '../content/content-api.js';
 import { fixtureId } from './domain.js';
 
@@ -245,8 +246,53 @@ export const contentItemFixtures = perSubject((example) => ({
   lesson: item(lessonId(example.n), 'lesson', example),
 }));
 
+/**
+ * The science card's cover (LF-62): the Earth's tilted orbit around a warm Sun. Only that
+ * card has one, so the app's subject covers are exercised by the others.
+ */
+export const seasonsCoverFixture: Cover = coverSchema.parse({
+  motif: 'Tilted orbit',
+  background: 'sage',
+  shapes: [
+    {
+      shape: 'circle',
+      cx: 140,
+      cy: 120,
+      r: 92,
+      stroke: 'evergreen',
+      opacity: 0.6,
+      dash: [6, 8],
+      motion: { type: 'spin', seconds: 48 },
+    },
+    {
+      shape: 'circle',
+      cx: 140,
+      cy: 120,
+      r: 22,
+      fill: 'gold',
+      motion: { type: 'breathe', seconds: 6 },
+    },
+    { shape: 'circle', cx: 232, cy: 120, r: 9, fill: 'evergreen' },
+    { shape: 'line', x1: 226, y1: 106, x2: 238, y2: 134, stroke: 'ink', strokeWidth: 2 },
+    { shape: 'circle', cx: 48, cy: 120, r: 9, stroke: 'evergreen', fill: 'paper' },
+    {
+      shape: 'line',
+      x1: -20,
+      y1: 214,
+      x2: 300,
+      y2: 214,
+      stroke: 'mint',
+      motion: { type: 'drift', seconds: 14, distance: 8 },
+    },
+  ],
+});
+
 function cardVersion(example: SubjectExample): ContentVersion {
-  const document: ContentDocument = { type: 'card', title: example.cardTitle, body: example.card };
+  const document: ContentDocument = {
+    type: 'card',
+    title: example.cardTitle,
+    body: example.card,
+  };
   return version(
     fixtureId('contentVersion', 2 * example.n - 1),
     cardId(example.n),
