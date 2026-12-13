@@ -8,6 +8,10 @@
  * Switching to a new version reloads the page, so it happens only when nobody can lose
  * their place: while the app is in the background, or before the reader has touched
  * anything since the app appeared. Otherwise the ready version waits for the next of those.
+ *
+ * A switch tried while going to the background may never finish: iOS suspends a
+ * backgrounded home-screen app almost at once. So a try counts only for that appearance,
+ * and every resume switches to a version still waiting before anything else (LF-69).
  */
 
 /** How often an app left open on screen looks for a new version: hourly. */
@@ -26,6 +30,8 @@ export interface UpdatePage {
 export interface UpdateControls {
   check(): void;
   apply(): void;
+  /** Whether a new version is downloaded and waiting (`registration.waiting`). */
+  isWaiting(): boolean;
 }
 
 export interface UpdatePolicy {
@@ -55,7 +61,14 @@ export function startUpdatePolicy(page: UpdatePage, controls: UpdateControls): U
       applyIfSafe();
       return;
     }
+    // A fresh appearance: an earlier try may have been cut short in the background.
     touchedSinceShown = false;
+    applied = false;
+    if (ready || controls.isWaiting()) {
+      ready = true;
+      applyIfSafe();
+      return;
+    }
     controls.check();
   });
 
