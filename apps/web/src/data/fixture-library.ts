@@ -18,7 +18,7 @@ import type { LibraryPageRequest } from './feed-source.js';
  * The fixture build's Library (LF-20, LF-58, LF-68), in memory, following the server's
  * rules (the API's `library-store.ts`): the three saved fixture items, the library card of
  * the fixture day's batch (on Today, so never Unread), a card from an earlier batch nobody
- * got to (Unread until finished, saved or skipped), then whatever the actions sent from
+ * got to (Unread until finished or saved), then whatever the actions sent from
  * this tab change. Only library items are known, as on the server: Today's source cards
  * never appear.
  */
@@ -55,7 +55,6 @@ function freshCopy(itemId: string, detail: ContentDetail): LibraryItem {
 /** An item and what the filters need beyond it. */
 interface Entry {
   readonly item: LibraryItem;
-  readonly skipped: boolean;
   readonly doneAt: string | null;
 }
 
@@ -79,9 +78,8 @@ function rankOf({ item, doneAt }: Entry, state: LibraryPageRequest['state']): st
   }
 }
 
-function inFilter({ item, skipped }: Entry, state: LibraryPageRequest['state']): boolean {
-  const unread =
-    item.state !== 'done' && !item.saved && !skipped && EARLIER_BATCHES.includes(item.itemId);
+function inFilter({ item }: Entry, state: LibraryPageRequest['state']): boolean {
+  const unread = item.state !== 'done' && !item.saved && EARLIER_BATCHES.includes(item.itemId);
   switch (state) {
     case 'unread':
       return unread;
@@ -101,18 +99,15 @@ export function createFixtureLibrary(): FixtureLibrary {
   for (const item of Object.values(libraryItemFixtures)) {
     entries.set(item.itemId, {
       item,
-      skipped: false,
       doneAt: item.state === 'done' ? item.lastOpenedAt : null,
     });
   }
   entries.set(libraryItemFixtureId, {
     item: freshCopy(libraryItemFixtureId, contentDetailFixtures.science.card),
-    skipped: false,
     doneAt: null,
   });
   entries.set(earlierLibraryItemFixtureId, {
     item: freshCopy(earlierLibraryItemFixtureId, contentDetailFixtures.psychology.card),
-    skipped: false,
     doneAt: null,
   });
 
@@ -126,7 +121,6 @@ export function createFixtureLibrary(): FixtureLibrary {
         entries.set(action.itemId, {
           ...entry,
           item: { ...item, saved: true, savedAt: at },
-          skipped: false,
         });
         return;
       case 'unsave':
@@ -136,7 +130,6 @@ export function createFixtureLibrary(): FixtureLibrary {
         entries.set(action.itemId, {
           ...entry,
           item: { ...item, saved: false, savedAt: null },
-          skipped: true,
         });
         return;
       case 'open':

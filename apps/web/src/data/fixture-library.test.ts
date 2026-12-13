@@ -37,14 +37,16 @@ describe('the fixture Library', () => {
     );
   });
 
-  it('takes a saved or skipped card out of unread', async () => {
+  it('takes a saved card out of unread, but keeps a skipped one (LF-70)', async () => {
     const saving = createFixtureLibrary();
     saving.record([action(earlierLibraryItemFixtureId, 'save', '2026-12-05T09:01:00Z')]);
     const skipping = createFixtureLibrary();
     skipping.record([action(earlierLibraryItemFixtureId, 'skip', '2026-12-05T09:01:00Z')]);
 
     expect((await saving.getLibrary({ state: 'unread' }, signal)).items).toEqual([]);
-    expect((await skipping.getLibrary({ state: 'unread' }, signal)).items).toEqual([]);
+    expect(ids((await skipping.getLibrary({ state: 'unread' }, signal)).items)).toEqual([
+      earlierLibraryItemFixtureId,
+    ]);
   });
 
   it('follows the actions sent, as the server does', async () => {

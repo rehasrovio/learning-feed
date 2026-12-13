@@ -6,7 +6,8 @@ import {
   applyCommand,
   isFinished,
   loadProgress,
-  isRead,
+  recordDone,
+  standingOf,
   saveProgress,
   startProgress,
   summarise,
@@ -43,7 +44,7 @@ describe('startProgress', () => {
       cursor: 4,
       decisions: {},
       seenItemIds: [],
-      openedItemIds: [],
+      doneItemIds: [],
     };
 
     expect(startProgress(batchId, cards, stored).cursor).toBe(4);
@@ -55,7 +56,7 @@ describe('startProgress', () => {
       cursor: 4,
       decisions: {},
       seenItemIds: [],
-      openedItemIds: [],
+      doneItemIds: [],
     };
 
     expect(startProgress(batchId, undecided, stored).cursor).toBe(0);
@@ -147,7 +148,7 @@ describe('summarise', () => {
       cursor: 0,
       decisions: { [idOf(0)]: 'skip' },
       seenItemIds: [],
-      openedItemIds: [],
+      doneItemIds: [],
     };
 
     expect(summarise(progress, cards).saved).toBe(0);
@@ -169,29 +170,44 @@ describe('the batch stays readable all day (LF-68)', () => {
     expect(again.decisions).toEqual(decided.decisions);
   });
 
-  it('marks a card read once it is opened here, or when the server says it was', () => {
-    const [first, second] = undecided.map((card) => ({ ...card, opened: false }));
-    if (first === undefined || second === undefined) throw new Error('fixture too short');
+  it('says where each card stands: Done first, then Saved, else Not done (LF-70)', () => {
+    const [first, second, third, fourth] = undecided;
+    if (!first || !second || !third || !fourth) throw new Error('fixture too short');
     const start = startProgress(batchId, undecided, null);
 
-    expect(isRead(start, first)).toBe(false);
-    const opened = applyCommand(start, undecided, { type: 'opened', itemId: first.item.id });
-    expect(isRead(opened, first)).toBe(true);
-    expect(applyCommand(opened, undecided, { type: 'opened', itemId: first.item.id })).toBe(opened);
-    expect(opened.cursor).toBe(start.cursor);
-    expect(isRead(start, { ...second, opened: true })).toBe(true);
+    expect(standingOf(start, first)).toBe('not_done');
+    expect(standingOf(start, { ...first, opened: true })).toBe('not_done');
+    expect(standingOf(start, { ...second, decision: 'save' })).toBe('saved');
+    expect(standingOf(start, { ...third, decision: 'skip' })).toBe('not_done');
+    expect(standingOf(start, { ...fourth, decision: 'save', done: true })).toBe('done');
+  });
+
+  it('shows a card finished in the reader as Done at once, for the same batch only', () => {
+    const store = createMemoryStore();
+    const [first] = undecided;
+    if (!first) throw new Error('fixture too short');
+    saveProgress(store, startProgress(batchId, undecided, null));
+
+    recordDone(store, batchFixtures.fullTen.id, first.item.id);
+    expect(loadProgress(store)?.doneItemIds).toEqual([]);
+
+    recordDone(store, batchId, first.item.id);
+    recordDone(store, batchId, first.item.id);
+    const stored = loadProgress(store);
+    expect(stored?.doneItemIds).toEqual([first.item.id]);
+    expect(stored === null ? null : standingOf(stored, first)).toBe('done');
   });
 });
 
 describe('stored progress', () => {
-  it('reads progress stored before LF-68, which has no opened list', () => {
+  it('reads progress stored before LF-70, which has no done list', () => {
     const store = createMemoryStore();
     store.write(
       'lf.today-progress.v1',
       JSON.stringify({ batchId, cursor: 1, decisions: {}, seenItemIds: [] }),
     );
 
-    expect(loadProgress(store)?.openedItemIds).toEqual([]);
+    expect(loadProgress(store)?.doneItemIds).toEqual([]);
   });
 
   it('survives a restart', () => {

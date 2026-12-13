@@ -138,7 +138,7 @@ describe('GET /v1/library', () => {
     expect(titles(await library('?state=unread'))).toEqual(['Old']);
   });
 
-  it('keeps opened but unfinished cards in unread; finished, saved and skipped ones leave', async () => {
+  it('keeps opened and skipped cards in unread; finished and saved ones leave (LF-70)', async () => {
     const [opened, finished, saved, skipped, untouched] = [
       await card('Opened'),
       await card('Finished'),
@@ -156,6 +156,7 @@ describe('GET /v1/library', () => {
 
     expect((await library('?state=unread')).items).toMatchObject([
       { title: 'Opened', state: 'read', lastOpenedAt: openedAt },
+      { title: 'Skipped', state: 'unread' },
       { title: 'Untouched', state: 'unread' },
     ]);
   });

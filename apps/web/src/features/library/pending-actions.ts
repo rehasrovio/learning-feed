@@ -44,8 +44,6 @@ export function withPendingActions(
 /** An item after the queued actions on it, and what the filters need to know. */
 export interface Pending {
   readonly item: LibraryItem;
-  /** Its latest decision on the device is a skip, which keeps it out of Unread. */
-  readonly skipped: boolean;
   /** When the latest queued action on it happened; empty when there is none. */
   readonly lastActionAt: string;
 }
@@ -54,38 +52,36 @@ export interface Pending {
 export function applyPending(item: LibraryItem, pending: readonly InteractionInput[]): Pending {
   return pending
     .filter((action) => action.itemId === item.itemId)
-    .reduce<Pending>(applyAction, { item, skipped: false, lastActionAt: '' });
+    .reduce<Pending>(applyAction, { item, lastActionAt: '' });
 }
 
-function applyAction({ item, skipped }: Pending, action: InteractionInput): Pending {
+function applyAction({ item }: Pending, action: InteractionInput): Pending {
   const at = action.occurredAt;
   switch (action.type) {
     case 'save':
-      return { item: { ...item, saved: true, savedAt: at }, skipped: false, lastActionAt: at };
+      return { item: { ...item, saved: true, savedAt: at }, lastActionAt: at };
     case 'unsave':
-      return { item: { ...item, saved: false, savedAt: null }, skipped, lastActionAt: at };
     case 'skip':
-      return { item: { ...item, saved: false, savedAt: null }, skipped: true, lastActionAt: at };
+      return { item: { ...item, saved: false, savedAt: null }, lastActionAt: at };
     case 'open':
       return {
         item: { ...item, lastOpenedAt: at, state: item.state === 'done' ? 'done' : 'read' },
-        skipped,
         lastActionAt: at,
       };
     case 'done':
-      return { item: { ...item, state: 'done' }, skipped, lastActionAt: at };
+      return { item: { ...item, state: 'done' }, lastActionAt: at };
     case 'more_like_this':
-      return { item, skipped, lastActionAt: at };
+      return { item, lastActionAt: at };
   }
 }
 
 /**
- * Whether an item belongs under `filter`. Unread is not finished, not saved and not
- * skipped, opened or not (LF-68). Only an item the server listed as unread can stay
- * there: the device cannot tell which cards came in an earlier batch.
+ * Whether an item belongs under `filter`. Unread is anything not finished and not saved,
+ * opened or skipped or not (LF-68, LF-70). Only an item the server listed as unread can
+ * stay there: the device cannot tell which cards came in an earlier batch.
  */
-function belongs({ item, skipped }: Pending, filter: LibraryFilter, listed: boolean): boolean {
-  const unread = item.state !== 'done' && !item.saved && !skipped && listed;
+function belongs({ item }: Pending, filter: LibraryFilter, listed: boolean): boolean {
+  const unread = item.state !== 'done' && !item.saved && listed;
   switch (filter) {
     case 'unread':
       return unread;

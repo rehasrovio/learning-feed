@@ -417,15 +417,18 @@ describe('Today: the end of the batch', () => {
     expect(position()).toMatch(/^1 of /);
   });
 
-  it('shows Unread on a card until it is opened, then Read (LF-68)', async () => {
-    vi.spyOn(window, 'open').mockReturnValue(null);
+  it('shows where each card stands: Not done, Saved; a skipped card is still Not done (LF-70)', async () => {
     renderApp();
-    const card = await currentCard();
-    expect(within(card).getByText('Unread')).toBeDefined();
+    expect(within(await currentCard()).getByText('Not done')).toBeDefined();
 
-    press('Enter');
+    press('s');
+    press('k');
+    expect(within(await currentCard()).getByText('Saved')).toBeDefined();
 
-    expect(within(await currentCard()).getByText('Read')).toBeDefined();
+    press('j');
+    press('x');
+    press('k');
+    expect(within(await currentCard()).getByText('Not done')).toBeDefined();
   });
 
   it('keeps the optional reflection on the device', async () => {

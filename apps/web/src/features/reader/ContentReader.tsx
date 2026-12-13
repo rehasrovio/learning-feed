@@ -5,6 +5,7 @@ import { useContentQuery } from '../../data/queries.js';
 import { RejectedRequestError } from '../../data/request-errors.js';
 import { formatReadTime, formatSubject } from '../../platform/format.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
+import { recordDone } from '../today/today-progress.js';
 import { CardBodyView } from './CardBodyView.js';
 import { LessonBodyView } from './LessonBodyView.js';
 import type { ReaderTarget } from './reader-target.js';
@@ -99,7 +100,7 @@ interface LoadedContentProps {
 }
 
 function LoadedContent({ detail, from, onOpen, onFinished }: LoadedContentProps) {
-  const { outbox } = useServices();
+  const { outbox, store } = useServices();
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = `reader-title-${detail.id}`;
 
@@ -111,6 +112,8 @@ function LoadedContent({ detail, from, onOpen, onFinished }: LoadedContentProps)
   function finish() {
     if (from !== null) {
       outbox.enqueue({ itemId: from.itemId, batchId: from.batchId, type: 'done' });
+      // Today's card shows Done at once (LF-70).
+      if (from.batchId !== null) recordDone(store, from.batchId, from.itemId);
     }
     onFinished();
   }
