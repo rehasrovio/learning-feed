@@ -174,6 +174,19 @@ describe('jobs CLI', () => {
         fields: expect.objectContaining({ reviewed: 0, approvalRate: null }) as unknown,
       }),
     );
+    // LF-74: one coverage line per subject, against the launch gate.
+    expect(logs.filter((entry) => entry.event === 'content.coverage.subject')).toHaveLength(4);
+    expect(logs).toContainEqual(
+      expect.objectContaining({
+        event: 'content.coverage.subject',
+        fields: expect.objectContaining({
+          subject: 'science',
+          publishedCards: 0,
+          meetsGate: false,
+          daysAt10Minutes: 0,
+        }) as unknown,
+      }),
+    );
   });
 
   describe('content-export and content-import', () => {
