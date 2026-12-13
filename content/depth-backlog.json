@@ -1,0 +1,3289 @@
+{
+  "format": "learning-feed/backlog@1",
+  "items": [
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What a CPU actually does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Central_processing_unit"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The availability heuristic",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Availability_heuristic"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Inertia",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Inertia"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Price elasticity of demand",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Price_elasticity_of_demand"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "How RAM differs from storage",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Random-access_memory"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Loss aversion",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Loss_aversion"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Why everything falls at the same rate",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Free_fall"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Diminishing returns",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Diminishing_returns"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What an operating system does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Operating_system"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The framing effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Framing_effect_(psychology)"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Why energy is never lost",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Conservation_of_energy"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Externalities",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Externality"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "Why computers count in binary",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Binary_number"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Hindsight bias",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Hindsight_bias"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Friction",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Friction"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Public goods",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Public_good"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What a compiler does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Compiler"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The halo effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Halo_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "What temperature measures",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Temperature"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "The tragedy of the commons",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Tragedy_of_the_commons"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "Interpreted versus compiled code",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Interpreter_(computing)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Survivorship bias",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Survivorship_bias"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "How heat moves",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Heat_transfer"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Monopoly",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Monopoly"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What a GPU is good at",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Graphics_processing_unit"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The fundamental attribution error",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Fundamental_attribution_error"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "What an electric current is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Electric_current"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Oligopoly",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Oligopoly"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "Moore's law and its slowdown",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Moore's_law"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Optimism bias",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Optimism_bias"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "How magnets work",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Magnetism"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Perfect competition",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Perfect_competition"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What a file system does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/File_system"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Status quo bias",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Status_quo_bias"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "The electromagnetic spectrum",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Electromagnetic_spectrum"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Market failure",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Market_failure"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "What virtual memory is",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Virtual_memory"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The planning fallacy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Planning_fallacy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "What sound is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Sound"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Price discrimination",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Price_discrimination"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What happens when you open a web page",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/World_Wide_Web",
+        "https://en.wikipedia.org/wiki/HTTP",
+        "https://en.wikipedia.org/wiki/Domain_Name_System"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "How memory works: encoding, storage and retrieval",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Memory",
+        "https://en.wikipedia.org/wiki/Working_memory",
+        "https://en.wikipedia.org/wiki/Long-term_memory"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How evolution works, from genes to species",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Evolution",
+        "https://en.wikipedia.org/wiki/Speciation"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "How money is created and managed",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Money_creation",
+        "https://en.wikipedia.org/wiki/Central_bank"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "How a computer boots",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Booting"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The endowment effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Endowment_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "The Doppler effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Doppler_effect"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Incentives",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Incentive"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "How a transistor switches",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Transistor"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Negativity bias",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Negativity_bias"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Why light bends: refraction",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Refraction"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Moral hazard",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Moral_hazard"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "What an algorithm is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Algorithm"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Base rate neglect",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Base_rate_fallacy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "How rainbows form",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rainbow"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Adverse selection",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Adverse_selection"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "Recursion: a function that calls itself",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Recursion_(computer_science)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The gambler's fallacy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Gambler's_fallacy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "The speed of light",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Speed_of_light"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "The market for lemons",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/The_Market_for_Lemons"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "Binary search",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Binary_search"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The representativeness heuristic",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Representativeness_heuristic"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Time dilation",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Time_dilation"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "The prisoner's dilemma",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Prisoner's_dilemma"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "Why there are many sorting algorithms",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Sorting_algorithm"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Self-serving bias",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Self-serving_bias"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Gravity as curved spacetime",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/General_relativity"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Nash equilibrium",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Nash_equilibrium"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "What a hash table is",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Hash_table"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The IKEA effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/IKEA_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Quantum superposition",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Quantum_superposition"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Network effects",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Network_effect"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "Trees as a data structure",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Tree_(abstract_data_type)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The decoy effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Decoy_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "The uncertainty principle",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Uncertainty_principle"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Price ceilings and shortages",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Price_ceiling"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Algorithms",
+      "concept": "Finding the shortest path",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Shortest_path_problem"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Choice overload",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Overchoice"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "Pressure",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Pressure"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "The minimum wage debate",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Minimum_wage"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "What a race condition is",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Race_condition"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The bandwagon effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Bandwagon_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "What an atom is made of",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Atom"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Consumer and producer surplus",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Economic_surplus"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "How encryption keeps secrets",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Encryption",
+        "https://en.wikipedia.org/wiki/Public-key_cryptography",
+        "https://en.wikipedia.org/wiki/Symmetric-key_algorithm"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Thinking",
+      "concept": "How we decide under uncertainty",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Prospect_theory",
+        "https://en.wikipedia.org/wiki/Heuristic_(psychology)"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "How the universe began and changed",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Big_Bang",
+        "https://en.wikipedia.org/wiki/Chronology_of_the_universe"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "How recessions start and end",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Recession",
+        "https://en.wikipedia.org/wiki/Business_cycle"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Threads and concurrency",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Thread_(computing)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The spotlight effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Spotlight_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Half-life",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Half-life"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Transaction costs",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Transaction_cost"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "What open source means",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Open-source_software"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "The mere-exposure effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mere-exposure_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Nuclear fission",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Nuclear_fission"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Division of labour",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Division_of_labour"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "What a software bug really is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Software_bug"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Biases",
+      "concept": "Cognitive dissonance",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Cognitive_dissonance"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Nuclear fusion",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Nuclear_fusion"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "Absolute advantage",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Absolute_advantage"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Unit testing",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Unit_testing"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "Working memory and its limits",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Working_memory"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Why ice floats",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Properties_of_water"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Trade",
+      "concept": "Tariffs",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Tariff"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Technical debt",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Technical_debt"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "The forgetting curve",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Forgetting_curve"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "The pattern of the periodic table",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Periodic_table"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Trade",
+      "concept": "Exchange rates",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Exchange_rate"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Agile software development",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Agile_software_development"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "Chunking",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Chunking_(psychology)"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Chemical bonds",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Chemical_bond"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Trade",
+      "concept": "Trade deficits",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Balance_of_trade"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Continuous integration",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Continuous_integration"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "False memories",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/False_memory"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Catalysts",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Catalysis"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Trade",
+      "concept": "Purchasing power parity",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Purchasing_power_parity"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Functional programming",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Functional_programming"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "The serial-position effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Serial-position_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Why iron rusts",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rust"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Trade",
+      "concept": "Globalization",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Globalization"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Object-oriented programming",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Object-oriented_programming"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Memory",
+      "concept": "How sleep consolidates memories",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Memory_consolidation"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Why salt melts ice",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Freezing-point_depression"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "What a recession is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Recession"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "What a regular expression is",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Regular_expression"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Deliberate practice",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Practice_(learning_method)"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Combustion",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Combustion"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Kinds of unemployment",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Unemployment"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "How machine learning models learn",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Machine_learning",
+        "https://en.wikipedia.org/wiki/Gradient_descent"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "How other people shape what we do",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Conformity",
+        "https://en.wikipedia.org/wiki/Social_influence"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "How electricity is made and delivered",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Electricity",
+        "https://en.wikipedia.org/wiki/Electric_generator",
+        "https://en.wikipedia.org/wiki/Electrical_grid"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "How stock markets work",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Stock_market",
+        "https://en.wikipedia.org/wiki/Stock_exchange"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Software",
+      "concept": "Unicode: one code for every character",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Unicode"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "The generation effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Generation_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Isotopes",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Isotope"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Fiscal policy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Fiscal_policy"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What an IP address is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/IP_address"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Levels of processing: deep beats shallow",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Levels_of_processing_model"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Polymers",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Polymer"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Quantitative easing",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Quantitative_easing"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What TCP guarantees",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Transmission_Control_Protocol"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Flow",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Flow_(psychology)"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "Radiocarbon dating",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Radiocarbon_dating"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "How banks create money",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Money_creation"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What a router does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Router_(computing)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Metacognition: thinking about thinking",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Metacognition"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "States of matter",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/State_of_matter"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Fractional-reserve banking",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Fractional-reserve_banking"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What HTTP is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/HTTP"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "The Zeigarnik effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Zeigarnik_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "The cell",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Cell_(biology)"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Deflation",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Deflation"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What a web browser does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Web_browser"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Classical conditioning",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Classical_conditioning"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Mitochondria",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mitochondria"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Hyperinflation",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Hyperinflation"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "Cookies and what they remember",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/HTTP_cookie"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Operant conditioning",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Operant_conditioning"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How genes become proteins",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Gene_expression"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Government debt",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Government_debt"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What a content delivery network does",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Content_delivery_network"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "Learning by watching others",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Observational_learning"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Mutations",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mutation"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "The business cycle",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Business_cycle"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "Bandwidth versus latency",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Bandwidth_(computing)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Fight or flight",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Fight-or-flight_response"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "What a virus is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Virus"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Stagflation",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Stagflation"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "Wi-Fi in plain terms",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Wi-Fi"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "The hedonic treadmill",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Hedonic_treadmill"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Antibiotic resistance",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Antimicrobial_resistance"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "The Phillips curve",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Phillips_curve"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "How search engines rank pages",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Search_engine",
+        "https://en.wikipedia.org/wiki/PageRank"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Learning",
+      "concept": "How learning happens, from conditioning to imitation",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Classical_conditioning",
+        "https://en.wikipedia.org/wiki/Operant_conditioning",
+        "https://en.wikipedia.org/wiki/Social_learning_theory"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How the immune system fights infection",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Immune_system",
+        "https://en.wikipedia.org/wiki/Adaptive_immune_system"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Trade",
+      "concept": "How international trade works",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/International_trade",
+        "https://en.wikipedia.org/wiki/Comparative_advantage"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "How email gets delivered",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Simple_Mail_Transfer_Protocol"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Emotional intelligence",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Emotional_intelligence"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "The human microbiome",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Human_microbiome"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Productivity",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Productivity"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "What a URL is made of",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/URL"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Learned helplessness",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Learned_helplessness"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How the heart pumps",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Heart"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "The Gini coefficient",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Gini_coefficient"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "Network address translation: many devices, one address",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Network_address_translation"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Psychological resilience",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Psychological_resilience"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How neurons signal",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Neuron"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "What money is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Money"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "Why IPv4 addresses ran out",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/IPv4_address_exhaustion"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Mindfulness",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mindfulness"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Hormones",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Hormone"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "Creative destruction",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Creative_destruction"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Networking",
+      "concept": "The web is not the internet",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/World_Wide_Web"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Self-efficacy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Self-efficacy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Why we sleep",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Sleep"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "What a bond is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Bond_(finance)"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "What a firewall does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Firewall_(computing)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Locus of control",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Locus_of_control"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "The circadian rhythm",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Circadian_rhythm"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "The yield curve",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Yield_curve"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "What a VPN does and does not do",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Virtual_private_network"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Gratitude",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Gratitude"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Enzymes",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Enzyme"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "What owning a share means",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Stock"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Phishing",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Phishing"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Burnout",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Occupational_burnout"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Stem cells",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Stem_cell"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Index funds",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Index_fund"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Two-factor authentication",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Multi-factor_authentication"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Impostor syndrome",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Impostor_syndrome"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "CRISPR gene editing",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/CRISPR_gene_editing"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Risk and return",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Risk%E2%80%93return_spectrum"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Symmetric encryption",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Symmetric-key_algorithm"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "The core idea of cognitive behavioural therapy",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Cognitive_behavioral_therapy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Food webs",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Food_web"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "The time value of money",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Time_value_of_money"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "How an operating system shares one computer",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Operating_system",
+        "https://en.wikipedia.org/wiki/Scheduling_(computing)"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "How emotions work",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Emotion",
+        "https://en.wikipedia.org/wiki/Appraisal_theory"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Physics",
+      "concept": "How quantum mechanics differs from everyday physics",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Quantum_mechanics",
+        "https://en.wikipedia.org/wiki/Wave%E2%80%93particle_duality"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "How companies report their finances",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Financial_statement",
+        "https://en.wikipedia.org/wiki/Balance_sheet",
+        "https://en.wikipedia.org/wiki/Income_statement"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Digital signatures",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Digital_signature"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Emotion",
+      "concept": "Rumination",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rumination_(psychology)"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Symbiosis",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Symbiosis"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Net present value",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Net_present_value"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "What a certificate authority vouches for",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Certificate_authority"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Relationships",
+      "concept": "Attachment theory",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Attachment_theory"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How new species form",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Speciation"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "The efficient-market hypothesis",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Efficient-market_hypothesis"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Ransomware",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Ransomware"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Conformity: the Asch experiments",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Asch_conformity_experiments"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Common descent",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Common_descent"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Market bubbles",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Economic_bubble"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "SQL injection",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/SQL_injection"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Obedience: the Milgram experiment",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Milgram_experiment"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Mass extinctions",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Extinction_event"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Liquidity",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Market_liquidity"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Zero-day vulnerabilities",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Zero-day_vulnerability"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Social proof",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Social_proof"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How the immune system remembers",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Immunological_memory"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Leverage",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Leverage_(finance)"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Social engineering",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Social_engineering_(security)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Reciprocity",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Reciprocity_(social_psychology)"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "What antibodies do",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Antibody"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Dividends",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Dividend"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "End-to-end encryption",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/End-to-end_encryption"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Groupthink",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Groupthink"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Homeostasis",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Homeostasis"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Finance",
+      "concept": "Short selling",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Short_(finance)"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "What a password manager does",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Password_manager"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Social loafing",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Social_loafing"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Metabolism",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Metabolism"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "Credit scores",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Credit_score"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Security",
+      "concept": "Denial-of-service attacks",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Denial-of-service_attack"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "The bystander effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Bystander_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Epigenetics",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Epigenetics"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "How a mortgage works",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mortgage"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Machine learning in one idea",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Machine_learning"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "The foot-in-the-door technique",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Foot-in-the-door_technique"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "Convergent evolution",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Convergent_evolution"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "Dollar-cost averaging",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Dollar-cost_averaging"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "How databases stay consistent",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/ACID",
+        "https://en.wikipedia.org/wiki/Database_transaction"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Attention",
+      "concept": "How attention works",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Attention",
+        "https://en.wikipedia.org/wiki/Inattentional_blindness"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "How Earth's climate changed over its history",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Paleoclimatology",
+        "https://en.wikipedia.org/wiki/Ice_age"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "How markets fail and what governments do about it",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Market_failure",
+        "https://en.wikipedia.org/wiki/Externality",
+        "https://en.wikipedia.org/wiki/Public_good"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "What a neural network is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Neural_network_(machine_learning)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Two routes to persuasion",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Elaboration_likelihood_model"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "The water cycle",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Water_cycle"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "How insurance pools risk",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Insurance"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Supervised learning",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Supervised_learning"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Stereotype threat",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Stereotype_threat"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "How earthquakes happen",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Earthquake"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "The rule of 72",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rule_of_72"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Overfitting",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Overfitting"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Dunbar's number",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Dunbar's_number"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "How volcanoes erupt",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Volcano"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "How credit card interest adds up",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Credit_card_interest"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Transformers: the design behind chatbots",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Transformer_(deep_learning)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "The Pygmalion effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Pygmalion_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "Weather versus climate",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Weather"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Personal finance",
+      "concept": "How pensions work",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Pension"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Why AI models hallucinate",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Hallucination_(artificial_intelligence)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Social identity theory",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Social_identity_theory"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "Ocean currents",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Ocean_current"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Behavioural economics",
+      "concept": "Behavioural economics",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Behavioral_economics"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Reinforcement learning",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Reinforcement_learning"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "In-group favouritism",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/In-group_favoritism"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "The ozone layer",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Ozone_layer"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Behavioural economics",
+      "concept": "Mental accounting",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mental_accounting"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Computer vision",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Computer_vision"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Empathy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Empathy"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "The rock cycle",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rock_cycle"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Profit margin",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Profit_margin"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "Embeddings: meaning as numbers",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Word_embedding"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Social",
+      "concept": "Theory of mind",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Theory_of_mind"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "How fossils form",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Fossil"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Revenue versus profit",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Revenue"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "The Turing test",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Turing_test"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Maslow's hierarchy of needs",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Maslow's_hierarchy_of_needs"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "The carbon cycle",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Carbon_cycle"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Cash flow",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Cash_flow"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "What a relational database is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Relational_database"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Self-determination theory",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Self-determination_theory"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "El Niño",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/El_Ni%C3%B1o%E2%80%93Southern_Oscillation"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Reading a balance sheet",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Balance_sheet"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "AI",
+      "concept": "How large language models generate text",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Large_language_model",
+        "https://en.wikipedia.org/wiki/Transformer_(deep_learning)"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Personality",
+      "concept": "How personality is described and measured",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Big_Five_personality_traits",
+        "https://en.wikipedia.org/wiki/Personality_psychology"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Biology",
+      "concept": "How the brain works",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Brain",
+        "https://en.wikipedia.org/wiki/Neuron"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Markets",
+      "concept": "How game theory explains strategy",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Game_theory",
+        "https://en.wikipedia.org/wiki/Prisoner's_dilemma"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "SQL in one idea",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/SQL"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "The marshmallow test",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Stanford_marshmallow_experiment"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "Ice ages",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Ice_age"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Reading an income statement",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Income_statement"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "ACID: what a transaction promises",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/ACID"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Ego depletion and its replication trouble",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Ego_depletion"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Earth science",
+      "concept": "The Coriolis effect",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Coriolis_force"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "The break-even point",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Break-even_point"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "Lossless versus lossy compression",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Data_compression"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Setting goals that work",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Goal_setting"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "Why there are tides",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Tide"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Fixed and variable costs",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Variable_cost"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "What a checksum catches",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Checksum"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Implementation intentions: if-then plans",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Implementation_intention"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "The phases of the Moon",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Lunar_phase"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Customer lifetime value",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Customer_lifetime_value"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "Backups and the 3-2-1 rule",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Backup"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Motivation",
+      "concept": "Why the future feels cheap: hyperbolic discounting",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Hyperbolic_discounting"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "Eclipses",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Eclipse"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Competitive advantage",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Competitive_advantage"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Infrastructure",
+      "concept": "What cloud computing is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Cloud_computing"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Behaviour",
+      "concept": "Nudges",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Nudge_theory"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "The life of a star",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Stellar_evolution"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Disruptive innovation",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Disruptive_innovation"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Infrastructure",
+      "concept": "Virtual machines",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Virtual_machine"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Behaviour",
+      "concept": "The brain's reward system",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Reward_system"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "Black holes",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Black_hole"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "The Pareto principle",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Pareto_principle"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Infrastructure",
+      "concept": "Containers",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Containerization_(computing)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Behaviour",
+      "concept": "Habituation",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Habituation"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "The Big Bang",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Big_Bang"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Supply chains",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Supply_chain"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Infrastructure",
+      "concept": "Load balancing",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Load_balancing_(computing)"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Perception",
+      "concept": "Inattentional blindness: the invisible gorilla",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Inattentional_blindness"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "The expanding universe",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Expansion_of_the_universe"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Just-in-time manufacturing",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Lean_manufacturing"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Infrastructure",
+      "concept": "What a data center is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Data_center"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Perception",
+      "concept": "Change blindness",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Change_blindness"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "Exoplanets",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Exoplanet"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "What a brand is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Brand"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Infrastructure",
+      "concept": "How the cloud works",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Cloud_computing",
+        "https://en.wikipedia.org/wiki/Virtualization"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Brain",
+      "concept": "How sleep shapes the mind",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Sleep_and_memory",
+        "https://en.wikipedia.org/wiki/Sleep_deprivation"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Chemistry",
+      "concept": "How chemical reactions happen",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Chemical_reaction",
+        "https://en.wikipedia.org/wiki/Activation_energy"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Macroeconomics",
+      "concept": "How inflation is measured and controlled",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Consumer_price_index",
+        "https://en.wikipedia.org/wiki/Inflation_targeting"
+      ]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Infrastructure",
+      "concept": "Rate limiting",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rate_limiting"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Perception",
+      "concept": "What optical illusions reveal",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Optical_illusion"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "What a light-year measures",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Light-year"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Freemium",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Freemium"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Devices",
+      "concept": "How a touchscreen works",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Touchscreen"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Perception",
+      "concept": "The placebo effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Placebo"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "Auroras",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Aurora"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Venture capital",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Venture_capital"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Devices",
+      "concept": "How GPS finds your position",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Global_Positioning_System"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Perception",
+      "concept": "The Stroop effect",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Stroop_effect"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Astronomy",
+      "concept": "Dark matter",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Dark_matter"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "The lean startup",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Lean_startup"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Devices",
+      "concept": "What a QR code stores",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/QR_code"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Perception",
+      "concept": "Priming",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Priming_(psychology)"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "The scientific method",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Scientific_method"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "The principal–agent problem",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Principal%E2%80%93agent_problem"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Devices",
+      "concept": "How flash memory keeps data",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Flash_memory"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Personality",
+      "concept": "What IQ measures",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Intelligence_quotient"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "Falsifiability",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Falsifiability"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Corporate governance",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Corporate_governance"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Devices",
+      "concept": "How lithium-ion batteries work",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Lithium-ion_battery"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Personality",
+      "concept": "The Big Five personality traits",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Big_Five_personality_traits"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "Correlation is not causation",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Correlation_does_not_imply_causation"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Mergers and acquisitions",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Mergers_and_acquisitions"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Devices",
+      "concept": "Bluetooth",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Bluetooth"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Personality",
+      "concept": "Introversion and extraversion",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Extraversion_and_introversion"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "Randomized controlled trials",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Randomized_controlled_trial"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Goodhart's law",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Goodhart's_law"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Devices",
+      "concept": "Near-field communication: tap to pay",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Near-field_communication"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Brain",
+      "concept": "Neuroplasticity",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Neuroplasticity"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "Peer review",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Peer_review"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Parkinson's law",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Parkinson's_Law"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "Blockchain in one idea",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Blockchain"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Brain",
+      "concept": "What REM sleep is",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Rapid_eye_movement_sleep"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "Statistical significance",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Statistical_significance"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "The gig economy",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Gig_worker"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Data",
+      "concept": "Big data",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Big_data"]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Research",
+      "concept": "The replication crisis",
+      "type": "card",
+      "difficulty": "intermediate",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Replication_crisis"]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "Occam's razor",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Occam's_razor"]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "Subscription business models",
+      "type": "card",
+      "difficulty": "beginner",
+      "referenceUrls": ["https://en.wikipedia.org/wiki/Subscription_business_model"]
+    },
+    {
+      "subject": "technology",
+      "subtopic": "Computing",
+      "concept": "How computers represent numbers and text",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Binary_number",
+        "https://en.wikipedia.org/wiki/Floating-point_arithmetic",
+        "https://en.wikipedia.org/wiki/Unicode"
+      ]
+    },
+    {
+      "subject": "psychology",
+      "subtopic": "Research",
+      "concept": "Why many psychology findings failed to replicate",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Replication_crisis",
+        "https://en.wikipedia.org/wiki/Data_dredging"
+      ]
+    },
+    {
+      "subject": "science",
+      "subtopic": "Method",
+      "concept": "How science decides what is true",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Scientific_method",
+        "https://en.wikipedia.org/wiki/Reproducibility"
+      ]
+    },
+    {
+      "subject": "business-economics",
+      "subtopic": "Business",
+      "concept": "How startups grow",
+      "type": "lesson",
+      "difficulty": "intermediate",
+      "referenceUrls": [
+        "https://en.wikipedia.org/wiki/Startup_company",
+        "https://en.wikipedia.org/wiki/Venture_capital"
+      ]
+    }
+  ]
+}
