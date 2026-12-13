@@ -1,4 +1,10 @@
-import { contentDetailSchema, todayResponseSchema } from '@learning-feed/shared';
+import {
+  contentDetailSchema,
+  todayResponseSchema,
+  type InteractionInput,
+  type TodayCard,
+  type TodayResponse,
+} from '@learning-feed/shared';
 import { contentDetailFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
 import type { FeedSource } from './feed-source.js';
 import { createFixtureLibrary, type FixtureLibrary } from './fixture-library.js';
@@ -26,7 +32,8 @@ export function createFixtureFeedSource(
     ...createFixtureSubjects(),
     getToday: (_date, signal) => {
       signal.throwIfAborted();
-      return Promise.resolve(todayResponseSchema.parse(todayResponseFixtures.ready));
+      const today = todayResponseSchema.parse(todayResponseFixtures.ready);
+      return Promise.resolve(withSentActions(today, library.recorded()));
     },
     getContent: (id, signal) => {
       signal.throwIfAborted();
@@ -39,4 +46,26 @@ export function createFixtureFeedSource(
       return Promise.resolve(contentDetailSchema.parse(detail));
     },
   };
+}
+
+/**
+ * The fixture day's batch as the server would answer it after the actions sent: the latest
+ * save, skip or unsave on each card from anywhere, and whether it was opened or finished
+ * (LF-71). Without it, asking Today again after a send would forget what was just done.
+ */
+function withSentActions(today: TodayResponse, sent: readonly InteractionInput[]): TodayResponse {
+  if (today.status !== 'ready') return today;
+  return { ...today, cards: today.cards.map((card) => afterActions(card, sent)) };
+}
+
+function afterActions(card: TodayCard, sent: readonly InteractionInput[]): TodayCard {
+  let { decision, opened, done } = card;
+  for (const action of sent) {
+    if (action.itemId !== card.item.id) continue;
+    if (action.type === 'save' || action.type === 'skip') decision = action.type;
+    if (action.type === 'unsave') decision = null;
+    if (action.type === 'open') opened = true;
+    if (action.type === 'done') done = true;
+  }
+  return { ...card, decision, opened, done };
 }

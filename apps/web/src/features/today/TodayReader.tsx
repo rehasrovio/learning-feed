@@ -1,5 +1,7 @@
 import type { InteractionType, TodayCard } from '@learning-feed/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useState } from 'react';
+import { refreshTodayAfterSend, setTodayDecision } from '../../data/queries.js';
 import { useServices } from '../../app/services.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import { DoneScreen } from '../done/DoneScreen.js';
@@ -45,7 +47,9 @@ interface Notice {
  * outbox before the screen moves on, so nothing depends on the network.
  */
 export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReaderProps) {
-  const { store, outbox, clock } = useServices();
+  const { store, outbox, outboxSync, clock } = useServices();
+  const queryClient = useQueryClient();
+  const pending = outbox.pending();
   const { cards } = batch;
   const [progress, setProgress] = useState(() =>
     startProgress(batch.id, cards, loadProgress(store)),
@@ -72,6 +76,10 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
 
   function record(card: TodayCard, type: InteractionType): void {
     outbox.enqueue({ itemId: card.item.id, batchId: batch.id, type });
+    if (type === 'save' || type === 'skip' || type === 'unsave') {
+      setTodayDecision(queryClient, card.item.id, type === 'unsave' ? null : type);
+    }
+    refreshTodayAfterSend(queryClient, outbox, outboxSync);
   }
 
   /** A library card opens in the reader; a source card opens its link in a new tab. */
@@ -166,7 +174,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
     return (
       <DoneScreen
         batchId={batch.id}
-        summary={summarise(progress, cards)}
+        summary={summarise(progress, cards, pending)}
         onBackToCards={backToCards}
         onReviewSaved={onReviewSaved}
         onClose={() => {
@@ -220,7 +228,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         <TodayCardView
           key={current.item.id}
           card={current}
-          standing={standingOf(progress, current)}
+          standing={standingOf(progress, current, pending)}
           now={clock.now()}
           onIntent={act}
           onOpenLink={() => {

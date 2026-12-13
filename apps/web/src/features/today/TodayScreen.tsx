@@ -1,7 +1,8 @@
 import type { TodayResponse } from '@learning-feed/shared';
-import type { ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, type ReactNode } from 'react';
 import { useServices } from '../../app/services.js';
-import { useTodayQuery } from '../../data/queries.js';
+import { refreshTodayAfterSend, useTodayQuery } from '../../data/queries.js';
 import { toLocalDate } from '../../platform/clock.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import type { ReaderTarget } from '../reader/reader-target.js';
@@ -19,8 +20,15 @@ interface TodayScreenProps {
  * reader. There is no refresh gesture and no "load more"; Retry appears only on error.
  */
 export function TodayScreen({ onReviewSaved, onOpenContent }: TodayScreenProps) {
-  const { clock } = useServices();
+  const { clock, outbox, outboxSync } = useServices();
+  const queryClient = useQueryClient();
   const query = useTodayQuery(toLocalDate(clock.now()));
+
+  // Back from the Library or the reader, ask again once their actions have been sent, so a
+  // save removed there no longer shows here (LF-71).
+  useEffect(() => {
+    refreshTodayAfterSend(queryClient, outbox, outboxSync);
+  }, [outbox, outboxSync, queryClient]);
 
   if (query.data === undefined) {
     return (

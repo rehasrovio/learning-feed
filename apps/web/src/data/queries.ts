@@ -1,5 +1,17 @@
-import type { FollowedSubjects, LocalDate, UpdateSettingsRequest } from '@learning-feed/shared';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  FollowedSubjects,
+  LocalDate,
+  TodayCard,
+  TodayResponse,
+  UpdateSettingsRequest,
+} from '@learning-feed/shared';
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useServices } from '../app/services.js';
 import type { LibraryFilter } from './feed-source.js';
 
@@ -26,6 +38,41 @@ export const queryKeys = {
  * decisions made on another device) without asking the server at all.
  */
 const DEVICE_COPY_UPDATED_AT_MS = 0;
+
+/**
+ * Sets a card's decision in every cached copy of today's batch, so Today shows a save or
+ * a skip at once and keeps showing it after the action is sent, until the server's next
+ * answer confirms it (LF-71).
+ */
+export function setTodayDecision(
+  queryClient: QueryClient,
+  itemId: string,
+  decision: TodayCard['decision'],
+): void {
+  queryClient.setQueriesData<TodayResponse>({ queryKey: ['today'] }, (today) =>
+    today?.status !== 'ready'
+      ? today
+      : {
+          ...today,
+          cards: today.cards.map((card) =>
+            card.item.id === itemId ? { ...card, decision } : card,
+          ),
+        },
+  );
+}
+
+/**
+ * Asks the server for today's batch again once the queued actions have been sent. Does
+ * nothing when nothing is queued: the answer on screen already includes everything.
+ */
+export function refreshTodayAfterSend(
+  queryClient: QueryClient,
+  outbox: { pending(): readonly unknown[] },
+  outboxSync: { idle(): Promise<void> },
+): void {
+  if (outbox.pending().length === 0) return;
+  void outboxSync.idle().then(() => queryClient.invalidateQueries({ queryKey: ['today'] }));
+}
 
 /** How long an opened piece of content counts as fresh: one hour. */
 const CONTENT_STALE_TIME_MS = 60 * 60 * 1000;

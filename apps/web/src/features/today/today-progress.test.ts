@@ -1,9 +1,10 @@
-import type { TodayCard } from '@learning-feed/shared';
+import type { InteractionInput, TodayCard } from '@learning-feed/shared';
 import { batchFixtures, todayResponseFixtures } from '@learning-feed/shared/fixtures';
 import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '../../platform/storage.js';
 import {
   applyCommand,
+  decisionFor,
   isFinished,
   loadProgress,
   recordDone,
@@ -18,6 +19,17 @@ const batchId = batchFixtures.today.id;
 /** Five cards; the first is saved and the second skipped on the server. */
 const cards = todayResponseFixtures.ready.cards;
 const undecided: TodayCard[] = cards.map((card) => ({ ...card, decision: null }));
+
+/** An action waiting in the outbox. */
+function queued(itemId: string, type: InteractionInput['type']): InteractionInput {
+  return {
+    id: '00000000-0000-4000-8000-000000000001',
+    itemId,
+    batchId,
+    type,
+    occurredAt: '2026-12-04T08:00:00Z',
+  };
+}
 
 function idOf(index: number): string {
   const card = cards[index];
@@ -42,7 +54,6 @@ describe('startProgress', () => {
     const stored: TodayProgress = {
       batchId,
       cursor: 4,
-      decisions: {},
       seenItemIds: [],
       doneItemIds: [],
     };
@@ -54,7 +65,6 @@ describe('startProgress', () => {
     const stored: TodayProgress = {
       batchId: batchFixtures.fullTen.id,
       cursor: 4,
-      decisions: {},
       seenItemIds: [],
       doneItemIds: [],
     };
@@ -80,11 +90,10 @@ describe('applyCommand', () => {
     expect(applyCommand(start, undecided, { type: 'previous' }).cursor).toBe(0);
   });
 
-  it('records a decision on the current card and moves on', () => {
+  it('moves on after a decision, keeping no copy of it on the device (LF-71)', () => {
     const saved = applyCommand(start, undecided, { type: 'decide', decision: 'save' });
 
-    expect(saved.decisions).toEqual({ [idOf(0)]: 'save' });
-    expect(saved.cursor).toBe(1);
+    expect(saved).toEqual({ ...start, cursor: 1, seenItemIds: [idOf(0)] });
   });
 
   it('finishes after the last card, and nothing moves past the end', () => {
@@ -105,7 +114,6 @@ describe('applyCommand', () => {
     const saved = applyCommand(start, undecided, { type: 'decide', decision: 'save' });
     const undone = applyCommand(saved, undecided, { type: 'undo_save', itemId: idOf(0) });
 
-    expect(undone.decisions).toEqual({});
     expect(undone.cursor).toBe(0);
   });
 
@@ -121,37 +129,64 @@ describe('applyCommand', () => {
     expect(isFinished(undone, undecided)).toBe(false);
   });
 
-  it('leaves progress alone when undoing a card that was not saved here', () => {
+  it('leaves progress alone when undoing a card that is not in the batch', () => {
     const skipped = applyCommand(start, undecided, { type: 'decide', decision: 'skip' });
 
-    expect(applyCommand(skipped, undecided, { type: 'undo_save', itemId: idOf(0) })).toBe(skipped);
+    expect(
+      applyCommand(skipped, undecided, {
+        type: 'undo_save',
+        itemId: '00000000-0000-4000-8000-0000000000ff',
+      }),
+    ).toBe(skipped);
   });
 });
 
 describe('summarise', () => {
-  it("counts cards read and saved, including the server's earlier decisions", () => {
+  it("counts cards read and saved: the server's decisions and the actions not sent yet", () => {
     let progress = startProgress(batchId, cards, null);
     progress = applyCommand(progress, cards, { type: 'decide', decision: 'save' });
     progress = applyCommand(progress, cards, { type: 'next' });
 
     // Card 1 saved and card 2 skipped on the server; card 3 saved here; card 4 read.
-    expect(summarise(progress, cards)).toEqual({
+    expect(summarise(progress, cards, [queued(idOf(2), 'save')])).toEqual({
       read: 4,
       saved: 2,
       savedTitles: [cards[0]?.item.title, cards[2]?.item.title],
     });
   });
 
-  it('lets a decision made here replace the server one', () => {
-    const progress: TodayProgress = {
-      batchId,
-      cursor: 0,
-      decisions: { [idOf(0)]: 'skip' },
-      seenItemIds: [],
-      doneItemIds: [],
-    };
+  it('lets an action not sent yet replace the server decision', () => {
+    const progress = startProgress(batchId, cards, null);
 
-    expect(summarise(progress, cards).saved).toBe(0);
+    expect(summarise(progress, cards, [queued(idOf(0), 'skip')]).saved).toBe(0);
+  });
+});
+
+describe('decisionFor (LF-71)', () => {
+  const [card] = undecided;
+  if (card === undefined) throw new Error('fixture too short');
+
+  it("is the server's decision when nothing waits to be sent", () => {
+    expect(decisionFor({ ...card, decision: 'save' }, [])).toBe('save');
+    expect(decisionFor(card, [])).toBeNull();
+  });
+
+  it('applies the actions not sent yet in order; unsave leaves no decision', () => {
+    expect(decisionFor(card, [queued(card.item.id, 'save')])).toBe('save');
+    expect(
+      decisionFor(card, [queued(card.item.id, 'save'), queued(card.item.id, 'unsave')]),
+    ).toBeNull();
+    expect(decisionFor({ ...card, decision: 'save' }, [queued(card.item.id, 'unsave')])).toBeNull();
+    expect(decisionFor(card, [queued(idOf(1), 'save'), queued(card.item.id, 'open')])).toBeNull();
+  });
+
+  it('never keeps a save the server no longer has once nothing waits (Remove from Library)', () => {
+    const progress = applyCommand(startProgress(batchId, undecided, null), undecided, {
+      type: 'decide',
+      decision: 'save',
+    });
+
+    expect(standingOf(progress, card, [])).toBe('not_done');
   });
 });
 
@@ -167,7 +202,7 @@ describe('the batch stays readable all day (LF-68)', () => {
 
     expect(again.cursor).toBe(0);
     expect(isFinished(again, undecided)).toBe(false);
-    expect(again.decisions).toEqual(decided.decisions);
+    expect(again.seenItemIds).toEqual(finished.seenItemIds);
   });
 
   it('says where each card stands: Done first, then Saved, else Not done (LF-70)', () => {
@@ -175,11 +210,12 @@ describe('the batch stays readable all day (LF-68)', () => {
     if (!first || !second || !third || !fourth) throw new Error('fixture too short');
     const start = startProgress(batchId, undecided, null);
 
-    expect(standingOf(start, first)).toBe('not_done');
-    expect(standingOf(start, { ...first, opened: true })).toBe('not_done');
-    expect(standingOf(start, { ...second, decision: 'save' })).toBe('saved');
-    expect(standingOf(start, { ...third, decision: 'skip' })).toBe('not_done');
-    expect(standingOf(start, { ...fourth, decision: 'save', done: true })).toBe('done');
+    expect(standingOf(start, first, [])).toBe('not_done');
+    expect(standingOf(start, { ...first, opened: true }, [])).toBe('not_done');
+    expect(standingOf(start, { ...second, decision: 'save' }, [])).toBe('saved');
+    expect(standingOf(start, second, [queued(second.item.id, 'save')])).toBe('saved');
+    expect(standingOf(start, { ...third, decision: 'skip' }, [])).toBe('not_done');
+    expect(standingOf(start, { ...fourth, decision: 'save', done: true }, [])).toBe('done');
   });
 
   it('shows a card finished in the reader as Done at once, for the same batch only', () => {
@@ -195,7 +231,7 @@ describe('the batch stays readable all day (LF-68)', () => {
     recordDone(store, batchId, first.item.id);
     const stored = loadProgress(store);
     expect(stored?.doneItemIds).toEqual([first.item.id]);
-    expect(stored === null ? null : standingOf(stored, first)).toBe('done');
+    expect(stored === null ? null : standingOf(stored, first, [])).toBe('done');
   });
 });
 
