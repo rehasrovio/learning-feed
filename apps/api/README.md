@@ -72,7 +72,7 @@ The batch is built by the daily job (`apps/jobs`, `build-batch`), with one excep
 - **Cards** come in position order with everything the card draws: the item, its source (`id`, `name`, `type`), the chip topic, the enrichment's summary and tags (`null` and `[]` before enrichment), and the reason it is there.
 - **Library cards** (LF-45) have `source: null`, `item.url: null` (they are read in the app) and `content` (`id`, `type`, `subject`, `difficulty`, `readTimeMinutes`, `cover`). `cover` (LF-62) is the item's art from `content_covers`, or `null` when it has none (the app then draws its subject's cover); a stored cover that fails `coverSchema` is sent as `null` rather than failing the batch. The title, read time and summary (the learning objective) are those of the latest published version, so an editor's correction reaches cards already served; an item archived since keeps the version that was served. A source card has `content: null`.
 - **The topic on a card's chip** is the one ranking chose when the batch was built (`batch_items.topic_id`), never recomputed on read. When an item matches several of the user's topics, ranking prefers a topic named by the item's own tags over one its source is only filed under, then the topic the source lists first, then name, then id ([libs/ranking](../../libs/ranking/README.md#which-topic-shows-on-a-cards-chip)). A topic deleted later leaves the card without a chip (`topic: null`).
-- **`decision`** is the latest `save` or `skip` on that card in this batch (by `occurredAt`, then arrival), or `null`; **`opened`** is true once an `open` was recorded on it. Actions outside the batch (`batchId: null`, such as from the saved list) do not change the card.
+- **`decision`** is the latest `save` or `skip` on that card in this batch (by `occurredAt`, then arrival), or `null`; **`opened`** is true once an `open` was recorded on it. Actions outside the batch (`batchId: null`, such as from the saved list) do not change the card. **`done`** (LF-70) is true once the card was ever finished, in this batch or from the Library: it goes to the Library's Done.
 
 ### Library (`src/library`)
 
@@ -81,7 +81,7 @@ The batch is built by the daily job (`apps/jobs`, `build-batch`), with one excep
 - **Stage** (`state` on each item): `done` if the item was ever finished (`done`); otherwise `read` if it was ever opened; otherwise `unread`. `lastOpenedAt` is the latest `open`.
 - **Current batch:** the latest batch dated on or before the user's local today. Its cards are read on Today, so the Library leaves them out of `unread` until the next batch arrives.
 - **Filters** (LF-58, LF-68):
-  - `unread`: cards served in an earlier batch (not the current one) that are not finished, not saved and not skipped, opened or not. They build up day after day, so a card nobody got to waits here rather than vanishing. Newest batch first, in batch order within a batch. Before LF-68 it was the current batch's unopened cards.
+  - `unread`: cards served in an earlier batch (not the current one) that are not finished and not saved, whether opened, skipped or neither. They build up day after day, so no card the user was shown ever goes away; a skip means "not now" (LF-70). Newest batch first, in batch order within a batch. Before LF-68 it was the current batch's unopened cards.
   - `read`: opened, not finished, any day; last opened first. The app no longer shows it; kept for older clients.
   - `saved`: saved, whatever the stage; last saved first.
   - `done`: finished, any day; last finished first.

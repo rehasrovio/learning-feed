@@ -12,7 +12,7 @@ import { TodayCardView } from './TodayCardView.js';
 import {
   applyCommand,
   isFinished,
-  isRead,
+  standingOf,
   loadProgress,
   saveProgress,
   startProgress,
@@ -74,17 +74,11 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
     outbox.enqueue({ itemId: card.item.id, batchId: batch.id, type });
   }
 
-  /** Records an open and marks the card read, without moving off it (LF-68). */
-  function markOpened(card: TodayCard): void {
-    record(card, 'open');
-    const next = applyCommand(progress, cards, { type: 'opened', itemId: card.item.id });
-    saveProgress(store, next);
-    setProgress(next);
-  }
-
   /** A library card opens in the reader; a source card opens its link in a new tab. */
   function openCard(card: TodayCard): void {
-    markOpened(card);
+    record(card, 'open');
+    // Kept on the device before the reader opens, so finishing there can mark it Done.
+    saveProgress(store, progress);
     if (card.content !== null) {
       onOpenContent({
         contentId: card.content.id,
@@ -226,11 +220,11 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         <TodayCardView
           key={current.item.id}
           card={current}
-          read={isRead(progress, current)}
+          standing={standingOf(progress, current)}
           now={clock.now()}
           onIntent={act}
           onOpenLink={() => {
-            markOpened(current);
+            record(current, 'open');
           }}
         />
       </div>
@@ -242,7 +236,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
           act('open');
         }}
         onOpenLink={() => {
-          markOpened(current);
+          record(current, 'open');
         }}
         onSave={() => {
           act('save');

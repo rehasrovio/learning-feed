@@ -65,6 +65,11 @@ export const todayCardSchema = z
     tags: tagsSchema,
     decision: z.enum(CARD_DECISIONS).nullable(),
     opened: z.boolean(),
+    /**
+     * Finished in the reader, at any time (LF-70): the card goes to the Library's Done.
+     * Defaults to false so a cached answer from before reads.
+     */
+    done: z.boolean().default(false),
   })
   .refine((card) => (card.source === null) !== (card.content === null), {
     error: 'A card comes from a source or from the library, not both',

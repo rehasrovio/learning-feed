@@ -18,8 +18,8 @@ export interface TodayProgress {
   decisions: Readonly<Record<string, CardDecision>>;
   /** Item ids of cards the reader has moved past or acted on. */
   seenItemIds: readonly string[];
-  /** Item ids of cards opened on this device (LF-68); the server's `opened` adds the rest. */
-  openedItemIds: readonly string[];
+  /** Item ids of cards finished in the reader on this device (LF-70); the server's `done` adds the rest. */
+  doneItemIds: readonly string[];
 }
 
 export type ProgressCommand =
@@ -29,8 +29,6 @@ export type ProgressCommand =
   | { type: 'finish' }
   /** Takes back a save (the toast's Undo): the card is undecided and on screen again. */
   | { type: 'undo_save'; itemId: string }
-  /** Marks a card as read: it was opened in the reader or its link followed (LF-68). */
-  | { type: 'opened'; itemId: string }
   /** Back to the first card after the end: the batch stays readable all day (LF-68). */
   | { type: 'restart' };
 
@@ -41,8 +39,9 @@ const storedProgressSchema = z.object({
   cursor: z.number().int().min(0),
   decisions: z.record(idSchema, z.enum(CARD_DECISIONS)),
   seenItemIds: z.array(idSchema),
-  // Progress stored before LF-68 has no opened list; the server's `opened` covers it.
-  openedItemIds: z.array(idSchema).default([]),
+  // Progress stored before LF-70 has no done list; the server's `done` covers it.
+  // (An `openedItemIds` list stored by LF-68 is dropped on reading.)
+  doneItemIds: z.array(idSchema).default([]),
 });
 
 /**
@@ -63,7 +62,7 @@ export function startProgress(
     cursor: firstUndecided === -1 ? cards.length : firstUndecided,
     decisions: {},
     seenItemIds: [],
-    openedItemIds: [],
+    doneItemIds: [],
   };
 }
 
@@ -75,10 +74,6 @@ export function applyCommand(
   switch (command.type) {
     case 'undo_save':
       return undoSave(progress, cards, command.itemId);
-    case 'opened':
-      return progress.openedItemIds.includes(command.itemId)
-        ? progress
-        : { ...progress, openedItemIds: [...progress.openedItemIds, command.itemId] };
     case 'restart':
       return { ...progress, cursor: 0 };
   }
@@ -126,9 +121,28 @@ export function isFinished(progress: TodayProgress, cards: readonly TodayCard[])
   return progress.cursor >= cards.length;
 }
 
-/** Whether a card has been read: opened here or, as the server says, anywhere (LF-68). */
-export function isRead(progress: TodayProgress, card: TodayCard): boolean {
-  return card.opened || progress.openedItemIds.includes(card.item.id);
+/**
+ * Where a card stands, which is where it ends up in the Library (LF-70): finished (Done),
+ * kept (Saved), or not done yet, opened, skipped or not (Unread after today). Done comes
+ * first: a saved card that was finished shows Done.
+ */
+export type CardStanding = 'done' | 'saved' | 'not_done';
+
+export function standingOf(progress: TodayProgress, card: TodayCard): CardStanding {
+  if (card.done || progress.doneItemIds.includes(card.item.id)) return 'done';
+  return decisionFor(progress, card) === 'save' ? 'saved' : 'not_done';
+}
+
+/**
+ * Notes on the device that a card of `batchId` was finished in the reader, so Today shows
+ * it as Done at once, offline too (LF-70). Does nothing when the device holds no progress
+ * for that batch: the server's `done` shows it on the next load.
+ */
+export function recordDone(store: KeyValueStore, batchId: string, itemId: string): void {
+  const progress = loadProgress(store);
+  if (progress?.batchId !== batchId) return;
+  if (progress.doneItemIds.includes(itemId)) return;
+  saveProgress(store, { ...progress, doneItemIds: [...progress.doneItemIds, itemId] });
 }
 
 /** The decision that counts for a card: this device's, else the server's. */

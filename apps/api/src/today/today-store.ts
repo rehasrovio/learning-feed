@@ -112,6 +112,23 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
     return new Set(rows.map((row) => row.item_id));
   }
 
+  /**
+   * The cards the user finished, at any time and from anywhere (in this batch, or from the
+   * Library with no batch), as the Library's Done counts them (LF-70).
+   */
+  async function doneItemIds(userId: string, itemIds: readonly string[]): Promise<Set<string>> {
+    if (itemIds.length === 0) return new Set();
+    const rows = await db
+      .selectFrom('interactions')
+      .select('item_id')
+      .distinct()
+      .where('user_id', '=', userId)
+      .where('item_id', 'in', itemIds)
+      .where('type', '=', 'done')
+      .execute();
+    return new Set(rows.map((row) => row.item_id));
+  }
+
   return {
     async findTimeZone(userId) {
       const row = await db
@@ -196,6 +213,10 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
 
       const decisions = await latestDecisions(userId, batch.id);
       const opened = await openedItemIds(userId, batch.id);
+      const done = await doneItemIds(
+        userId,
+        cards.map((row) => row.item_id),
+      );
 
       return {
         batch: {
@@ -229,6 +250,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
           tags: row.tags ?? [],
           decision: decisions.get(row.item_id) ?? null,
           opened: opened.has(row.item_id),
+          done: done.has(row.item_id),
         })),
       };
     },

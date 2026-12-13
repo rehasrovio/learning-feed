@@ -43,7 +43,8 @@ export interface TodayStore {
   findTimeZone(userId: string): Promise<string>;
   /**
    * The user's batch for that day with its cards in order, each with the latest save or
-   * skip and whether it was opened (actions taken on that card in this batch);
+   * skip and whether it was opened (actions taken on that card in this batch) or ever
+   * finished (LF-70);
    * `undefined` when there is none.
    */
   findBatch(userId: string, batchDate: LocalDate): Promise<StoredTodayBatch | undefined>;

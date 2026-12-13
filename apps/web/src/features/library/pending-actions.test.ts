@@ -92,8 +92,10 @@ describe('the Library with the actions still on the device', () => {
     expect(stillRead).toMatchObject({ itemId: read.itemId, saved: false, savedAt: null });
   });
 
-  it('takes a skipped card out of Unread, and never moves a card into Unread', () => {
-    expect(withPendingActions([waiting], [action(waiting.itemId, 'skip')], 'unread')).toEqual([]);
+  it('keeps a skipped card in Unread, and never moves a card into Unread (LF-70)', () => {
+    expect(withPendingActions([waiting], [action(waiting.itemId, 'skip')], 'unread')).toEqual([
+      waiting,
+    ]);
     expect(withPendingActions([], [action(waiting.itemId, 'unsave')], 'unread', [waiting])).toEqual(
       [],
     );

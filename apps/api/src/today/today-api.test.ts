@@ -131,6 +131,7 @@ describe('GET /v1/today', () => {
       tags: ['consensus'],
       decision: null,
       opened: false,
+      done: false,
     });
     expect(cards[1]).toMatchObject({ topic: null, summary: null, tags: [] });
   });
@@ -216,6 +217,30 @@ describe('GET /v1/today', () => {
       { decision: 'save', opened: true },
       { decision: null, opened: false },
     ]);
+  });
+
+  it('marks a card done when it was ever finished, in the batch or from the Library (LF-70)', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    const { batchId, itemIds } = await seedBatch(db, { userId, batchDate: '2026-12-04' });
+    const [inBatch = '', fromLibrary = ''] = itemIds;
+    await insertAction(db, {
+      userId,
+      itemId: inBatch,
+      batchId,
+      type: 'done',
+      occurredAt: '2026-12-04T07:00:00Z',
+    });
+    await insertAction(db, {
+      userId,
+      itemId: fromLibrary,
+      batchId: null,
+      type: 'done',
+      occurredAt: '2026-12-04T07:01:00Z',
+    });
+
+    const cards = readyCards(await getToday());
+
+    expect(cards.map((card) => card.done)).toEqual([true, true, false]);
   });
 
   it('treats a save taken back with a later unsave as undecided', async () => {
@@ -324,6 +349,7 @@ describe('GET /v1/today', () => {
         tags: [],
         decision: null,
         opened: false,
+        done: false,
       });
     });
 

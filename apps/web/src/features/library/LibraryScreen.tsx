@@ -18,7 +18,7 @@ const FILTERS: readonly { readonly value: LibraryTab; readonly label: string }[]
 
 const EMPTY_MESSAGE: Record<LibraryTab, string> = {
   unread:
-    "Nothing waiting. Cards from earlier days that you haven't finished, saved or skipped wait here. Today's cards are on Today.",
+    "Nothing waiting. Cards from earlier days that you haven't finished or saved wait here. Today's cards are on Today.",
   saved: 'Nothing saved yet. Save a card from Today to keep it here.',
   done: 'Nothing done yet. Finish a card or lesson to see it here.',
 };
@@ -39,7 +39,7 @@ interface LibraryScreenProps {
 
 /**
  * The Library (LF-20, LF-58, LF-68): three places. Unread is every card from an earlier
- * day not finished, saved or skipped (today's cards stay on Today until the next batch),
+ * day not finished or saved, skipped or not (today's cards stay on Today until the next batch),
  * Saved is what the user kept, whatever its stage, and Done is finished. The list is finite: older items load
  * only on "Show older". Opening an item records an `open` outside any batch and reads it
  * in the reader, where it can be finished or, if saved, removed. Actions wait on the

@@ -50,9 +50,10 @@ interface LibraryRow {
  * cards are read on Today, so the Library leaves them alone until the next batch arrives.
  *
  * The filters:
- * - `unread`: cards served in an earlier batch, not in the current one, not finished, not
- *   saved and not skipped, opened or not. They build up day after day, so a card nobody
- *   got to waits here (LF-68). Newest batch first, in batch order within a batch.
+ * - `unread`: cards served in an earlier batch, not in the current one, not finished and
+ *   not saved, opened, skipped or not. They build up day after day, so no card the user
+ *   was shown ever goes away (LF-68, LF-70: a skip means "not now"). Newest batch first,
+ *   in batch order within a batch.
  * - `read`: opened, not finished, any day; last opened first. (No longer shown by the app.)
  * - `done`: finished, any day; last finished first.
  * - `saved`: saved, whatever the stage; last saved first.
@@ -154,7 +155,7 @@ export function createLibraryStore(db: Kysely<Database>): LibraryStore {
         listed AS (
           SELECT *,
                  (served_at IS NOT NULL AND NOT in_current_batch AND stage <> 'done'
-                   AND NOT saved AND decision IS DISTINCT FROM 'skip') AS in_unread
+                   AND NOT saved) AS in_unread
           FROM entries
         ),
         ranked AS (
