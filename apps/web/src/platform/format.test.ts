@@ -57,7 +57,7 @@ describe('formatDuration', () => {
 describe('formatCardKind', () => {
   it('gives every card kind a reader-facing label', () => {
     expect(formatCardKind('concept')).toBe('Key idea');
-    expect(formatCardKind('resurfaced')).toBe('From your library');
+    expect(formatCardKind('resurfaced')).toBe('Look back');
   });
 });
 

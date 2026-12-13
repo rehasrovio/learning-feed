@@ -373,3 +373,27 @@
   font-family: var(--font-ui);
   font-weight: 600;
 }
+
+/* A revisit (LF-73): the card's quick check, then its Key idea once answered. */
+.today-card .reader__quick-check p {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.today-card .reader__quick-check p.reader__quick-check-title {
+  color: var(--color-accent);
+}
+
+.today-card .reader__quick-check p.reader__quick-check-question {
+  color: var(--color-text);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.today-card .reader__key-idea p {
+  margin: 0;
+  color: var(--color-text);
+  line-height: 1.5;
+}

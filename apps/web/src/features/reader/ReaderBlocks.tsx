@@ -1,5 +1,6 @@
 import type { QuickCheck } from '@learning-feed/shared';
 import { useId, useState, type ReactNode } from 'react';
+import './reader-blocks.css';
 
 /**
  * The reader's semantic blocks from the Quiet Editorial design (LF-60): Key idea, Try it,
@@ -70,17 +71,33 @@ export function RememberThis({
   );
 }
 
+interface QuickCheckViewProps {
+  readonly check: QuickCheck;
+  /** The line above the question. */
+  readonly title?: string;
+  /** Called on the first pick, so an answer can be recorded once (LF-73). */
+  readonly onAnswer?: () => void;
+  /** Shown once an option is picked, such as the card's Key idea on a revisit. */
+  readonly afterAnswer?: ReactNode;
+}
+
 /**
- * One multiple-choice question. Optional and never scored or recorded: picking an option
- * says whether it was right and, if not, which one was.
+ * One multiple-choice question. Never scored: picking an option says whether it was right
+ * and, if not, which one was. In the reader it is optional and not recorded; on a revisit
+ * the first pick is recorded as answered (`onAnswer`).
  */
-export function QuickCheckView({ check }: { readonly check: QuickCheck }) {
+export function QuickCheckView({
+  check,
+  title = 'Quick check (optional)',
+  onAnswer,
+  afterAnswer,
+}: QuickCheckViewProps) {
   const [picked, setPicked] = useState<number | null>(null);
   const questionId = useId();
   const answer = check.options[check.answerIndex];
   return (
     <div className="reader__quick-check" role="group" aria-labelledby={questionId}>
-      <p className="reader__quick-check-title">Quick check (optional)</p>
+      <p className="reader__quick-check-title">{title}</p>
       <p className="reader__quick-check-question" id={questionId}>
         {check.question}
       </p>
@@ -93,6 +110,7 @@ export function QuickCheckView({ check }: { readonly check: QuickCheck }) {
             aria-pressed={picked === index}
             data-result={picked === null ? undefined : optionResult(index, picked, check)}
             onClick={() => {
+              if (picked === null) onAnswer?.();
               setPicked(index);
             }}
           >
@@ -107,6 +125,7 @@ export function QuickCheckView({ check }: { readonly check: QuickCheck }) {
             ? 'Right.'
             : `Not quite. The answer is: ${answer ?? ''}`}
       </p>
+      {picked === null ? null : afterAnswer}
     </div>
   );
 }

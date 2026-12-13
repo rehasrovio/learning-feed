@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { hasNoDuplicates, idSchema, localDateSchema } from '../common/primitives.js';
 import { tagsSchema, SUMMARY_MAX_CHARS } from '../enrichment/enrichment.js';
-import { contentTypeSchema, difficultySchema, subjectSlugSchema } from '../content/content.js';
+import {
+  contentTypeSchema,
+  difficultySchema,
+  quickCheckSchema,
+  subjectSlugSchema,
+} from '../content/content.js';
 import { coverSchema } from '../content/cover.js';
 import { itemSchema } from '../items/item.js';
 import { sourceSchema } from '../sources/source.js';
@@ -43,6 +48,16 @@ export const todayContentSchema = z.object({
 export type TodayContent = z.infer<typeof todayContentSchema>;
 
 /**
+ * What a revisit card asks (LF-73): the card's quick check, and its Key idea (`null` for
+ * content written before LF-60), shown once the reader answers.
+ */
+export const todayRevisitSchema = z.object({
+  quickCheck: quickCheckSchema,
+  keyIdea: z.string().trim().min(1).nullable(),
+});
+export type TodayRevisit = z.infer<typeof todayRevisitSchema>;
+
+/**
  * One card as the Today screen draws it: everything for the card body and its footer
  * (source name or subject, topic chip, age from `publishedAt`, why it is here) in one
  * object, so the screen renders from the cached response alone, offline.
@@ -70,6 +85,12 @@ export const todayCardSchema = z
      * Defaults to false so a cached answer from before reads.
      */
     done: z.boolean().default(false),
+    /**
+     * Set on a revisit (`kind` `resurfaced`, LF-73): Today asks its quick check instead of
+     * showing the card. Defaults to `null` so a cached answer from before reads; an app
+     * from before ignores it and shows the card as usual.
+     */
+    revisit: todayRevisitSchema.nullable().default(null),
   })
   .refine((card) => (card.source === null) !== (card.content === null), {
     error: 'A card comes from a source or from the library, not both',

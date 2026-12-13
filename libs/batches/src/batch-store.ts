@@ -229,7 +229,69 @@ export interface WaitingBatchCard {
   readonly reason: CardReason;
 }
 
-export type PlannedBatchCard = LibraryBatchCard | WaitingBatchCard;
+/**
+ * A card the user finished a few days ago, served again as its quick check (LF-73). It
+ * keeps its own `items` row and is stored as a `resurfaced` card.
+ */
+export interface RevisitBatchCard {
+  readonly source: 'revisit';
+  readonly position: number;
+  /** The user's existing `items` row. */
+  readonly itemId: string;
+  readonly reason: CardReason;
+}
+
+export type PlannedBatchCard = LibraryBatchCard | WaitingBatchCard | RevisitBatchCard;
+
+/** A card is due for a revisit this many days after it was first finished… (LF-73) */
+export const REVISIT_AFTER_DAYS = 3;
+/** …and stays due until this many days after, longest ago first. */
+export const REVISIT_UNTIL_DAYS = 14;
+/** A card revisited within this many days is not asked again. */
+export const REVISIT_GAP_DAYS = 14;
+
+/**
+ * Library cards the user first finished between `REVISIT_AFTER_DAYS` and
+ * `REVISIT_UNTIL_DAYS` days before `batchDate` (in their time zone), whose published
+ * version has a quick check, and that were not revisited in the `REVISIT_GAP_DAYS` before
+ * it. Item ids, longest ago first; at most `BATCH_SIZE_MAX`.
+ */
+export async function loadRevisitPool(
+  db: Kysely<Database>,
+  user: Pick<BatchUser, 'id' | 'timeZone'>,
+  batchDate: LocalDate,
+): Promise<readonly string[]> {
+  const { rows } = await sql<{ item_id: string }>`
+    WITH finished AS (
+      SELECT item_id, min(occurred_at) AS done_at
+      FROM interactions
+      WHERE user_id = ${user.id} AND type = 'done'
+      GROUP BY item_id
+    )
+    SELECT f.item_id
+    FROM finished f
+    JOIN items i ON i.id = f.item_id AND i.user_id = ${user.id} AND i.origin = 'library'
+    JOIN content_items ci ON ci.id = i.content_item_id AND ci.status = 'published'
+    JOIN content_versions v
+      ON v.content_item_id = ci.id AND v.version = ci.published_version
+    WHERE ci.type = 'card'
+      AND v.document->'body' ? 'quickCheck'
+      AND (f.done_at AT TIME ZONE ${user.timeZone})::date
+        BETWEEN ${batchDate}::date - ${REVISIT_UNTIL_DAYS}::int
+            AND ${batchDate}::date - ${REVISIT_AFTER_DAYS}::int
+      AND NOT EXISTS (
+        SELECT 1
+        FROM batch_items bi
+        JOIN daily_batches b ON b.id = bi.batch_id
+        WHERE bi.user_id = ${user.id} AND b.user_id = ${user.id}
+          AND bi.item_id = f.item_id AND bi.kind = 'resurfaced'
+          AND b.batch_date > ${batchDate}::date - ${REVISIT_GAP_DAYS}::int
+      )
+    ORDER BY f.done_at, f.item_id
+    LIMIT ${BATCH_SIZE_MAX}
+  `.execute(db);
+  return rows.map((row) => row.item_id);
+}
 
 /** The user's Unread as the next batch sees it: how many, and the longest waiting. */
 export interface UnreadPool {
@@ -359,7 +421,7 @@ export async function saveBatch(db: Kysely<Database>, batch: NewBatch): Promise<
           batch_id: inserted.id,
           position: planned.position,
           item_id: planned.itemId,
-          kind: 'concept' as const,
+          kind: planned.source === 'revisit' ? ('resurfaced' as const) : ('concept' as const),
           reason_code: planned.reason.code,
           reason_label: planned.reason.label,
           topic_id: null,

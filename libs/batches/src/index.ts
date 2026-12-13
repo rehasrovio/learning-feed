@@ -14,7 +14,12 @@ export {
   listBatchUsers,
   saveBatch,
   type BatchUser,
+  loadRevisitPool,
   loadUnreadPool,
+  REVISIT_AFTER_DAYS,
+  REVISIT_GAP_DAYS,
+  REVISIT_UNTIL_DAYS,
+  type RevisitBatchCard,
   type LibraryBatchCard,
   type PlannedBatchCard,
   type UnreadPool,
@@ -23,6 +28,8 @@ export {
 } from './batch-store.js';
 export {
   UNREAD_BACKLOG_LIMIT,
+  REVISIT_REASON,
+  revisitPlaces,
   WAITING_REASON,
   composeBatch,
   unreadPlaces,

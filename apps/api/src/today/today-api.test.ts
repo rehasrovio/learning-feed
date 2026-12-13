@@ -11,6 +11,7 @@ import {
   type ApiErrorResponse,
   type TodayResponse,
 } from '@learning-feed/shared';
+import { contentVersionFixtures } from '@learning-feed/shared/fixtures';
 import { sql, type Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
@@ -132,6 +133,7 @@ describe('GET /v1/today', () => {
       decision: null,
       opened: false,
       done: false,
+      revisit: null,
     });
     expect(cards[1]).toMatchObject({ topic: null, summary: null, tags: [] });
   });
@@ -322,7 +324,7 @@ describe('GET /v1/today', () => {
 
   describe('library cards (LF-45)', () => {
     /** A batch whose one card is the user's copy of a published science card. */
-    async function seedLibraryBatch(userId: string) {
+    async function seedLibraryBatch(userId: string, kind: 'concept' | 'resurfaced' = 'concept') {
       const content = await insertTestPublishedContent(db, {
         subject: 'science',
         title: 'Why the Earth has seasons',
@@ -358,7 +360,7 @@ describe('GET /v1/today', () => {
           batch_id: batchId,
           position: 1,
           item_id: itemId,
-          kind: 'concept',
+          kind,
           reason_code: 'key_concept',
           reason_label: 'New in Science',
           score: 1,
@@ -400,7 +402,20 @@ describe('GET /v1/today', () => {
         decision: null,
         opened: false,
         done: false,
+        revisit: null,
       });
+    });
+
+    it('asks a revisit card its quick check, with its Key idea (LF-73)', async () => {
+      const userId = await userIdFor(db, ALLOWED_EMAIL);
+      await seedLibraryBatch(userId, 'resurfaced');
+
+      const [card] = readyCards(await getToday());
+
+      expect(card?.kind).toBe('resurfaced');
+      const body = contentVersionFixtures.science.card.document.body;
+      if (!('explanation' in body)) throw new Error('The science fixture is a card');
+      expect(card?.revisit).toEqual({ quickCheck: body.quickCheck, keyIdea: body.keyIdea });
     });
 
     it('shows the title of the latest published version', async () => {
