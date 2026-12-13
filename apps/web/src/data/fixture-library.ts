@@ -25,6 +25,8 @@ import type { LibraryPageRequest } from './feed-source.js';
 export interface FixtureLibrary {
   readonly getLibrary: (query: LibraryPageRequest, signal: AbortSignal) => Promise<LibraryResponse>;
   readonly record: (actions: readonly InteractionInput[]) => void;
+  /** Every action sent so far, in order, so the fixture Today can follow them too (LF-71). */
+  readonly recorded: () => readonly InteractionInput[];
 }
 
 /** A card served in an earlier batch and never acted on: the one card Unread lists. */
@@ -96,6 +98,7 @@ function inFilter({ item }: Entry, state: LibraryPageRequest['state']): boolean 
 
 export function createFixtureLibrary(): FixtureLibrary {
   const entries = new Map<string, Entry>();
+  const sent: InteractionInput[] = [];
   for (const item of Object.values(libraryItemFixtures)) {
     entries.set(item.itemId, {
       item,
@@ -167,8 +170,12 @@ export function createFixtureLibrary(): FixtureLibrary {
       );
     },
     record: (actions) => {
-      for (const action of actions) apply(action);
+      for (const action of actions) {
+        sent.push(action);
+        apply(action);
+      }
     },
+    recorded: () => sent,
   };
 }
 

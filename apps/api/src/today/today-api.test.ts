@@ -219,6 +219,32 @@ describe('GET /v1/today', () => {
     ]);
   });
 
+  it('takes back a save removed from the Library, which is sent with no batch (LF-71)', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    const { batchId, itemIds } = await seedBatch(db, { userId, batchDate: '2026-12-04' });
+    const [removed = '', kept = ''] = itemIds;
+    for (const itemId of [removed, kept]) {
+      await insertAction(db, {
+        userId,
+        itemId,
+        batchId,
+        type: 'save',
+        occurredAt: '2026-12-04T07:00:00Z',
+      });
+    }
+    await insertAction(db, {
+      userId,
+      itemId: removed,
+      batchId: null,
+      type: 'unsave',
+      occurredAt: '2026-12-04T08:00:00Z',
+    });
+
+    const cards = readyCards(await getToday());
+
+    expect(cards.map((card) => card.decision).slice(0, 2)).toEqual([null, 'save']);
+  });
+
   it('marks a card done when it was ever finished, in the batch or from the Library (LF-70)', async () => {
     const userId = await userIdFor(db, ALLOWED_EMAIL);
     const { batchId, itemIds } = await seedBatch(db, { userId, batchDate: '2026-12-04' });

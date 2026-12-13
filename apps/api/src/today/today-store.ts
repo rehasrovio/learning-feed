@@ -77,22 +77,28 @@ function originOf(row: OriginColumns): Pick<TodayCard, 'source' | 'content'> {
 export function createTodayStore(db: Kysely<Database>): TodayStore {
   /**
    * The latest save or skip per card of the batch (later `occurred_at`, then later receipt).
-   * A later `unsave` (Undo after Save, LF-56) takes the save back, leaving no decision.
+   * A later `unsave` takes the save back, leaving no decision: Undo after Save (LF-56), or
+   * Remove from Library, which is sent with no batch. So any batch counts, as in the
+   * Library, and Today and the Library always agree on what is saved (LF-71).
    */
-  async function latestDecisions(userId: string, batchId: string): Promise<Map<string, Decision>> {
+  async function latestDecisions(
+    userId: string,
+    itemIds: readonly string[],
+  ): Promise<Map<string, Decision>> {
+    const decisions = new Map<string, Decision>();
+    if (itemIds.length === 0) return decisions;
     const rows = await db
       .selectFrom('interactions')
       .distinctOn('item_id')
       .select(['item_id', 'type'])
       .where('user_id', '=', userId)
-      .where('batch_id', '=', batchId)
+      .where('item_id', 'in', itemIds)
       .where('type', 'in', ['save', 'skip', 'unsave'])
       .orderBy('item_id')
       .orderBy('occurred_at', 'desc')
       .orderBy('received_at', 'desc')
       .orderBy('id', 'desc')
       .execute();
-    const decisions = new Map<string, Decision>();
     for (const row of rows) {
       if (row.type === 'save' || row.type === 'skip') decisions.set(row.item_id, row.type);
     }
@@ -211,7 +217,10 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
         .orderBy('bi.position')
         .execute();
 
-      const decisions = await latestDecisions(userId, batch.id);
+      const decisions = await latestDecisions(
+        userId,
+        cards.map((row) => row.item_id),
+      );
       const opened = await openedItemIds(userId, batch.id);
       const done = await doneItemIds(
         userId,

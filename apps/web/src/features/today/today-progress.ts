@@ -1,11 +1,17 @@
-import { CARD_DECISIONS, idSchema, type TodayCard } from '@learning-feed/shared';
+import type { CARD_DECISIONS } from '@learning-feed/shared';
+import { idSchema, type InteractionInput, type TodayCard } from '@learning-feed/shared';
 import { z } from 'zod';
 import { readJson, writeJson, type KeyValueStore } from '../../platform/storage.js';
 
 /**
- * Where the reader is in today's batch and what they decided, kept on the device so a
- * reload or an offline restart continues on the same card. Pure functions over plain
- * data; the Today screen wires them to React state and storage.
+ * Where the reader is in today's batch, kept on the device so a reload or an offline
+ * restart continues on the same card. Pure functions over plain data; the Today screen
+ * wires them to React state and storage.
+ *
+ * What the user decided (save, skip) is not kept here: it is the server's answer with the
+ * actions still waiting in the outbox applied on top, as the Library does, so Today and
+ * the Library always agree (LF-71). A copy kept here went stale once a save was taken back
+ * elsewhere, such as Remove from Library.
  */
 
 export type CardDecision = (typeof CARD_DECISIONS)[number];
@@ -14,8 +20,6 @@ export interface TodayProgress {
   batchId: string;
   /** Index of the card on screen; equal to the number of cards once the batch is finished. */
   cursor: number;
-  /** Decisions made on this device, by item id. They win over what the server sent. */
-  decisions: Readonly<Record<string, CardDecision>>;
   /** Item ids of cards the reader has moved past or acted on. */
   seenItemIds: readonly string[];
   /** Item ids of cards finished in the reader on this device (LF-70); the server's `done` adds the rest. */
@@ -27,7 +31,7 @@ export type ProgressCommand =
   | { type: 'previous' }
   | { type: 'decide'; decision: CardDecision }
   | { type: 'finish' }
-  /** Takes back a save (the toast's Undo): the card is undecided and on screen again. */
+  /** Takes back a save (the toast's Undo): the card is on screen again. */
   | { type: 'undo_save'; itemId: string }
   /** Back to the first card after the end: the batch stays readable all day (LF-68). */
   | { type: 'restart' };
@@ -37,7 +41,7 @@ export const TODAY_PROGRESS_KEY = 'lf.today-progress.v1';
 const storedProgressSchema = z.object({
   batchId: idSchema,
   cursor: z.number().int().min(0),
-  decisions: z.record(idSchema, z.enum(CARD_DECISIONS)),
+  // A `decisions` map stored before LF-71 is dropped on reading; the server's answer wins.
   seenItemIds: z.array(idSchema),
   // Progress stored before LF-70 has no done list; the server's `done` covers it.
   // (An `openedItemIds` list stored by LF-68 is dropped on reading.)
@@ -60,7 +64,6 @@ export function startProgress(
   return {
     batchId,
     cursor: firstUndecided === -1 ? cards.length : firstUndecided,
-    decisions: {},
     seenItemIds: [],
     doneItemIds: [],
   };
@@ -91,12 +94,7 @@ export function applyCommand(
     case 'previous':
       return { ...progress, cursor: Math.max(0, progress.cursor - 1) };
     case 'decide':
-      return {
-        ...progress,
-        seenItemIds,
-        cursor: progress.cursor + 1,
-        decisions: { ...progress.decisions, [current.item.id]: command.decision },
-      };
+      return { ...progress, seenItemIds, cursor: progress.cursor + 1 };
     case 'finish':
       return { ...progress, seenItemIds, cursor: cards.length };
   }
@@ -108,13 +106,7 @@ function undoSave(
   itemId: string,
 ): TodayProgress {
   const index = cards.findIndex((card) => card.item.id === itemId);
-  if (index === -1 || progress.decisions[itemId] !== 'save') {
-    return progress;
-  }
-  const decisions = Object.fromEntries(
-    Object.entries(progress.decisions).filter(([id]) => id !== itemId),
-  );
-  return { ...progress, cursor: index, decisions };
+  return index === -1 ? progress : { ...progress, cursor: index };
 }
 
 export function isFinished(progress: TodayProgress, cards: readonly TodayCard[]): boolean {
@@ -128,9 +120,13 @@ export function isFinished(progress: TodayProgress, cards: readonly TodayCard[])
  */
 export type CardStanding = 'done' | 'saved' | 'not_done';
 
-export function standingOf(progress: TodayProgress, card: TodayCard): CardStanding {
+export function standingOf(
+  progress: TodayProgress,
+  card: TodayCard,
+  pending: readonly InteractionInput[],
+): CardStanding {
   if (card.done || progress.doneItemIds.includes(card.item.id)) return 'done';
-  return decisionFor(progress, card) === 'save' ? 'saved' : 'not_done';
+  return decisionFor(card, pending) === 'save' ? 'saved' : 'not_done';
 }
 
 /**
@@ -145,9 +141,22 @@ export function recordDone(store: KeyValueStore, batchId: string, itemId: string
   saveProgress(store, { ...progress, doneItemIds: [...progress.doneItemIds, itemId] });
 }
 
-/** The decision that counts for a card: this device's, else the server's. */
-export function decisionFor(progress: TodayProgress, card: TodayCard): CardDecision | null {
-  return progress.decisions[card.item.id] ?? card.decision;
+/**
+ * The decision that counts for a card: the server's, with this device's actions not sent
+ * yet applied in order. A save waits as `save`, a skip as `skip`, and an `unsave` (Undo,
+ * Remove from Library) leaves no decision.
+ */
+export function decisionFor(
+  card: TodayCard,
+  pending: readonly InteractionInput[],
+): CardDecision | null {
+  let decision = card.decision;
+  for (const action of pending) {
+    if (action.itemId !== card.item.id) continue;
+    if (action.type === 'save' || action.type === 'skip') decision = action.type;
+    if (action.type === 'unsave') decision = null;
+  }
+  return decision;
 }
 
 export interface BatchSummary {
@@ -158,15 +167,18 @@ export interface BatchSummary {
   savedTitles: readonly string[];
 }
 
-export function summarise(progress: TodayProgress, cards: readonly TodayCard[]): BatchSummary {
+export function summarise(
+  progress: TodayProgress,
+  cards: readonly TodayCard[],
+  pending: readonly InteractionInput[],
+): BatchSummary {
   const seen = new Set(progress.seenItemIds);
+  const saved = cards.filter((card) => decisionFor(card, pending) === 'save');
   return {
-    read: cards.filter((card) => seen.has(card.item.id) || decisionFor(progress, card) !== null)
+    read: cards.filter((card) => seen.has(card.item.id) || decisionFor(card, pending) !== null)
       .length,
-    saved: cards.filter((card) => decisionFor(progress, card) === 'save').length,
-    savedTitles: cards
-      .filter((card) => decisionFor(progress, card) === 'save')
-      .map((card) => card.item.title),
+    saved: saved.length,
+    savedTitles: saved.map((card) => card.item.title),
   };
 }
 
