@@ -1,5 +1,6 @@
 import type {
   BatchSize,
+  PaceMinutes,
   CardKind,
   CardReasonCode,
   ContentRelationshipKind,
@@ -33,7 +34,9 @@ export interface UsersTable {
   /** Lower-cased; unique. The signed-in session's email resolves to this row. */
   email: string;
   created_at: DefaultedTimestamp;
-  /** Cards in each daily batch: 10, 20 or 30 (default 10). */
+  /** Minutes a day: 5, 10 or 15, about 3, 5 or 8 ideas (default 10, LF-59). */
+  pace_minutes: Defaulted<PaceMinutes>;
+  /** Deprecated (LF-59): cards per batch, 10, 20 or 30, kept in step with the pace. */
   batch_size: Defaulted<BatchSize>;
   /** When the day's batch is due, in minutes after local midnight (default 420 = 07:00). */
   refresh_minute_of_day: Defaulted<number>;

@@ -19,14 +19,32 @@ afterEach(() => {
 });
 
 describe('subject settings (LF-45)', () => {
-  it('offers every subject in the catalogue, none followed at first', async () => {
+  it('offers every subject in the catalogue under More subjects, none followed at first', async () => {
     const form = await openSubjects(createFixtureFeedSource());
 
-    const boxes = within(form).getAllByRole<HTMLInputElement>('checkbox');
+    expect(within(form).queryByRole('group', { name: 'You follow' })).toBeNull();
+    const more = within(form).getByRole('group', { name: 'More subjects' });
+    const boxes = within(more).getAllByRole<HTMLInputElement>('checkbox');
     expect(boxes.map((box) => box.labels?.[0]?.textContent)).toEqual(
       SUBJECTS.map((subject) => subject.name),
     );
     expect(boxes.every((box) => !box.checked)).toBe(true);
+  });
+
+  it('lists followed subjects under You follow once saved, and the rest under More subjects (LF-59)', async () => {
+    const feedSource = createFixtureFeedSource();
+    await feedSource.updateSubjects({ followed: ['science'] });
+    const form = await openSubjects(feedSource);
+
+    const follow = within(form).getByRole('group', { name: 'You follow' });
+    const more = within(form).getByRole('group', { name: 'More subjects' });
+    expect(
+      within(follow).getByRole<HTMLInputElement>('checkbox', { name: 'Science' }).checked,
+    ).toBe(true);
+    expect(within(more).getAllByRole('checkbox')).toHaveLength(SUBJECTS.length - 1);
+
+    fireEvent.click(within(follow).getByRole('checkbox', { name: 'Science' }));
+    expect(within(follow).getByRole('checkbox', { name: 'Science' })).toBeDefined();
   });
 
   it('saves the followed subjects in catalogue order', async () => {

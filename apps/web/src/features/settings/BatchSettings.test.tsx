@@ -23,18 +23,20 @@ describe('batch settings', () => {
     const updateSettings = vi.spyOn(feedSource, 'updateSettings');
     const form = await openSettings(feedSource);
 
-    expect(within(form).getByRole<HTMLInputElement>('radio', { name: '10' }).checked).toBe(true);
+    expect(within(form).getByRole<HTMLInputElement>('radio', { name: /10 min/ }).checked).toBe(
+      true,
+    );
     expect(within(form).getByLabelText<HTMLInputElement>('New batch ready at').value).toBe('07:00');
-    fireEvent.click(within(form).getByRole('radio', { name: '20' }));
+    fireEvent.click(within(form).getByRole('radio', { name: /15 min/ }));
     fireEvent.change(within(form).getByLabelText('New batch ready at'), {
       target: { value: '06:30' },
     });
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Saved. The next batch uses these settings.')).toBeDefined();
-    expect(updateSettings).toHaveBeenCalledWith({ batchSize: 20, refreshMinuteOfDay: 390 });
+    expect(updateSettings).toHaveBeenCalledWith({ paceMinutes: 15, refreshMinuteOfDay: 390 });
     expect(await feedSource.getSettings(new AbortController().signal)).toMatchObject({
-      batchSize: 20,
+      paceMinutes: 15,
       refreshMinuteOfDay: 390,
     });
   });
@@ -57,7 +59,7 @@ describe('batch settings', () => {
     };
     const form = await openSettings(feedSource);
 
-    fireEvent.click(within(form).getByRole('radio', { name: '30' }));
+    fireEvent.click(within(form).getByRole('radio', { name: /^5 min/ }));
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
 
     expect((await within(form).findByRole('alert')).textContent).toContain('Could not save');

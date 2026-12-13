@@ -35,7 +35,7 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 | `src/features/reader`     | The reader (LF-46): a card, or a lesson section by section with its questions; links within the library          |
 | `src/features/today`      | The Today screen: card, progress, gestures and keys, progress kept on the device                                 |
 | `src/features/done`       | Done: counts, today's saves, one item worth revisiting (LF-21), the optional reflection, the exits               |
-| `src/features/onboarding` | Subjects, batch size, add to home screen; stores the picks on the server                                         |
+| `src/features/onboarding` | Subjects and daily pace, add to home screen; stores the picks on the server                                      |
 | `src/features/subjects`   | The Explore tab: followed subjects and batch settings (`src/features/settings`)                                  |
 | `src/features/actions`    | The outbox: save/skip/open/more-like-this queued on the device, and its sync to the server                       |
 | `src/features/session`    | Renewing the session on open, and the signed-out screen                                                          |
@@ -67,7 +67,7 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 
   Saving sends the draft's ETag; an edit made elsewhere is never overwritten, and the editor is offered a reload. On the fixtures the caller is an editor, and adding a concept writes a fixture draft at once (`fixture-studio-source.ts`), checked with the real `checkDraft`.
 
-- **Onboarding.** Two steps: pick one or more subjects from the catalogue, then the batch size (and add to home screen). "Start reading" saves both with `PUT /v1/subjects` and `PATCH /v1/settings`; both replace state, so a retry is safe, and a failure is shown above the button. The device keeps only that onboarding is done and the batch size (`lf.onboarding.v1`); records from before LF-54 that also hold topic ids still read.
+- **Onboarding.** Two steps: pick one or more subjects from the catalogue and a daily pace (5, 10 or 15 minutes, `PacePicker` in `src/ui`), then add to home screen. "Start reading" saves both with `PUT /v1/subjects` and `PATCH /v1/settings`; both replace state, so a retry is safe, and a failure is shown above the button. The device keeps only that onboarding is done and the pace (`lf.onboarding.v1`); records from before LF-59 (a batch size) and LF-54 (topic ids) still read. Explore lists the followed subjects under You follow and the rest under More subjects (grouped by what is saved, so a tile stays put until Save), then the pace, refresh time and time zone.
 - **Look** (LF-56, "Quiet Editorial"). Tokens in `src/styles/theme.css` (light and dark): a cream canvas, one deep green accent kept for action, selection and progress, Source Serif 4 for content and Inter for the interface, both self-hosted through `@fontsource-variable` (OFL) so the app makes no font requests to third parties; only their Latin files are precached. Shared primitives in `src/styles/base.css`: buttons (primary, secondary, text), 48 px icon buttons, chips, tiles (toggle choices), a segmented control (one choice of a few, over real radios), inputs and the toast. The focus ring uses the accent, because the design's amber is under 3:1 on the canvas. After Save, a toast says "Saved to Library" with Undo, which records `unsave` and puts the card back on screen.
 - **Layout.** The screen scrolls inside the shell, above the tab bar, so the bar never covers content.
 - **Where a card stands** (LF-70). Each Today card has a small chip saying where it ends up in the Library: **Done** (filled, with a tick) once finished in the reader, here or anywhere (`done` from `GET /v1/today`); else **Saved**; else **Not done**, opened, skipped or not, which goes to Unread after today. A card finished on this device shows Done at once (`doneItemIds` in the stored progress, written by the reader). Saved comes from the server's answer with the actions still in the outbox applied on top (`decisionFor`); an action on Today also updates the cached answer at once, and Today is asked again once queued actions are sent. Nothing about saves is kept in the stored progress, so a save removed elsewhere never lingers (LF-71).
@@ -77,16 +77,16 @@ Playwright needs its browser once per machine: `npx playwright install chromium`
 
 ## Stored on the device
 
-| Key                     | What                                                                             |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `lf.onboarding.v1`      | First-run choices (topic ids, batch size); its presence means onboarding is done |
-| `lf.today-cache.v1`     | Today's batch, for instant and offline opening                                   |
-| `lf.content-cache.v1`   | The 30 cards and lessons opened most recently, for offline reading               |
-| `lf.library-filter.v1`  | The Library's filter (Unread, Saved or Done)                                     |
-| `lf.library-cache.v1`   | The first page of up to 8 Library views, for the Library and Done offline        |
-| `lf.today-progress.v1`  | Current card and decisions for today's batch                                     |
-| `lf.outbox.v1`          | Actions not yet sent (at most 1000, oldest dropped first)                        |
-| `lf.outbox.rejected.v1` | Actions the server refused as invalid, with the reason (at most 1000)            |
-| `lf.reflection.v1`      | The Done screen's reflection for today's batch                                   |
+| Key                     | What                                                                      |
+| ----------------------- | ------------------------------------------------------------------------- |
+| `lf.onboarding.v1`      | First-run choices (the pace); its presence means onboarding is done       |
+| `lf.today-cache.v1`     | Today's batch, for instant and offline opening                            |
+| `lf.content-cache.v1`   | The 30 cards and lessons opened most recently, for offline reading        |
+| `lf.library-filter.v1`  | The Library's filter (Unread, Saved or Done)                              |
+| `lf.library-cache.v1`   | The first page of up to 8 Library views, for the Library and Done offline |
+| `lf.today-progress.v1`  | Current card and decisions for today's batch                              |
+| `lf.outbox.v1`          | Actions not yet sent (at most 1000, oldest dropped first)                 |
+| `lf.outbox.rejected.v1` | Actions the server refused as invalid, with the reason (at most 1000)     |
+| `lf.reflection.v1`      | The Done screen's reflection for today's batch                            |
 
 Every value is validated with zod when read; an invalid one is moved to `<key>.invalid` with a warning instead of being dropped.

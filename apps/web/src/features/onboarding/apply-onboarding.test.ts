@@ -7,12 +7,12 @@ import { applyOnboarding } from './apply-onboarding.js';
 const signal = new AbortController().signal;
 
 describe('applying the onboarding picks', () => {
-  it('follows the picked subjects and saves the batch size and time zone', async () => {
+  it('follows the picked subjects and saves the pace and time zone', async () => {
     const feedSource = createFixtureFeedSource();
 
     await applyOnboarding(feedSource, {
       subjects: ['science', 'psychology'],
-      settings: { batchSize: 20, timeZone: 'Asia/Kolkata' },
+      settings: { paceMinutes: 15, timeZone: 'Asia/Kolkata' },
     });
 
     expect((await feedSource.getSubjects(signal)).followed.toSorted()).toEqual([
@@ -20,7 +20,8 @@ describe('applying the onboarding picks', () => {
       'science',
     ]);
     expect(await feedSource.getSettings(signal)).toEqual({
-      batchSize: 20,
+      paceMinutes: 15,
+      batchSize: 30,
       refreshMinuteOfDay: 420,
       timeZone: 'Asia/Kolkata',
     });
@@ -28,7 +29,7 @@ describe('applying the onboarding picks', () => {
 
   it('gives the same result when run again after an interrupted attempt', async () => {
     const feedSource = createFixtureFeedSource();
-    const picked = { subjects: ['technology'], settings: { batchSize: 10 } } as const;
+    const picked = { subjects: ['technology'], settings: { paceMinutes: 5 } } as const;
 
     await applyOnboarding(feedSource, picked);
     await applyOnboarding(feedSource, picked);
@@ -44,7 +45,7 @@ describe('applying the onboarding picks', () => {
     };
 
     await expect(
-      applyOnboarding(feedSource, { subjects: ['science'], settings: { batchSize: 10 } }),
+      applyOnboarding(feedSource, { subjects: ['science'], settings: { paceMinutes: 5 } }),
     ).rejects.toBe(offline);
   });
 });

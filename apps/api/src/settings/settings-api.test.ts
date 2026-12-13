@@ -84,26 +84,53 @@ describe('/v1/settings', () => {
     const app = appFor(ALLOWED_EMAIL);
 
     const patched = await call(app, 'PATCH', {
-      body: { batchSize: 20, timeZone: 'Asia/Kolkata' },
+      body: { paceMinutes: 15, timeZone: 'Asia/Kolkata' },
     });
     expect(patched.status).toBe(200);
     const read = userSettingsSchema.parse(await (await call(app, 'GET')).json());
 
     expect(read).toEqual({
-      batchSize: 20,
+      paceMinutes: 15,
+      batchSize: 30,
       refreshMinuteOfDay: USER_SETTINGS_DEFAULTS.refreshMinuteOfDay,
       timeZone: 'Asia/Kolkata',
     });
     const row = await db
       .selectFrom('users')
-      .select(['batch_size', 'refresh_minute_of_day', 'time_zone'])
+      .select(['pace_minutes', 'batch_size', 'refresh_minute_of_day', 'time_zone'])
       .executeTakeFirstOrThrow();
-    expect(row).toEqual({ batch_size: 20, refresh_minute_of_day: 420, time_zone: 'Asia/Kolkata' });
+    expect(row).toEqual({
+      pace_minutes: 15,
+      batch_size: 30,
+      refresh_minute_of_day: 420,
+      time_zone: 'Asia/Kolkata',
+    });
   });
+
+  it.each([
+    [10, 5],
+    [20, 10],
+    [30, 15],
+  ] as const)(
+    'takes the older batch size %i from clients before the pace as a %i-minute pace',
+    async (batchSize, paceMinutes) => {
+      const app = appFor(ALLOWED_EMAIL);
+
+      const patched = await call(app, 'PATCH', { body: { batchSize } });
+
+      expect(patched.status).toBe(200);
+      expect(userSettingsSchema.parse(await patched.json())).toMatchObject({
+        paceMinutes,
+        batchSize,
+      });
+    },
+  );
 
   it.each([
     ['an unknown time zone', { timeZone: 'Mars/Olympus_Mons' }, 'timeZone'],
     ['a batch size outside 10, 20 and 30', { batchSize: 15 }, 'batchSize'],
+    ['a pace outside 5, 10 and 15', { paceMinutes: 20 }, 'paceMinutes'],
+    ['a pace with the older batch size', { paceMinutes: 5, batchSize: 10 }, 'batchSize'],
     ['a refresh time past 23:59', { refreshMinuteOfDay: 1440 }, 'refreshMinuteOfDay'],
   ])('refuses %s with a field error and changes nothing', async (_, body, field) => {
     const app = appFor(ALLOWED_EMAIL);
@@ -128,7 +155,7 @@ describe('/v1/settings', () => {
   });
 
   it("never reads or changes another user's settings", async () => {
-    await call(appFor(ALLOWED_EMAIL), 'PATCH', { body: { batchSize: 30 } });
+    await call(appFor(ALLOWED_EMAIL), 'PATCH', { body: { paceMinutes: 15 } });
     const other = appFor(OTHER_EMAIL);
 
     const otherRead = userSettingsSchema.parse(
@@ -140,6 +167,6 @@ describe('/v1/settings', () => {
     );
 
     expect(otherRead).toEqual(USER_SETTINGS_DEFAULTS);
-    expect(firstRead).toEqual({ ...USER_SETTINGS_DEFAULTS, batchSize: 30 });
+    expect(firstRead).toEqual({ ...USER_SETTINGS_DEFAULTS, paceMinutes: 15, batchSize: 30 });
   });
 });

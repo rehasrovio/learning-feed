@@ -1,6 +1,6 @@
 import { newId, type Database } from '@learning-feed/db';
 import { selectLibraryCards } from '@learning-feed/ranking';
-import type { LocalDate } from '@learning-feed/shared';
+import { batchSizeForPace, IDEAS_PER_PACE, type LocalDate } from '@learning-feed/shared';
 import type { Kysely } from 'kysely';
 import {
   hasBatch,
@@ -35,7 +35,8 @@ export interface BuildUserBatchInput {
 
 /**
  * Builds `user`'s batch for `batchDate` if it does not exist yet: library content on the
- * subjects they follow that they were never served, picked by `selectLibraryCards`.
+ * subjects they follow that they were never served, picked by `selectLibraryCards`, as
+ * many as their pace allows (`IDEAS_PER_PACE`).
  *
  * Idempotent and safe alongside another builder: a day that has a batch is left as it
  * is, and the database's one-batch-per-user-per-day rule decides a race. No batch is
@@ -60,8 +61,9 @@ export async function buildUserBatch(
     });
   }
 
-  const library = selectLibraryCards({ candidates: libraryPool.candidates, count: user.batchSize });
-  const cards = composeBatch({ library, size: user.batchSize, newItemId: () => newId() });
+  const ideas = IDEAS_PER_PACE[user.paceMinutes];
+  const library = selectLibraryCards({ candidates: libraryPool.candidates, count: ideas });
+  const cards = composeBatch({ library, size: ideas, newItemId: () => newId() });
   if (cards.length === 0) {
     logger.log('info', 'batch.no_candidates', { userId: user.id, batchDate });
     return 'withoutCandidates';
@@ -70,7 +72,9 @@ export async function buildUserBatch(
   const stored = await saveBatch(db, {
     userId: user.id,
     batchDate,
-    size: user.batchSize,
+    // The batch's `size` stays the older cards-per-batch bound (10, 20 or 30), which every
+    // client before LF-59 checks against; the pace's ideas always fit inside it.
+    size: batchSizeForPace(user.paceMinutes),
     generatedAt: now,
     cards,
   });
@@ -79,7 +83,8 @@ export async function buildUserBatch(
   logger.log('info', 'batch.built', {
     userId: user.id,
     batchDate,
-    size: user.batchSize,
+    paceMinutes: user.paceMinutes,
+    ideas,
     cards: cards.length,
     candidates: libraryPool.candidates.length,
     subjects: subjects.length,

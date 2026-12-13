@@ -3,14 +3,14 @@ import { expect, type Page } from '@playwright/test';
 
 /** Steps shared by the journeys. */
 
-/** First run on the fixtures: one subject, a batch of 20. */
+/** First run on the fixtures: one subject, a 15-minute pace. */
 export async function finishOnboarding(page: Page) {
   await expect(
-    page.getByRole('heading', { level: 1, name: 'What do you want to get good at?' }),
+    page.getByRole('heading', { level: 1, name: 'What do you want to understand better?' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Science' }).click();
+  await page.getByRole('radio', { name: /15 min/ }).check();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('radio', { name: '20 cards' }).check();
   await page.getByRole('button', { name: 'Start reading' }).click();
 }
 

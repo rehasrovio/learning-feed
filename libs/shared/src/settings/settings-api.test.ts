@@ -5,6 +5,12 @@ import {
   updateSettingsRequestSchema,
   userSettingsSchema,
 } from './settings-api.js';
+import {
+  batchSizeForPace,
+  IDEAS_PER_PACE,
+  PACE_MINUTES,
+  paceForBatchSize,
+} from '../batches/pace.js';
 
 describe('settings contract', () => {
   it('accepts the defaults', () => {
@@ -12,6 +18,7 @@ describe('settings contract', () => {
   });
 
   it('accepts a change of any one field', () => {
+    expect(updateSettingsRequestSchema.safeParse({ paceMinutes: 15 }).success).toBe(true);
     expect(updateSettingsRequestSchema.safeParse({ batchSize: 30 }).success).toBe(true);
     expect(updateSettingsRequestSchema.safeParse({ refreshMinuteOfDay: 0 }).success).toBe(true);
     expect(updateSettingsRequestSchema.safeParse({ timeZone: 'Asia/Kolkata' }).success).toBe(true);
@@ -21,6 +28,27 @@ describe('settings contract', () => {
     expect(updateSettingsRequestSchema.safeParse({}).success).toBe(false);
     expect(updateSettingsRequestSchema.safeParse({ batchSize: 10, x: 1 }).success).toBe(false);
     expect(updateSettingsRequestSchema.safeParse({ timeZone: 'Nowhere/City' }).success).toBe(false);
+  });
+
+  it('refuses a pace that is not offered, and a pace sent with the older batch size', () => {
+    expect(updateSettingsRequestSchema.safeParse({ paceMinutes: 7 }).success).toBe(false);
+    const both = updateSettingsRequestSchema.safeParse({ paceMinutes: 5, batchSize: 10 });
+    expect(both.success).toBe(false);
+    expect(both.error?.issues[0]?.path).toEqual(['batchSize']);
+  });
+
+  it('keeps the older batch size in step with the default pace', () => {
+    expect(USER_SETTINGS_DEFAULTS.batchSize).toBe(
+      batchSizeForPace(USER_SETTINGS_DEFAULTS.paceMinutes),
+    );
+  });
+});
+
+describe('pace', () => {
+  it('maps each pace to its ideas and older batch size, and back', () => {
+    expect(PACE_MINUTES.map((pace) => IDEAS_PER_PACE[pace])).toEqual([3, 5, 8]);
+    expect(PACE_MINUTES.map(batchSizeForPace)).toEqual([10, 20, 30]);
+    for (const pace of PACE_MINUTES) expect(paceForBatchSize(batchSizeForPace(pace))).toBe(pace);
   });
 });
 

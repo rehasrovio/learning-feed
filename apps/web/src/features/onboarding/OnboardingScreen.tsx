@@ -1,14 +1,14 @@
 import {
-  BATCH_SIZE_DEFAULT,
-  BATCH_SIZES,
+  PACE_MINUTES_DEFAULT,
   SUBJECTS,
-  type BatchSize,
+  type PaceMinutes,
   type SubjectSlug,
 } from '@learning-feed/shared';
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { useServices } from '../../app/services.js';
 import { RejectedRequestError } from '../../data/request-errors.js';
 import { deviceTimeZoneSetting, toUtcTimestamp } from '../../platform/clock.js';
+import { PacePicker } from '../../ui/PacePicker.js';
 import { saveOnboarding, type OnboardingChoices } from './onboarding-store.js';
 import { useApplyOnboardingMutation } from './use-apply-onboarding.js';
 import './onboarding.css';
@@ -20,13 +20,13 @@ interface OnboardingScreenProps {
 const STEP_COUNT = 2;
 type Step = 1 | 2;
 
-/** First run only: the subjects to follow, then batch size and add to home screen. */
+/** First run only: the subjects to follow and the daily pace, then add to home screen. */
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const { store, clock } = useServices();
   const [step, setStep] = useState<Step>(1);
   const [subjects, setSubjects] = useState<readonly SubjectSlug[]>([]);
   const applyChoices = useApplyOnboardingMutation();
-  const [batchSize, setBatchSize] = useState<BatchSize>(BATCH_SIZE_DEFAULT);
+  const [paceMinutes, setPaceMinutes] = useState<PaceMinutes>(PACE_MINUTES_DEFAULT);
   const heading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
@@ -41,11 +41,11 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
 
   function finish() {
     applyChoices.mutate(
-      { subjects, settings: { batchSize, ...deviceTimeZoneSetting() } },
+      { subjects, settings: { paceMinutes, ...deviceTimeZoneSetting() } },
       {
         onSuccess: () => {
           const choices: OnboardingChoices = {
-            batchSize,
+            paceMinutes,
             completedAt: toUtcTimestamp(clock.now()),
           };
           saveOnboarding(store, choices);
@@ -75,15 +75,15 @@ export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
           heading={heading}
           selected={subjects}
           onChange={setSubjects}
+          paceMinutes={paceMinutes}
+          onPaceChange={setPaceMinutes}
           onContinue={() => {
             setStep(2);
           }}
         />
       ) : (
-        <BatchSizeStep
+        <InstallStep
           heading={heading}
-          batchSize={batchSize}
-          onChange={setBatchSize}
           saving={applyChoices.isPending}
           error={applyChoices.error === null ? null : finishErrorOf(applyChoices.error)}
           onBack={() => {
@@ -109,22 +109,26 @@ function SubjectsStep({
   heading,
   selected,
   onChange,
+  paceMinutes,
+  onPaceChange,
   onContinue,
 }: {
   heading: HeadingRef;
   selected: readonly SubjectSlug[];
   onChange: (subjects: readonly SubjectSlug[]) => void;
+  paceMinutes: PaceMinutes;
+  onPaceChange: (pace: PaceMinutes) => void;
   onContinue: () => void;
 }) {
   return (
     <>
       <div className="onboarding__intro">
         <h1 className="onboarding__title" tabIndex={-1} ref={heading}>
-          What do you want to get good at?
+          What do you want to understand better?
         </h1>
         <p className="onboarding__lead">
-          Pick one or more subjects. Your daily batch is made of short cards and lessons on them,
-          easiest first.
+          Pick one or more. Your daily set is made of short cards and lessons on them, easiest
+          first.
         </p>
       </div>
       <div className="tile-grid" role="group" aria-label="Subjects">
@@ -149,6 +153,12 @@ function SubjectsStep({
           );
         })}
       </div>
+      <PacePicker
+        name="onboarding-pace"
+        legend="A comfortable daily pace"
+        value={paceMinutes}
+        onChange={onPaceChange}
+      />
       <div className="onboarding__footer">
         <p className="onboarding__count" role="status">
           {selected.length === 0 ? 'Pick at least one.' : `${String(selected.length)} picked`}
@@ -166,22 +176,18 @@ function SubjectsStep({
   );
 }
 
-function BatchSizeStep({
+function InstallStep({
   heading,
-  batchSize,
   saving,
   error,
-  onChange,
   onBack,
   onFinish,
 }: {
   heading: HeadingRef;
-  batchSize: BatchSize;
   /** The picks are being stored on the server. */
   saving: boolean;
   /** Why storing the picks failed, if it did. */
   error: string | null;
-  onChange: (size: BatchSize) => void;
   onBack: () => void;
   onFinish: () => void;
 }) {
@@ -189,29 +195,12 @@ function BatchSizeStep({
     <>
       <div className="onboarding__intro">
         <h1 className="onboarding__title" tabIndex={-1} ref={heading}>
-          How many cards a day?
+          Put it where LinkedIn was
         </h1>
         <p className="onboarding__lead">
-          Each day&apos;s batch has a real end. Start small; you can change this later.
+          Each day&apos;s set has a real end. You can change your subjects and pace in Explore.
         </p>
       </div>
-      <fieldset className="tile-grid onboarding__sizes">
-        <legend className="visually-hidden">Cards per day</legend>
-        {BATCH_SIZES.map((size) => (
-          <label key={size} className="tile onboarding__size">
-            <input
-              type="radio"
-              name="batch-size"
-              value={size}
-              checked={batchSize === size}
-              onChange={() => {
-                onChange(size);
-              }}
-            />
-            <span>{size} cards</span>
-          </label>
-        ))}
-      </fieldset>
       <AddToHomeScreen />
       <div className="onboarding__footer">
         {error === null ? null : (
@@ -243,7 +232,7 @@ function AddToHomeScreen() {
   return (
     <section className="onboarding__install" aria-labelledby="install-title">
       <h2 className="onboarding__install-title" id="install-title">
-        Put it where LinkedIn was
+        Add it to your home screen
       </h2>
       {state === 'installed' ? (
         <p>It is already on your home screen.</p>

@@ -108,6 +108,7 @@ describe('migrations', () => {
       { migrationName: '20261212200000_interaction_unsave', direction: 'Up' },
       { migrationName: '20261213090000_open_sign_in', direction: 'Up' },
       { migrationName: '20261213120000_content_covers', direction: 'Up' },
+      { migrationName: '20261213150000_daily_pace', direction: 'Up' },
     ]);
     expect(await tableNames(db)).toEqual(LATEST_TABLES);
   });
@@ -121,6 +122,13 @@ describe('migrations', () => {
 
   it('roll back one step at a time down to an empty database and come back up again', async () => {
     db = await createTestDatabase();
+
+    expect(await userColumns(db)).toContain('pace_minutes');
+    expect(await migrateDown(db)).toEqual([
+      { migrationName: '20261213150000_daily_pace', direction: 'Down' },
+    ]);
+    expect(await tableNames(db)).toEqual(LATEST_TABLES);
+    expect(await userColumns(db)).not.toContain('pace_minutes');
 
     expect(await migrateDown(db)).toEqual([
       { migrationName: '20261213120000_content_covers', direction: 'Down' },

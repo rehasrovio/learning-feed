@@ -9,6 +9,49 @@ function sameSubjects(a: readonly SubjectSlug[], b: readonly SubjectSlug[]): boo
   return a.length === b.length && a.every((slug) => b.includes(slug));
 }
 
+type Subject = (typeof SUBJECTS)[number];
+
+/**
+ * One group of subject tiles. The groups follow what is saved, not the draft, so a tile
+ * stays where it is while it is ticked or unticked, and moves after Save.
+ */
+function SubjectGroup({
+  legend,
+  subjects,
+  draft,
+  onChange,
+}: {
+  legend: string;
+  subjects: readonly Subject[];
+  draft: readonly SubjectSlug[];
+  onChange: (subjects: readonly SubjectSlug[]) => void;
+}) {
+  if (subjects.length === 0) return null;
+  return (
+    <fieldset className="batch-settings__field">
+      <legend className="batch-settings__label">{legend}</legend>
+      <div className="tile-grid">
+        {subjects.map((subject) => (
+          <label key={subject.slug} className="tile">
+            <input
+              type="checkbox"
+              checked={draft.includes(subject.slug)}
+              onChange={(event) => {
+                onChange(
+                  event.target.checked
+                    ? [...draft, subject.slug]
+                    : draft.filter((slug) => slug !== subject.slug),
+                );
+              }}
+            />
+            {subject.name}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 interface FormProps {
   readonly saved: FollowedSubjects;
   readonly update: ReturnType<typeof useUpdateSubjectsMutation>;
@@ -37,30 +80,21 @@ function SubjectSettingsForm({ saved, update }: FormProps) {
       <h2 className="batch-settings__title" id={`${ids}-title`}>
         Subjects you follow
       </h2>
-      <fieldset className="batch-settings__field">
-        <legend className="batch-settings__hint">
-          Learning Feed's own cards and lessons on these subjects join your daily batch, easiest
-          first.
-        </legend>
-        <div className="tile-grid">
-          {SUBJECTS.map((subject) => (
-            <label key={subject.slug} className="tile">
-              <input
-                type="checkbox"
-                checked={draft.includes(subject.slug)}
-                onChange={(event) => {
-                  setDraft(
-                    event.target.checked
-                      ? [...draft, subject.slug]
-                      : draft.filter((slug) => slug !== subject.slug),
-                  );
-                }}
-              />
-              {subject.name}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <p className="batch-settings__hint">
+        Learning Feed's own cards and lessons on these subjects join your daily set, easiest first.
+      </p>
+      <SubjectGroup
+        legend="You follow"
+        subjects={SUBJECTS.filter((subject) => saved.followed.includes(subject.slug))}
+        draft={draft}
+        onChange={setDraft}
+      />
+      <SubjectGroup
+        legend="More subjects"
+        subjects={SUBJECTS.filter((subject) => !saved.followed.includes(subject.slug))}
+        draft={draft}
+        onChange={setDraft}
+      />
       <button
         className="button button--primary"
         type="submit"
@@ -83,8 +117,10 @@ function SubjectSettingsForm({ saved, update }: FormProps) {
 }
 
 /**
- * The library subjects the user follows (`/v1/subjects`, LF-45): the daily build draws
- * published cards and lessons from them. Shown in its loading and error states.
+ * The library subjects the user follows (`/v1/subjects`, LF-45), then the others under
+ * More subjects (LF-59): the daily build draws published cards and lessons from the
+ * followed ones. Only subjects in `SUBJECTS` are offered, and a subject joins that list
+ * once it has content. Shown in its loading and error states.
  */
 export function SubjectSettings() {
   const subjects = useSubjectsQuery();

@@ -36,7 +36,8 @@ Fixtures live behind their own entry point so they stay out of production bundle
 - **Times** are ISO 8601 in UTC with `Z`; a batch's day (`batchDate`) is a local `YYYY-MM-DD`.
 - **Source weight** is a whole number from 1 to 5 (3 is neutral).
 - **Source stats** count the last `SOURCE_STATS_WINDOW_DAYS` (30) days: items fetched, cards shown, items saved and items skipped. `savedLast30Days` still accepts `null` ("not tracked") for older clients; the API always sends a number.
-- **Batch size** is 10, 20 or 30. A batch holds at most its size in cards, numbered 1, 2, 3 … with no gaps, and each item at most once. It may hold fewer, or none.
+- **Pace** (LF-59) is 5, 10 or 15 minutes a day, which is 3, 5 or 8 ideas (`IDEAS_PER_PACE`); `batchSizeForPace` and `paceForBatchSize` map it to and from the deprecated batch size.
+- **Batch size** is 10, 20 or 30, now the bound the pace stands for. A batch holds at most its size in cards, numbered 1, 2, 3 … with no gaps, and each item at most once. It may hold fewer, or none.
 - **Card kinds** are `article`, `video`, `paper`, `discussion`, `concept` and `resurfaced`; every card is backed by an item.
 - **Request bodies are strict**: unknown fields are rejected, so typos fail loudly. The owner (`userId`) never travels in a request; it comes from the session.
 - **Lists are paginated** with `{ cursor?, limit }` in and `{ items, nextCursor }` out, at most 100 per page.
