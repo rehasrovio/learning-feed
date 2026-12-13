@@ -138,6 +138,24 @@ describe('GET /v1/library', () => {
     expect(titles(await library('?state=unread'))).toEqual(['Old']);
   });
 
+  it('leaves a card served again from Unread on Today for its day, once (LF-72)', async () => {
+    const [waiting, other] = [await card('Waiting'), await card('Other')];
+    await batchOf(OLDER, [waiting, other]);
+    await batchOf(EARLIER, []);
+    await batchOf(CURRENT, [waiting]);
+
+    expect(titles(await library('?state=unread'))).toEqual(['Other']);
+  });
+
+  it('puts a card served again back in Unread, once, when the next batch comes (LF-72)', async () => {
+    const [waiting, other] = [await card('Waiting'), await card('Other')];
+    await batchOf(OLDER, [other, waiting]);
+    await batchOf(EARLIER, [waiting]);
+    await batchOf(CURRENT, []);
+
+    expect(titles(await library('?state=unread'))).toEqual(['Waiting', 'Other']);
+  });
+
   it('keeps opened and skipped cards in unread; finished and saved ones leave (LF-70)', async () => {
     const [opened, finished, saved, skipped, untouched] = [
       await card('Opened'),
