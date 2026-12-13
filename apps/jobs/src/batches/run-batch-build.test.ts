@@ -8,6 +8,7 @@ import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LogFields, Logger, LogLevel } from '../observability/logger.js';
 import { saveBatch, UNREAD_BACKLOG_LIMIT } from '@learning-feed/batches';
+import { sql } from 'kysely';
 import { runBatchBuild } from './run-batch-build.js';
 
 /** 06:10 UTC: after the build time (06:00) of the default 07:00 UTC refresh. */
@@ -379,6 +380,80 @@ describe('daily batch build', () => {
       await build(new Date(dayAt(2).getTime() + HOUR_MS));
 
       expect(await cardsOf((await batches()).at(-1)?.id ?? '')).toEqual(before);
+    });
+  });
+
+  describe('revisits (LF-73)', () => {
+    const DAY_MS = 24 * HOUR_MS;
+    const dayAt = (day: number) => new Date(BUILD_AT.getTime() + day * DAY_MS);
+
+    /** Day 0's batch at 15 minutes (8 ideas), with its first `finished` cards done that day. */
+    async function finishOnDayZero(finished: number) {
+      await db.updateTable('users').set({ pace_minutes: 15 }).where('id', '=', userId).execute();
+      await addContent(60);
+      await build(dayAt(0));
+      const [first] = await batches();
+      const itemIds = (await cardsOf(first?.id ?? '')).map((card) => card.item_id);
+      for (const [index, itemId] of itemIds.slice(0, finished).entries()) {
+        const at = new Date(dayAt(0).getTime() + index * 60_000);
+        await db
+          .insertInto('interactions')
+          .values({
+            id: newId(),
+            user_id: userId,
+            item_id: itemId,
+            type: 'done',
+            occurred_at: at,
+            received_at: at,
+          })
+          .execute();
+      }
+      return itemIds;
+    }
+
+    async function revisitsOn(day: number) {
+      await build(dayAt(day));
+      const latest = (await batches()).at(-1);
+      return (await cardsOf(latest?.id ?? '')).filter((card) => card.kind === 'resurfaced');
+    }
+
+    it('asks finished cards again from the third day, a third of the places, longest ago first', async () => {
+      const itemIds = await finishOnDayZero(3);
+
+      expect(await revisitsOn(2)).toEqual([]);
+      const revisits = await revisitsOn(3);
+
+      expect(revisits.map((card) => card.item_id)).toEqual(itemIds.slice(0, 2));
+      expect(revisits.map((card) => [card.position, card.reason_label])).toEqual([
+        [7, 'A quick look back'],
+        [8, 'A quick look back'],
+      ]);
+    });
+
+    it('does not ask a card again within two weeks, and moves on to the next', async () => {
+      const itemIds = await finishOnDayZero(3);
+      await revisitsOn(3);
+
+      const next = await revisitsOn(4);
+
+      expect(next.map((card) => card.item_id)).toEqual([itemIds[2]]);
+    });
+
+    it('stops asking two weeks after the card was finished', async () => {
+      await finishOnDayZero(1);
+
+      expect(await revisitsOn(15)).toEqual([]);
+    });
+
+    it('asks only cards whose published version has a quick check', async () => {
+      await finishOnDayZero(2);
+      // Content published before LF-60 has no quick check. Published versions are immutable
+      // (a trigger), so the test steps around it to make such content.
+      await sql`ALTER TABLE content_versions DISABLE TRIGGER USER`.execute(db);
+      await sql`UPDATE content_versions SET document = document #- '{body,quickCheck}'`.execute(db);
+      await sql`ALTER TABLE content_versions ENABLE TRIGGER USER`.execute(db);
+
+      expect(await revisitsOn(3)).toEqual([]);
     });
   });
 });

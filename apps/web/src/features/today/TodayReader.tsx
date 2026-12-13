@@ -234,6 +234,9 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
           onOpenLink={() => {
             record(current, 'open');
           }}
+          onAnswer={() => {
+            record(current, 'answer');
+          }}
         />
       </div>
 

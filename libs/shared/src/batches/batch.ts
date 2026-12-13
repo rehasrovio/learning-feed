@@ -16,8 +16,9 @@ export type BatchSize = z.infer<typeof batchSizeSchema>;
 
 /**
  * Card types from the Product & UX spec. The first four mirror the item's kind;
- * `resurfaced` brings back something the user saved earlier, and `concept` presents the
- * key idea of an item for review. Every card is backed by an item.
+ * `resurfaced` brings back a library card the user finished a few days ago as its quick
+ * check (a revisit, LF-73), and `concept` presents the key idea of an item. Every card is
+ * backed by an item.
  */
 export const CARD_KINDS = [...ITEM_KINDS, 'concept', 'resurfaced'] as const;
 export const cardKindSchema = z.enum(CARD_KINDS);

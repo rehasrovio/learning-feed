@@ -101,6 +101,7 @@ describe('daily batch schema', () => {
     });
 
     it('map each existing batch size to its pace when the pace arrives (LF-59)', async () => {
+      await migrateDown(db); // LF-73: answer
       await migrateDown(db); // LF-59: daily pace
       const sizes = [10, 20, 30] as const;
       const ids = [userId, (await insertTestUser(db)).id, (await insertTestUser(db)).id];

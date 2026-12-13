@@ -88,7 +88,7 @@ const CARD_KIND_LABELS: Record<CardKind, string> = {
   paper: 'Paper',
   discussion: 'Discussion',
   concept: 'Key idea',
-  resurfaced: 'From your library',
+  resurfaced: 'Look back',
 };
 
 export function formatCardKind(kind: CardKind): string {

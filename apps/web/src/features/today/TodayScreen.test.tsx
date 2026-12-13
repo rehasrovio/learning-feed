@@ -540,3 +540,52 @@ describe('Done: into the Library (LF-21)', () => {
     expect(screen.queryByRole('region', { name: 'Worth revisiting' })).toBeNull();
   });
 });
+
+describe('Today: revisits (LF-73)', () => {
+  const library = todayResponseFixtures.ready.cards.at(-1);
+  if (library === undefined) throw new Error('The ready fixture has a library card');
+  const revisit = {
+    ...library,
+    position: 1,
+    kind: 'resurfaced' as const,
+    reason: { code: 'key_concept' as const, label: 'A quick look back' },
+    done: true,
+    revisit: {
+      quickCheck: {
+        question: 'When is the Earth closest to the Sun?',
+        options: ['In July', 'In early January'],
+        answerIndex: 1,
+      },
+      keyIdea: 'The tilt of the Earth, not its distance from the Sun, makes the seasons.',
+    },
+  };
+  const withRevisit: TodayResponse = { ...todayResponseFixtures.ready, cards: [revisit] };
+
+  it('asks the quick check, then says whether it was right and shows the Key idea', async () => {
+    const { services } = renderApp({ feedSource: answering(withRevisit) });
+    const card = await currentCard();
+
+    expect(within(card).getByText('Look back')).toBeDefined();
+    expect(within(card).getByText('When is the Earth closest to the Sun?')).toBeDefined();
+    expect(within(card).queryByText(revisit.revisit.keyIdea)).toBeNull();
+
+    fireEvent.click(within(card).getByRole('button', { name: 'In July' }));
+
+    expect(within(card).getByText('Not quite. The answer is: In early January')).toBeDefined();
+    expect(within(card).getByText(revisit.revisit.keyIdea)).toBeDefined();
+    fireEvent.click(within(card).getByRole('button', { name: 'In early January' }));
+    expect(services.outbox.pending().map((action) => [action.type, action.itemId])).toEqual([
+      ['answer', revisit.item.id],
+    ]);
+  });
+
+  it('shows a card without a revisit as before', async () => {
+    renderApp({
+      feedSource: answering({ ...withRevisit, cards: [{ ...revisit, revisit: null }] }),
+    });
+    const card = await currentCard();
+
+    expect(within(card).queryByText('When is the Earth closest to the Sun?')).toBeNull();
+    expect(within(card).getByText(library.summary ?? '')).toBeDefined();
+  });
+});

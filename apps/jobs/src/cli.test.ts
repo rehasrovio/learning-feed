@@ -126,9 +126,11 @@ describe('jobs CLI', () => {
       count: 0,
     });
 
-    // LF-59's pace adds no table; LF-62 drops content_covers; LF-61 drops request_counts; LF-19's `unsave` and LF-46's
+    // LF-73's answer and LF-59's pace add no table; LF-62 drops content_covers; LF-61 drops request_counts; LF-19's `unsave` and LF-46's
     // `done` interactions add no table; LF-45 drops user_subjects; the draft review state
     // (LF-41) adds no table.
+    await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
+    expect(await tableCount()).toBe(27);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);
     expect(await tableCount()).toBe(27);
     await expect(runCli(['migrate:down'], dependencies())).resolves.toBe(0);

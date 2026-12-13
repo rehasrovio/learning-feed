@@ -6,7 +6,7 @@ import { newId } from './ids.js';
 import { createTestDatabase, insertTestPublishedContent, insertTestUser } from './testing/index.js';
 
 /**
- * `interactions.type` accepts `done` (LF-46) and `unsave` (LF-19). Rolling either back keeps
+ * `interactions.type` accepts `done` (LF-46), `unsave` (LF-19) and `answer` (LF-73). Rolling either back keeps
  * the rows it holds and refuses new ones.
  */
 
@@ -53,6 +53,8 @@ describe('the unsave and done interactions', () => {
   it('rolling back LF-19 keeps unsave rows, refuses new ones, and still accepts done', async () => {
     await insertInteraction('unsave');
 
+    await migrateDown(db); // LF-73: answer
+
     await migrateDown(db); // LF-59: daily pace
 
     await migrateDown(db); // LF-62: content covers
@@ -68,6 +70,8 @@ describe('the unsave and done interactions', () => {
   it('rolling back LF-46 too keeps done rows and refuses new ones', async () => {
     await insertInteraction('done');
 
+    await migrateDown(db); // LF-73: answer
+
     await migrateDown(db); // LF-59: daily pace
 
     await migrateDown(db); // LF-62: content covers
@@ -78,6 +82,16 @@ describe('the unsave and done interactions', () => {
 
     expect(await countOf('done')).toBe(1);
     await expect(insertInteraction('done')).rejects.toThrow(/interactions_type_known/);
+  });
+
+  it('rolling back LF-73 keeps answer rows, refuses new ones, and still accepts unsave', async () => {
+    await insertInteraction('answer');
+
+    await migrateDown(db); // LF-73: answer
+
+    expect(await countOf('answer')).toBe(1);
+    await expect(insertInteraction('answer')).rejects.toThrow(/interactions_type_known/);
+    await insertInteraction('unsave');
   });
 
   it('still refuses an unknown type', async () => {

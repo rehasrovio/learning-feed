@@ -2,6 +2,7 @@ import type { Database } from '@learning-feed/db';
 import {
   SUMMARY_MAX_CHARS,
   coverSchema,
+  todayRevisitSchema,
   truncateText,
   type ContentType,
   type Cover,
@@ -10,6 +11,7 @@ import {
   type SourceType,
   type SubjectSlug,
   type TodayCard,
+  type TodayRevisit,
 } from '@learning-feed/shared';
 import { sql, type Kysely } from 'kysely';
 import type { StoredTodayBatch, TodayStore } from './today-service.js';
@@ -37,6 +39,17 @@ interface OriginColumns {
 function coverOf(stored: unknown): Cover | null {
   if (stored === null || stored === undefined) return null;
   const parsed = coverSchema.safeParse(stored);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * What a revisit asks (LF-73): the quick check and Key idea of the version shown. Content
+ * is validated when stored, so a revisit whose version has no valid quick check (it was
+ * corrected since) is shown as a plain card rather than failing the batch.
+ */
+function revisitOf(kind: string, quickCheck: unknown, keyIdea: string | null): TodayRevisit | null {
+  if (kind !== 'resurfaced' || quickCheck === null) return null;
+  const parsed = todayRevisitSchema.safeParse({ quickCheck, keyIdea });
   return parsed.success ? parsed.data : null;
 }
 
@@ -212,6 +225,10 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
             'learning_objective',
           ),
           'cover.cover',
+          sql`coalesce(latest.document, served.document)->'body'->'quickCheck'`.as('quick_check'),
+          sql<string | null>`coalesce(latest.document, served.document)->'body'->>'keyIdea'`.as(
+            'key_idea',
+          ),
           't.id as topic_id',
           't.name as topic_name',
           'e.summary',
@@ -266,6 +283,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
           decision: decisions.get(row.item_id) ?? null,
           opened: opened.has(row.item_id),
           done: done.has(row.item_id),
+          revisit: revisitOf(row.kind, row.quick_check, row.key_idea),
         })),
       };
     },

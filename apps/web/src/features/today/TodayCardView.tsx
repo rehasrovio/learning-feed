@@ -9,6 +9,7 @@ import {
   formatSubject,
 } from '../../platform/format.js';
 import { CoverArt } from '../covers/CoverArt.js';
+import { KeyIdea, QuickCheckView } from '../reader/ReaderBlocks.js';
 import { coverFor } from '../covers/subject-covers.js';
 import { intentFromGesture, type CardIntent } from './card-input.js';
 import type { CardStanding } from './today-progress.js';
@@ -28,6 +29,8 @@ interface TodayCardViewProps {
   onIntent: (intent: CardIntent) => void;
   /** Called when the title link is followed, so the open is recorded once. */
   onOpenLink: () => void;
+  /** Called on a revisit's first answer, so it is recorded once (LF-73). */
+  onAnswer?: () => void;
 }
 
 interface PointerStart {
@@ -40,7 +43,14 @@ interface PointerStart {
  * One full-width card. Swipes and taps on it become intents; the title is also a real
  * link so keyboard and screen-reader users open it the usual way.
  */
-export function TodayCardView({ card, standing, now, onIntent, onOpenLink }: TodayCardViewProps) {
+export function TodayCardView({
+  card,
+  standing,
+  now,
+  onIntent,
+  onOpenLink,
+  onAnswer,
+}: TodayCardViewProps) {
   const start = useRef<PointerStart | null>(null);
   const titleId = `card-title-${card.item.id}`;
   const age = formatAge(card.item.publishedAt, now);
@@ -108,7 +118,18 @@ export function TodayCardView({ card, standing, now, onIntent, onOpenLink }: Tod
         )}
       </h2>
       {card.item.author === null ? null : <p className="today-card__author">{card.item.author}</p>}
-      {card.summary === null ? null : <p className="today-card__summary">{card.summary}</p>}
+      {card.revisit !== null ? (
+        <QuickCheckView
+          check={card.revisit.quickCheck}
+          title="Do you remember?"
+          {...(onAnswer === undefined ? {} : { onAnswer })}
+          afterAnswer={
+            card.revisit.keyIdea === null ? null : <KeyIdea text={card.revisit.keyIdea} />
+          }
+        />
+      ) : card.summary === null ? null : (
+        <p className="today-card__summary">{card.summary}</p>
+      )}
 
       <footer className="today-card__footer">
         <div className="today-card__origin">

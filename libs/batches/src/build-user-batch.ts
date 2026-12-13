@@ -6,6 +6,7 @@ import {
   hasBatch,
   loadFollowedSubjects,
   loadLibraryCandidates,
+  loadRevisitPool,
   loadUnreadPool,
   saveBatch,
   type BatchUser,
@@ -38,7 +39,8 @@ export interface BuildUserBatchInput {
  * Builds `user`'s batch for `batchDate` if it does not exist yet: library content on the
  * subjects they follow that they were never served, picked by `selectLibraryCards`, as
  * many as their pace allows (`IDEAS_PER_PACE`). When their Unread has piled up past
- * `UNREAD_BACKLOG_LIMIT`, part of the batch serves it again instead (LF-72).
+ * `UNREAD_BACKLOG_LIMIT`, part of the batch serves it again instead (LF-72), and up to a
+ * third asks the quick check of cards finished a few days before (LF-73).
  *
  * Idempotent and safe alongside another builder: a day that has a batch is left as it
  * is, and the database's one-batch-per-user-per-day rule decides a race. No batch is
@@ -66,7 +68,8 @@ export async function buildUserBatch(
   const ideas = IDEAS_PER_PACE[user.paceMinutes];
   const library = selectLibraryCards({ candidates: libraryPool.candidates, count: ideas });
   const unread = await loadUnreadPool(db, user.id, batchDate);
-  const cards = composeBatch({ library, unread, size: ideas, newItemId: () => newId() });
+  const revisits = await loadRevisitPool(db, user, batchDate);
+  const cards = composeBatch({ library, unread, revisits, size: ideas, newItemId: () => newId() });
   if (cards.length === 0) {
     logger.log('info', 'batch.no_candidates', { userId: user.id, batchDate });
     return 'withoutCandidates';
@@ -91,6 +94,7 @@ export async function buildUserBatch(
     cards: cards.length,
     fromUnread: cards.filter((card) => card.source === 'unread').length,
     unread: unread.total,
+    revisits: cards.filter((card) => card.source === 'revisit').length,
     candidates: libraryPool.candidates.length,
     subjects: subjects.length,
   });

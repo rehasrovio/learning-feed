@@ -54,6 +54,7 @@ function todayCard(
     position: card.position,
     kind: card.kind,
     done: false,
+    revisit: null,
     reason: card.reason,
     item: {
       id: parts.item.id,
@@ -141,6 +142,7 @@ function libraryTodayCard(): TodayCard {
     position: card.position,
     kind: card.kind,
     done: false,
+    revisit: null,
     reason: card.reason,
     item: {
       id: libraryItemFixtureId,

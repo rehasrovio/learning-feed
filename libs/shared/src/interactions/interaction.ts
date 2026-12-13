@@ -6,7 +6,8 @@ import { idSchema, utcTimestampSchema } from '../common/primitives.js';
  * `more_like_this` is the card's "More like this" action from the Product & UX spec,
  * which ranking (LF-5) reads as a strong positive signal; `done` means the reader finished
  * a library card or lesson in the app (LF-46); `unsave` removes an item from the Library
- * (LF-19), and a later `save` brings it back.
+ * (LF-19), and a later `save` brings it back; `answer` means the reader answered a revisit's
+ * quick check on Today (LF-73). Answers are never scored, so which option is not kept.
  */
 export const INTERACTION_TYPES = [
   'save',
@@ -15,6 +16,7 @@ export const INTERACTION_TYPES = [
   'more_like_this',
   'done',
   'unsave',
+  'answer',
 ] as const;
 export const interactionTypeSchema = z.enum(INTERACTION_TYPES);
 export type InteractionType = z.infer<typeof interactionTypeSchema>;

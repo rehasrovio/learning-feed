@@ -71,6 +71,7 @@ function applyAction({ item }: Pending, action: InteractionInput): Pending {
     case 'done':
       return { item: { ...item, state: 'done' }, lastActionAt: at };
     case 'more_like_this':
+    case 'answer':
       return { item, lastActionAt: at };
   }
 }
