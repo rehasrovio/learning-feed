@@ -7,6 +7,8 @@ function harness() {
   const interaction: (() => void)[] = [];
   const timers: { intervalMs: number; callback: () => void }[] = [];
   const calls = { check: 0, apply: 0 };
+  /** Whether the browser holds a downloaded version that has not taken over yet. */
+  const worker = { waiting: false };
   const page: UpdatePage = {
     isHidden: () => hidden,
     onVisibilityChange: (listener) => visibility.push(listener),
@@ -16,10 +18,12 @@ function harness() {
   const policy = startUpdatePolicy(page, {
     check: () => (calls.check += 1),
     apply: () => (calls.apply += 1),
+    isWaiting: () => worker.waiting,
   });
   return {
     policy,
     calls,
+    worker,
     timers,
     hide() {
       hidden = true;
@@ -86,12 +90,35 @@ describe('startUpdatePolicy', () => {
     expect(app.calls.apply).toBe(1);
   });
 
-  it('switches only once, however many chances follow', () => {
+  it('switches only once while the app stays on screen', () => {
     const app = harness();
     app.policy.updateReady();
     app.policy.updateReady();
+    app.touch();
+    expect(app.calls.apply).toBe(1);
+  });
+
+  it('tries again on the next resume when the switch in the background never finished (LF-69)', () => {
+    const app = harness();
+    app.touch();
+    app.policy.updateReady();
     app.hide();
     expect(app.calls.apply).toBe(1);
+
+    // iOS suspended the app before the reload; it comes back on the old version.
+    app.show();
+
+    expect(app.calls.apply).toBe(2);
+  });
+
+  it('switches on resume to a version the browser downloaded earlier and still holds', () => {
+    const app = harness();
+    app.worker.waiting = true;
+    app.hide();
+    app.show();
+
+    expect(app.calls.apply).toBe(1);
+    expect(app.calls.check).toBe(0);
   });
 
   it('does nothing on going to the background when no new version is ready', () => {

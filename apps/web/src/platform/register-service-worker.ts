@@ -26,6 +26,7 @@ export function registerServiceWorker(): void {
         // there is nothing else to do with it.
         registration?.update().catch(() => undefined);
       },
+      isWaiting: () => registration?.waiting != null,
       apply: () => {
         updateServiceWorker(true).catch((error: unknown) => {
           console.warn('app_update.apply_failed', error);
