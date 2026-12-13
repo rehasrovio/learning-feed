@@ -323,7 +323,7 @@ describe('Today: keyboard and gestures', () => {
     expect(open).toHaveBeenCalledWith(itemFixtures.paper.url, '_blank', 'noopener,noreferrer');
   });
 
-  it('reads swipes: up next, down previous, right save, left skip, tap open', async () => {
+  it('reads swipes: up next, down previous, tap open; sideways swipes do nothing', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     const { services } = renderApp();
 
@@ -337,12 +337,10 @@ describe('Today: keyboard and gestures', () => {
     expect(open).toHaveBeenCalledOnce();
     swipe(await currentCard(), 120, 0);
     swipe(await currentCard(), -120, 0);
+    swipe(await currentCard(), 90, -60);
 
-    expect(services.outbox.pending().map((action) => action.type)).toEqual([
-      'open',
-      'save',
-      'skip',
-    ]);
+    expect(within(await currentCard()).getByRole('heading', { name: paperTitle })).toBeDefined();
+    expect(services.outbox.pending().map((action) => action.type)).toEqual(['open']);
   });
 });
 

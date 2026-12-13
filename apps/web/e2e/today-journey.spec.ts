@@ -14,7 +14,7 @@ const FIXTURE_CARDS_LEFT = 4;
 const SWIPE_PX = 160;
 
 /** Drags across the card with the pointer, the way a finger swipes. */
-async function swipe(page: Page, card: Locator, direction: 'up' | 'right' | 'left') {
+async function swipe(page: Page, card: Locator, direction: 'up' | 'right') {
   const box = await card.boundingBox();
   if (box === null) {
     throw new Error('The card is not on screen');
@@ -22,9 +22,7 @@ async function swipe(page: Page, card: Locator, direction: 'up' | 'right' | 'lef
   const startX = box.x + box.width / 2;
   const startY = box.y + box.height / 2;
   const [endX, endY] =
-    direction === 'up'
-      ? [startX, startY - SWIPE_PX]
-      : [startX + (direction === 'right' ? SWIPE_PX : -SWIPE_PX), startY];
+    direction === 'up' ? [startX, startY - SWIPE_PX] : [startX + SWIPE_PX, startY];
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   await page.mouse.move(endX, endY, { steps: 5 });
@@ -42,12 +40,15 @@ test('first run, then open -> swipe through -> read a card -> Done', async ({ pa
   await expectNoAccessibilityViolations(page);
 
   const card = page.getByRole('article');
+  // A sideways swipe neither saves nor moves on (LF-67).
   await swipe(page, card, 'right');
+  await expect(progress).toHaveAttribute('aria-valuetext', '3 of 6');
+  await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved to Library')).toBeVisible();
   await expect(progress).toHaveAttribute('aria-valuetext', '4 of 6');
-  await swipe(page, card, 'left');
+  await swipe(page, card, 'up');
   await expect(progress).toHaveAttribute('aria-valuetext', '5 of 6');
-  await swipe(page, card, 'left');
+  await swipe(page, card, 'up');
   await expect(progress).toHaveAttribute('aria-valuetext', '6 of 6');
 
   await page.getByRole('button', { name: 'Read this' }).click();
