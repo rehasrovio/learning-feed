@@ -245,6 +245,30 @@ describe('GET /v1/today', () => {
     expect(cards.map((card) => card.decision).slice(0, 2)).toEqual([null, 'save']);
   });
 
+  it('counts a skip only in the batch it was made in, so a card served again starts afresh (LF-72)', async () => {
+    const userId = await userIdFor(db, ALLOWED_EMAIL);
+    const { batchId, itemIds } = await seedBatch(db, { userId, batchDate: '2026-12-04' });
+    const [earlier = '', here = ''] = itemIds;
+    await insertAction(db, {
+      userId,
+      itemId: earlier,
+      batchId: null,
+      type: 'skip',
+      occurredAt: '2026-12-03T07:00:00Z',
+    });
+    await insertAction(db, {
+      userId,
+      itemId: here,
+      batchId,
+      type: 'skip',
+      occurredAt: '2026-12-04T07:00:00Z',
+    });
+
+    const cards = readyCards(await getToday());
+
+    expect(cards.map((card) => card.decision).slice(0, 2)).toEqual([null, 'skip']);
+  });
+
   it('marks a card done when it was ever finished, in the batch or from the Library (LF-70)', async () => {
     const userId = await userIdFor(db, ALLOWED_EMAIL);
     const { batchId, itemIds } = await seedBatch(db, { userId, batchDate: '2026-12-04' });

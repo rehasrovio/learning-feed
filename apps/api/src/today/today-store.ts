@@ -80,9 +80,13 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
    * A later `unsave` takes the save back, leaving no decision: Undo after Save (LF-56), or
    * Remove from Library, which is sent with no batch. So any batch counts, as in the
    * Library, and Today and the Library always agree on what is saved (LF-71).
+   *
+   * A skip only counts in the batch it was made in: it means "not now", so a card skipped
+   * on an earlier day and served again from Unread (LF-72) starts afresh.
    */
   async function latestDecisions(
     userId: string,
+    batchId: string,
     itemIds: readonly string[],
   ): Promise<Map<string, Decision>> {
     const decisions = new Map<string, Decision>();
@@ -90,7 +94,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
     const rows = await db
       .selectFrom('interactions')
       .distinctOn('item_id')
-      .select(['item_id', 'type'])
+      .select(['item_id', 'type', 'batch_id'])
       .where('user_id', '=', userId)
       .where('item_id', 'in', itemIds)
       .where('type', 'in', ['save', 'skip', 'unsave'])
@@ -100,7 +104,8 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
       .orderBy('id', 'desc')
       .execute();
     for (const row of rows) {
-      if (row.type === 'save' || row.type === 'skip') decisions.set(row.item_id, row.type);
+      if (row.type === 'save') decisions.set(row.item_id, 'save');
+      if (row.type === 'skip' && row.batch_id === batchId) decisions.set(row.item_id, 'skip');
     }
     return decisions;
   }
@@ -219,6 +224,7 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
 
       const decisions = await latestDecisions(
         userId,
+        batch.id,
         cards.map((row) => row.item_id),
       );
       const opened = await openedItemIds(userId, batch.id);

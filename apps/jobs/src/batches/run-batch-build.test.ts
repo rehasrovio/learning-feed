@@ -1,4 +1,4 @@
-import type { Database } from '@learning-feed/db';
+import { newId, type Database } from '@learning-feed/db';
 import {
   createTestDatabase,
   insertTestPublishedContent,
@@ -7,7 +7,7 @@ import {
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { LogFields, Logger, LogLevel } from '../observability/logger.js';
-import { saveBatch } from '@learning-feed/batches';
+import { saveBatch, UNREAD_BACKLOG_LIMIT } from '@learning-feed/batches';
 import { runBatchBuild } from './run-batch-build.js';
 
 /** 06:10 UTC: after the build time (06:00) of the default 07:00 UTC refresh. */
@@ -267,5 +267,118 @@ describe('daily batch build', () => {
 
     expect(summary).toMatchObject({ cancelled: true, built: 0 });
     expect(await batches()).toEqual([]);
+  });
+
+  describe('drawing on Unread (LF-72)', () => {
+    const DAY_MS = 24 * HOUR_MS;
+    const dayAt = (day: number) => new Date(BUILD_AT.getTime() + day * DAY_MS);
+
+    /** Two days at 15 minutes (8 ideas): 16 cards left unfinished, one past the limit. */
+    async function fallBehind(owner = userId) {
+      await db.updateTable('users').set({ pace_minutes: 15 }).where('id', '=', owner).execute();
+      await addContent(40, owner);
+      await build(dayAt(0));
+      await build(dayAt(1));
+      const [first, second] = await batches(owner);
+      return {
+        first: (await cardsOf(first?.id ?? '')).map((card) => card.item_id),
+        second: (await cardsOf(second?.id ?? '')).map((card) => card.item_id),
+      };
+    }
+
+    async function act(itemId: string, type: 'done' | 'save' | 'skip') {
+      const at = dayAt(1);
+      await db
+        .insertInto('interactions')
+        .values({
+          id: newId(),
+          user_id: userId,
+          item_id: itemId,
+          type,
+          occurred_at: at,
+          received_at: at,
+        })
+        .execute();
+    }
+
+    it('past the limit, serves the longest-waiting cards again, after the new ones', async () => {
+      const { first } = await fallBehind();
+      expect(first.length * 2).toBe(UNREAD_BACKLOG_LIMIT + 1);
+      const itemsBefore = await db.selectFrom('items').select('id').execute();
+
+      await build(dayAt(2));
+
+      const third = await cardsOf((await batches()).at(-1)?.id ?? '');
+      expect(third.map((card) => card.reason_label)).toEqual([
+        'New in Science',
+        'New in Science',
+        'New in Science',
+        'New in Science',
+        'Waiting in your Library',
+        'Waiting in your Library',
+        'Waiting in your Library',
+        'Waiting in your Library',
+      ]);
+      expect(third.slice(4).map((card) => card.item_id)).toEqual(first.slice(0, 4));
+      const itemsAfter = await db.selectFrom('items').select('id').execute();
+      expect(itemsAfter).toHaveLength(itemsBefore.length + 4);
+      expect(
+        log.entries.find((entry) => entry.fields['batchDate'] === '2026-12-06')?.fields,
+      ).toMatchObject({
+        fromUnread: 4,
+        unread: 16,
+      });
+    });
+
+    it.each(['done', 'save'] as const)(
+      'does not count a card marked %s, which brings Unread back to the limit',
+      async (type) => {
+        const { first } = await fallBehind();
+        await act(first[0] ?? '', type);
+
+        await build(dayAt(2));
+
+        const third = await cardsOf((await batches()).at(-1)?.id ?? '');
+        expect(third.every((card) => card.reason_label === 'New in Science')).toBe(true);
+      },
+    );
+
+    it('still counts and serves a skipped card: a skip means not now', async () => {
+      const { first } = await fallBehind();
+      await act(first[0] ?? '', 'skip');
+
+      await build(dayAt(2));
+
+      const third = await cardsOf((await batches()).at(-1)?.id ?? '');
+      expect(third.slice(4).map((card) => card.item_id)).toEqual(first.slice(0, 4));
+    });
+
+    it('counts only the user’s own Unread', async () => {
+      const other = (await insertTestUser(db)).id;
+      await fallBehind(other);
+      await db.updateTable('users').set({ pace_minutes: 15 }).where('id', '=', userId).execute();
+      await addContent(8);
+      await build(dayAt(1));
+
+      await build(dayAt(2));
+
+      const mine = await batches();
+      const cards = await cardsOf(mine.at(-1)?.id ?? '');
+      expect(cards.every((card) => card.reason_label === 'New in Science')).toBe(true);
+      const theirs = await cardsOf((await batches(other)).at(-1)?.id ?? '');
+      expect(theirs.filter((card) => card.reason_label === 'Waiting in your Library')).toHaveLength(
+        4,
+      );
+    });
+
+    it('rebuilding the day keeps the same cards', async () => {
+      await fallBehind();
+      await build(dayAt(2));
+      const before = await cardsOf((await batches()).at(-1)?.id ?? '');
+
+      await build(new Date(dayAt(2).getTime() + HOUR_MS));
+
+      expect(await cardsOf((await batches()).at(-1)?.id ?? '')).toEqual(before);
+    });
   });
 });

@@ -1,6 +1,7 @@
 import { newId, type Database } from '@learning-feed/db';
 import type { LibraryCandidate } from '@learning-feed/ranking';
 import {
+  BATCH_SIZE_MAX,
   contentDocumentSchema,
   SUBJECT_SLUGS,
   type BatchSize,
@@ -9,7 +10,7 @@ import {
   type LocalDate,
   type SubjectSlug,
 } from '@learning-feed/shared';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 /** Users read per query; lists are always paginated (AGENTS.md §9). */
 export const USERS_PAGE_SIZE = 100;
@@ -208,11 +209,86 @@ export async function loadLibraryCandidates(
 
 /** A library card to serve (LF-45): its `items` row is created as the batch is stored. */
 export interface LibraryBatchCard {
+  readonly source: 'new';
   readonly position: number;
   /** The id of the user's new `items` row for it. */
   readonly itemId: string;
   readonly candidate: LibraryCandidate;
   readonly reason: CardReason;
+}
+
+/**
+ * A card from the user's Unread served again (LF-72). It keeps its own `items` row, so its
+ * history (opens, saves) stays with it and the Library shows it once.
+ */
+export interface WaitingBatchCard {
+  readonly source: 'unread';
+  readonly position: number;
+  /** The user's existing `items` row. */
+  readonly itemId: string;
+  readonly reason: CardReason;
+}
+
+export type PlannedBatchCard = LibraryBatchCard | WaitingBatchCard;
+
+/** The user's Unread as the next batch sees it: how many, and the longest waiting. */
+export interface UnreadPool {
+  /** Every card in Unread once the new batch arrives. */
+  readonly total: number;
+  /** Item ids of published ones, longest waiting first; at most `BATCH_SIZE_MAX`. */
+  readonly itemIds: readonly string[];
+}
+
+/**
+ * The cards that will be in the user's Unread once the batch for `batchDate` arrives: served
+ * in a batch dated before it, never finished, and not saved (latest save, skip or unsave is
+ * not a save). The same rule as the Library's Unread (LF-68, LF-70). Longest waiting first:
+ * oldest latest serving, then its place in that batch. Only cards whose content is still
+ * published can be served again; `total` counts them all, as the Library does.
+ */
+export async function loadUnreadPool(
+  db: Kysely<Database>,
+  userId: string,
+  batchDate: LocalDate,
+): Promise<UnreadPool> {
+  const { rows } = await sql<{ item_id: string; published: boolean; total: number }>`
+    WITH served AS (
+      SELECT DISTINCT ON (bi.item_id) bi.item_id, b.batch_date, bi.position
+      FROM batch_items bi
+      JOIN daily_batches b ON b.id = bi.batch_id
+      WHERE bi.user_id = ${userId} AND b.user_id = ${userId} AND b.batch_date < ${batchDate}
+      ORDER BY bi.item_id, b.batch_date DESC
+    ),
+    decisions AS (
+      SELECT DISTINCT ON (item_id) item_id, type
+      FROM interactions
+      WHERE user_id = ${userId} AND type IN ('save', 'skip', 'unsave')
+      ORDER BY item_id, occurred_at DESC, received_at DESC, id DESC
+    ),
+    unread AS (
+      SELECT s.item_id, s.batch_date, s.position, ci.status = 'published' AS published
+      FROM served s
+      JOIN items i ON i.id = s.item_id AND i.user_id = ${userId} AND i.origin = 'library'
+      JOIN content_items ci ON ci.id = i.content_item_id
+      LEFT JOIN decisions d ON d.item_id = s.item_id
+      WHERE d.type IS DISTINCT FROM 'save'
+        AND NOT EXISTS (
+          SELECT 1 FROM interactions done
+          WHERE done.user_id = ${userId} AND done.item_id = s.item_id AND done.type = 'done'
+        )
+    ),
+    counted AS (
+      SELECT *, (count(*) OVER ())::int AS total FROM unread
+    )
+    SELECT item_id, published, total
+    FROM counted
+    ORDER BY published DESC, batch_date, position, item_id
+    LIMIT ${BATCH_SIZE_MAX}
+  `.execute(db);
+  return {
+    total: rows[0]?.total ?? 0,
+    itemIds: rows.filter((row) => row.published).map((row) => row.item_id),
+  };
 }
 
 export interface NewBatch {
@@ -221,7 +297,7 @@ export interface NewBatch {
   readonly size: BatchSize;
   readonly generatedAt: Date;
   /** In position order, 1, 2, 3 … */
-  readonly cards: readonly LibraryBatchCard[];
+  readonly cards: readonly PlannedBatchCard[];
 }
 
 /**
@@ -253,23 +329,27 @@ export async function saveBatch(db: Kysely<Database>, batch: NewBatch): Promise<
     if (inserted === undefined) return false;
     if (batch.cards.length === 0) return true;
 
-    // The user's copy of each library card (decision 0004). The batch row above is unique
-    // per user and day, so an overlapping run stopped there and never reaches this insert.
-    await trx
-      .insertInto('items')
-      .values(
-        batch.cards.map((card) => ({
-          id: card.itemId,
-          user_id: batch.userId,
-          origin: 'library' as const,
-          content_item_id: card.candidate.contentItemId,
-          content_version_id: card.candidate.versionId,
-          title: card.candidate.title,
-          published_at: card.candidate.publishedAt,
-          fetched_at: batch.generatedAt,
-        })),
-      )
-      .execute();
+    // The user's copy of each new library card (decision 0004). The batch row above is
+    // unique per user and day, so an overlapping run stopped there and never reaches this
+    // insert. Cards from Unread already have theirs.
+    const fresh = batch.cards.filter((card) => card.source === 'new');
+    if (fresh.length > 0) {
+      await trx
+        .insertInto('items')
+        .values(
+          fresh.map((card) => ({
+            id: card.itemId,
+            user_id: batch.userId,
+            origin: 'library' as const,
+            content_item_id: card.candidate.contentItemId,
+            content_version_id: card.candidate.versionId,
+            title: card.candidate.title,
+            published_at: card.candidate.publishedAt,
+            fetched_at: batch.generatedAt,
+          })),
+        )
+        .execute();
+    }
 
     await trx
       .insertInto('batch_items')
