@@ -16,16 +16,33 @@ describe('intentFromGesture', () => {
   it.each([
     [0, -120, 'next'],
     [0, 120, 'previous'],
-    [120, 0, 'save'],
-    [-120, 0, 'skip'],
     [3, -2, 'open'],
   ] as const)('reads a movement of (%i, %i) as %s', (deltaX, deltaY, expected) => {
     expect(intentFromGesture(deltaX, deltaY)).toBe(expected);
   });
 
-  it('follows the dominant direction of a diagonal swipe', () => {
-    expect(intentFromGesture(90, -60)).toBe('save');
+  it('never saves or skips on a sideways swipe (LF-67)', () => {
+    expect(intentFromGesture(120, 0)).toBeNull();
+    expect(intentFromGesture(-120, 0)).toBeNull();
+    expect(intentFromGesture(300, 20)).toBeNull();
+  });
+
+  it('ignores a diagonal swipe instead of guessing its direction', () => {
+    expect(intentFromGesture(90, -60)).toBeNull();
+    expect(intentFromGesture(-60, 100)).toBeNull();
+  });
+
+  it('moves between cards on a swipe that is mostly vertical', () => {
     expect(intentFromGesture(-40, -90)).toBe('next');
+    expect(intentFromGesture(30, 140)).toBe('previous');
+  });
+
+  it('never returns save or skip for any movement', () => {
+    for (let x = -300; x <= 300; x += 15) {
+      for (let y = -300; y <= 300; y += 15) {
+        expect(['save', 'skip']).not.toContain(intentFromGesture(x, y));
+      }
+    }
   });
 
   it('ignores a movement too long for a tap but too short for a swipe', () => {

@@ -21,6 +21,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Fixed
 
+- Moving through Today no longer saves cards by accident (LF-67): a swipe to the right saved the card and one to the left skipped it, and a flick to the next card that drifted sideways was read as one. Sideways swipes now do nothing; a swipe moves between cards only when it is mostly vertical (at least twice as tall as wide). Save is the bookmark button or `s`, Skip is in the … menu or `x`.
 - The installed app now picks up new versions on its own (LF-55). It looks for one each time it comes back to the screen and hourly while open, and switches (one reload) only while in the background or before anything was tapped, so nobody loses their place. Before, a resumed app could keep running an old version until it was fully closed twice.
 
 ### Added
