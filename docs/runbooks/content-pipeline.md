@@ -100,6 +100,20 @@ Every `content.yml` run ends with a `content.report` log line, and `npm run cont
 
 The formulas are in `apps/jobs/src/content/content-report.ts`. Record the figures after each batch of reviews (LF-44).
 
+## Library coverage
+
+The same run then logs how deep the library is (LF-74, `apps/jobs/src/content/library-coverage.ts`): one `content.coverage.subject` line per subject in the catalogue, then one `content.coverage.concept` line per concept.
+
+| Field                                                  | Meaning                                                                                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `publishedCards`, `publishedLessons`                   | Published items; archived ones count nowhere                                                                               |
+| `waiting`                                              | Drafts written, not yet published                                                                                          |
+| `backlog`                                              | Backlog items not drafted yet (no version at all)                                                                          |
+| `meetsGate` (subjects)                                 | At least `SUBJECT_GATE_CARDS` (100) published cards and `SUBJECT_GATE_LESSONS` (10) lessons, the launch gate of 2026-12-13 |
+| `daysAt5Minutes`, `daysAt10Minutes`, `daysAt15Minutes` | Days of new ideas for a reader who follows only that subject: published items ÷ 3, 5 or 8 ideas a day, rounded down        |
+
+A new subject joins `SUBJECTS` (and so onboarding and Explore) only once it meets the gate. Revisits (LF-73) and Unread (LF-72) stretch the days further, so the figure is a floor. To read it from Neon: `npm run content-report` (read-only).
+
 ## Changing the prompt
 
 The prompt lives in `apps/jobs/src/content/draft-prompt.ts` and is shared by Gemini and the export. After changing the instruction or input format, bump `DRAFT_PROMPT_VERSION`. Each run records which version wrote what. Items already drafted are not redrafted; to redraft one, send it back from the Studio.

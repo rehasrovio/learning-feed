@@ -15,6 +15,7 @@ import {
 } from './config/config.js';
 import type { DraftWriter } from './content/draft-writer.js';
 import { contentReport, loadReportFacts } from './content/content-report.js';
+import { libraryCoverage, loadCoverageFacts } from './content/library-coverage.js';
 import { autoApproveWaitingDrafts } from './content/draft-pipeline.js';
 import {
   EXPORT_LIMIT_DEFAULT,
@@ -292,6 +293,19 @@ async function runCommand(
       dependencies.logger.log('info', 'content.report', {
         ...contentReport(await loadReportFacts(db)),
       });
+      // How deep the library is (LF-74): one line per subject, then one per concept.
+      const coverage = libraryCoverage(await loadCoverageFacts(db));
+      for (const { daysAtPace, ...subject } of coverage.subjects) {
+        dependencies.logger.log('info', 'content.coverage.subject', {
+          ...subject,
+          daysAt5Minutes: daysAtPace[5],
+          daysAt10Minutes: daysAtPace[10],
+          daysAt15Minutes: daysAtPace[15],
+        });
+      }
+      for (const concept of coverage.concepts) {
+        dependencies.logger.log('info', 'content.coverage.concept', { ...concept });
+      }
       return EXIT_CODES.success;
     }
   }

@@ -15,7 +15,7 @@ node apps/jobs/dist/main.js content-export [--dir content-work] [--limit 20]  # 
 node apps/jobs/dist/main.js content-import [--dir content-work]               # import answer files as drafts
 node apps/jobs/dist/main.js content-backlog-import --file backlog.json      # add backlog concepts in bulk
 node apps/jobs/dist/main.js content-auto-approve # publish waiting drafts whose checks passed
-node apps/jobs/dist/main.js content-report   # log the editorial pipeline report
+node apps/jobs/dist/main.js content-report   # log the editorial pipeline report and library coverage (LF-74)
 node apps/jobs/dist/main.js cover-export [--dir content-work] [--limit 20]    # write items without a cover as cover requests
 node apps/jobs/dist/main.js cover-import [--dir content-work]                 # store cover files (LF-62)
 npx nx test @learning-feed/jobs
