@@ -80,7 +80,7 @@ describe('daily batch build', () => {
       .execute();
   }
 
-  it('builds a batch of the user’s size for their day, each card with its reason', async () => {
+  it('builds a batch at the user’s pace for their day, each card with its reason', async () => {
     await addContent(12);
 
     const summary = await build();
@@ -88,9 +88,10 @@ describe('daily batch build', () => {
     expect(summary).toMatchObject({ built: 1, failed: 0, cancelled: false });
     const [batch, ...others] = await batches();
     expect(others).toEqual([]);
-    expect(batch).toMatchObject({ batch_date: '2026-12-04', size: 10, generated_at: BUILD_AT });
+    // The default 10-minute pace: 5 ideas, in a batch whose size is the older bound of 20.
+    expect(batch).toMatchObject({ batch_date: '2026-12-04', size: 20, generated_at: BUILD_AT });
     const cards = await cardsOf(batch?.id ?? '');
-    expect(cards.map((card) => card.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(cards.map((card) => card.position)).toEqual([1, 2, 3, 4, 5]);
     expect(cards[0]).toMatchObject({
       kind: 'concept',
       reason_code: 'key_concept',
@@ -100,21 +101,34 @@ describe('daily batch build', () => {
     expect(log.entries.find((entry) => entry.event === 'batch.built')?.fields).toMatchObject({
       userId,
       batchDate: '2026-12-04',
-      cards: 10,
+      paceMinutes: 10,
+      ideas: 5,
+      cards: 5,
       candidates: 12,
     });
   });
 
-  it('uses the user’s batch size', async () => {
-    await db.updateTable('users').set({ batch_size: 20 }).where('id', '=', userId).execute();
-    await addContent(25);
+  it.each([
+    [5, 3, 10],
+    [10, 5, 20],
+    [15, 8, 30],
+  ] as const)(
+    'a %i-minute pace makes a batch of %i ideas (size %i)',
+    async (paceMinutes, ideas, size) => {
+      await db
+        .updateTable('users')
+        .set({ pace_minutes: paceMinutes })
+        .where('id', '=', userId)
+        .execute();
+      await addContent(25);
 
-    await build();
+      await build();
 
-    const [batch] = await batches();
-    expect(batch?.size).toBe(20);
-    expect(await cardsOf(batch?.id ?? '')).toHaveLength(20);
-  });
+      const [batch] = await batches();
+      expect(batch?.size).toBe(size);
+      expect(await cardsOf(batch?.id ?? '')).toHaveLength(ideas);
+    },
+  );
 
   it('rebuilding the same day changes nothing: the same batch, never a second one', async () => {
     await addContent(5);
@@ -174,8 +188,8 @@ describe('daily batch build', () => {
   });
 
   it('never serves a piece twice: the next day draws only on content not served before', async () => {
-    await db.updateTable('users').set({ batch_size: 10 }).where('id', '=', userId).execute();
-    await addContent(13);
+    await db.updateTable('users').set({ pace_minutes: 15 }).where('id', '=', userId).execute();
+    await addContent(11);
     await build();
 
     await build(new Date(BUILD_AT.getTime() + 24 * HOUR_MS));

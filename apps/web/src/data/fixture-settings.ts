@@ -1,4 +1,6 @@
 import {
+  batchSizeForPace,
+  paceForBatchSize,
   updateSettingsRequestSchema,
   USER_SETTINGS_DEFAULTS,
   type UserSettings,
@@ -31,8 +33,13 @@ export function createFixtureSettings(): SettingsPart {
           new RejectedRequestError('Some settings are not valid.', fieldErrors),
         );
       }
+      const { paceMinutes, batchSize } = parsed.data;
+      const pace =
+        paceMinutes ??
+        (batchSize === undefined ? settings.paceMinutes : paceForBatchSize(batchSize));
       settings = {
-        batchSize: parsed.data.batchSize ?? settings.batchSize,
+        paceMinutes: pace,
+        batchSize: batchSizeForPace(pace),
         refreshMinuteOfDay: parsed.data.refreshMinuteOfDay ?? settings.refreshMinuteOfDay,
         timeZone: parsed.data.timeZone ?? settings.timeZone,
       };

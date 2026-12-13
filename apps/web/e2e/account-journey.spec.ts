@@ -31,6 +31,6 @@ test('Explore -> Account -> delete -> the account is gone and the device starts 
   await expectNoAccessibilityViolations(page);
   await page.reload();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'What do you want to get good at?' }),
+    page.getByRole('heading', { level: 1, name: 'What do you want to understand better?' }),
   ).toBeVisible();
 });

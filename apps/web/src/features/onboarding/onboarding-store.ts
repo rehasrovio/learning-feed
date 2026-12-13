@@ -1,17 +1,18 @@
-import { batchSizeSchema, utcTimestampSchema } from '@learning-feed/shared';
+import { paceMinutesSchema, utcTimestampSchema } from '@learning-feed/shared';
 import { z } from 'zod';
 import { readJson, writeJson, type KeyValueStore } from '../../platform/storage.js';
 
 /**
- * What the device keeps of first run: that onboarding is done, and the batch size chosen.
- * The picks themselves live on the server (`/v1/subjects`, `/v1/settings`). Records
- * written before LF-54 also held `topicIds` (and earlier `sourceIds`); the schema drops
- * those fields, so they still read and onboarding is not asked again.
+ * What the device keeps of first run: that onboarding is done, and the pace chosen. The
+ * picks themselves live on the server (`/v1/subjects`, `/v1/settings`). Records written
+ * before LF-59 held `batchSize` instead of `paceMinutes`, and before LF-54 also `topicIds`
+ * (and earlier `sourceIds`); the schema drops those fields, so they still read and
+ * onboarding is not asked again.
  */
 export const ONBOARDING_KEY = 'lf.onboarding.v1';
 
 export const onboardingChoicesSchema = z.object({
-  batchSize: batchSizeSchema,
+  paceMinutes: paceMinutesSchema.optional(),
   completedAt: utcTimestampSchema,
 });
 

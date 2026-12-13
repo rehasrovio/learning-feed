@@ -58,12 +58,12 @@ describe('open sign-in', () => {
   it("keeps one user's changes away from another's", async () => {
     const changed = await call(app(), 'PATCH', '/v1/settings', {
       email: ANA,
-      body: { batchSize: 20 },
+      body: { paceMinutes: 15 },
     });
     expect(changed.status).toBe(200);
 
     const bens = await call(app(), 'GET', '/v1/settings', { email: BEN });
-    expect(userSettingsSchema.parse(await bens.json()).batchSize).toBe(10);
+    expect(userSettingsSchema.parse(await bens.json()).paceMinutes).toBe(10);
   });
 
   it('keeps the Content Studio to editors', async () => {

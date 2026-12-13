@@ -4,6 +4,7 @@ import {
   contentDocumentSchema,
   SUBJECT_SLUGS,
   type BatchSize,
+  type PaceMinutes,
   type CardReason,
   type LocalDate,
   type SubjectSlug,
@@ -25,7 +26,8 @@ export interface UnusableRow {
 /** A user and the settings their daily build needs. */
 export interface BatchUser {
   readonly id: string;
-  readonly batchSize: BatchSize;
+  /** Minutes a day (LF-59); sets how many ideas the batch holds. */
+  readonly paceMinutes: PaceMinutes;
   readonly refreshMinuteOfDay: number;
   readonly timeZone: string;
 }
@@ -40,14 +42,14 @@ export async function listBatchUsers(
 ): Promise<{ readonly users: BatchUser[]; readonly nextAfterId: string | null }> {
   let query = db
     .selectFrom('users')
-    .select(['id', 'batch_size', 'refresh_minute_of_day', 'time_zone'])
+    .select(['id', 'pace_minutes', 'refresh_minute_of_day', 'time_zone'])
     .where('blocked_at', 'is', null)
     .orderBy('id')
     .limit(USERS_PAGE_SIZE);
   if (afterId !== null) query = query.where('id', '>', afterId);
   const users = (await query.execute()).map((row) => ({
     id: row.id,
-    batchSize: row.batch_size,
+    paceMinutes: row.pace_minutes,
     refreshMinuteOfDay: row.refresh_minute_of_day,
     timeZone: row.time_zone,
   }));
@@ -62,7 +64,7 @@ export async function findBatchUser(
 ): Promise<BatchUser | undefined> {
   const row = await db
     .selectFrom('users')
-    .select(['id', 'batch_size', 'refresh_minute_of_day', 'time_zone'])
+    .select(['id', 'pace_minutes', 'refresh_minute_of_day', 'time_zone'])
     .where('id', '=', userId)
     .where('blocked_at', 'is', null)
     .executeTakeFirst();
@@ -70,7 +72,7 @@ export async function findBatchUser(
     ? undefined
     : {
         id: row.id,
-        batchSize: row.batch_size,
+        paceMinutes: row.pace_minutes,
         refreshMinuteOfDay: row.refresh_minute_of_day,
         timeZone: row.time_zone,
       };

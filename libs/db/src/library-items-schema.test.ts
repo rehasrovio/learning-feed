@@ -133,6 +133,8 @@ describe('rolling back LF-45', () => {
     await libraryItem();
     await db.insertInto('user_subjects').values({ user_id: userId, subject: 'science' }).execute();
 
+    await migrateDown(db); // LF-59: daily pace
+
     await migrateDown(db); // LF-62: content covers
 
     await migrateDown(db); // LF-61: open sign-in

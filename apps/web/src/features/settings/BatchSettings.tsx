@@ -1,8 +1,6 @@
 import {
-  BATCH_SIZES,
   formatClockTime,
   parseClockTime,
-  type BatchSize,
   type UpdateSettingsRequest,
   type UserSettings,
 } from '@learning-feed/shared';
@@ -10,6 +8,7 @@ import { useId, useState } from 'react';
 import { useSettingsQuery, useUpdateSettingsMutation } from '../../data/queries.js';
 import { RejectedRequestError } from '../../data/request-errors.js';
 import { deviceTimeZoneSetting } from '../../platform/clock.js';
+import { PacePicker } from '../../ui/PacePicker.js';
 import { StatusPanel } from '../../ui/StatusPanel.js';
 import './settings.css';
 
@@ -22,7 +21,7 @@ function fieldErrorsOf(error: Error | null): FieldErrors {
 /** Only the fields that differ from what the server has, so a save changes nothing else. */
 function changesBetween(saved: UserSettings, draft: UserSettings): UpdateSettingsRequest | null {
   const change: { -readonly [K in keyof UpdateSettingsRequest]: UpdateSettingsRequest[K] } = {};
-  if (draft.batchSize !== saved.batchSize) change.batchSize = draft.batchSize;
+  if (draft.paceMinutes !== saved.paceMinutes) change.paceMinutes = draft.paceMinutes;
   if (draft.refreshMinuteOfDay !== saved.refreshMinuteOfDay) {
     change.refreshMinuteOfDay = draft.refreshMinuteOfDay;
   }
@@ -71,30 +70,21 @@ function BatchSettingsForm({ saved, update }: FormProps) {
         Your daily batch
       </h2>
 
-      <fieldset className="batch-settings__field">
-        <legend className="batch-settings__label">Cards per batch</legend>
-        <div className="segmented">
-          {BATCH_SIZES.map((size: BatchSize) => (
-            <label key={size} className="segmented__option">
-              <input
-                type="radio"
-                name={`${ids}-size`}
-                value={size}
-                checked={draft.batchSize === size}
-                onChange={() => {
-                  setDraft({ ...draft, batchSize: size });
-                }}
-              />
-              {size}
-            </label>
-          ))}
-        </div>
-        {serverErrors['batchSize'] ? (
+      <div className="batch-settings__field">
+        <PacePicker
+          name={`${ids}-pace`}
+          legend="Daily pace"
+          value={draft.paceMinutes}
+          onChange={(pace) => {
+            setDraft({ ...draft, paceMinutes: pace });
+          }}
+        />
+        {serverErrors['paceMinutes'] ? (
           <p className="field-error" role="alert">
-            {serverErrors['batchSize'][0]}
+            {serverErrors['paceMinutes'][0]}
           </p>
         ) : null}
-      </fieldset>
+      </div>
 
       <div className="batch-settings__field">
         <label className="batch-settings__label" htmlFor={`${ids}-time`}>
@@ -163,7 +153,7 @@ function BatchSettingsForm({ saved, update }: FormProps) {
 }
 
 /**
- * Batch size, refresh time and time zone, saved on the server (`/v1/settings`) so the daily
+ * Daily pace, refresh time and time zone, saved on the server (`/v1/settings`) so the daily
  * build makes the right batch at the right local time. Shown in its loading and error states.
  */
 export function BatchSettings() {

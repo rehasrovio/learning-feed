@@ -1,7 +1,8 @@
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isUniqueViolation } from './errors.js';
 import { newId } from './ids.js';
+import { migrateDown, migrateToLatest } from './migrator.js';
 import type { Database, NewBatchItemRow, NewInteractionRow } from './schema.js';
 import {
   createTestDatabase,
@@ -84,18 +85,42 @@ describe('daily batch schema', () => {
   });
 
   describe('user settings', () => {
-    it('default to 10 cards at 07:00 UTC', async () => {
+    it('default to a 10-minute pace (the older size 20) at 07:00 UTC', async () => {
       const user = await db
         .selectFrom('users')
-        .select(['batch_size', 'refresh_minute_of_day', 'time_zone'])
+        .select(['pace_minutes', 'batch_size', 'refresh_minute_of_day', 'time_zone'])
         .where('id', '=', userId)
         .executeTakeFirstOrThrow();
 
-      expect(user).toEqual({ batch_size: 10, refresh_minute_of_day: 420, time_zone: 'UTC' });
+      expect(user).toEqual({
+        pace_minutes: 10,
+        batch_size: 20,
+        refresh_minute_of_day: 420,
+        time_zone: 'UTC',
+      });
+    });
+
+    it('map each existing batch size to its pace when the pace arrives (LF-59)', async () => {
+      await migrateDown(db); // LF-59: daily pace
+      const sizes = [10, 20, 30] as const;
+      const ids = [userId, (await insertTestUser(db)).id, (await insertTestUser(db)).id];
+      for (const [index, id] of ids.entries()) {
+        await sql`UPDATE users SET batch_size = ${sizes[index]} WHERE id = ${id}`.execute(db);
+      }
+
+      await migrateToLatest(db);
+
+      const rows = await db
+        .selectFrom('users')
+        .select(['id', 'pace_minutes'])
+        .where('id', 'in', ids)
+        .execute();
+      expect(ids.map((id) => rows.find((row) => row.id === id)?.pace_minutes)).toEqual([5, 10, 15]);
     });
 
     it.each([
       [{ batch_size: 15 as 10 }, /users_batch_size_known/],
+      [{ pace_minutes: 7 as 5 }, /users_pace_minutes_known/],
       [{ refresh_minute_of_day: 1440 }, /users_refresh_minute_range/],
       [{ time_zone: '' }, /users_time_zone_length/],
     ])('refuses %j', async (change, constraint) => {

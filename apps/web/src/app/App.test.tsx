@@ -41,15 +41,18 @@ describe('App', () => {
     renderApp({ store });
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'What do you want to get good at?' }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'What do you want to understand better?',
+      }),
     ).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Science' }));
+    fireEvent.click(screen.getByRole('radio', { name: /15 min/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('radio', { name: '20 cards' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
-    expect(loadOnboarding(store)?.batchSize).toBe(20);
+    expect(loadOnboarding(store)?.paceMinutes).toBe(15);
   });
 
   it('opens on Today once onboarding is done', async () => {

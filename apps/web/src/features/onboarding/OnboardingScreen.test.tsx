@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFixtureFeedSource } from '../../data/fixture-feed-source.js';
 import { NetworkError } from '../../data/request-errors.js';
@@ -14,7 +14,7 @@ afterEach(() => {
 const signal = new AbortController().signal;
 
 async function pickSubjects(names: readonly string[]) {
-  await screen.findByRole('heading', { name: 'What do you want to get good at?' });
+  await screen.findByRole('heading', { name: 'What do you want to understand better?' });
   for (const name of names) {
     fireEvent.click(screen.getByRole('button', { name }));
   }
@@ -23,7 +23,7 @@ async function pickSubjects(names: readonly string[]) {
 describe('Onboarding', () => {
   it('needs at least one subject before moving on', async () => {
     renderApp({ store: createMemoryStore() });
-    await screen.findByRole('heading', { name: 'What do you want to get good at?' });
+    await screen.findByRole('heading', { name: 'What do you want to understand better?' });
 
     const next = screen.getByRole('button', { name: 'Continue' });
     expect(next.hasAttribute('disabled')).toBe(true);
@@ -49,7 +49,8 @@ describe('Onboarding', () => {
       'psychology',
       'science',
     ]);
-    expect(loadOnboarding(store)?.batchSize).toBe(10);
+    expect(loadOnboarding(store)?.paceMinutes).toBe(10);
+    expect(await feedSource.getSettings(signal)).toMatchObject({ paceMinutes: 10 });
   });
 
   it('says why the choices could not be saved and finishes on a second try', async () => {
@@ -74,6 +75,28 @@ describe('Onboarding', () => {
     expect(loadOnboarding(store)).not.toBeNull();
   });
 
+  it('asks for a pace in minutes, with the ideas each brings, and saves the one picked', async () => {
+    const feedSource = createFixtureFeedSource();
+    renderApp({ store: createMemoryStore(), feedSource });
+    await pickSubjects(['Science']);
+
+    const paces = screen.getByRole('group', { name: 'A comfortable daily pace' });
+    expect(
+      within(paces)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual(['5 min3 ideas', '10 min5 ideas', '15 min8 ideas']);
+    expect(within(paces).getByRole<HTMLInputElement>('radio', { name: /10 min/ }).checked).toBe(
+      true,
+    );
+    fireEvent.click(within(paces).getByRole('radio', { name: /^5 min/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start reading' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined();
+    expect(await feedSource.getSettings(signal)).toMatchObject({ paceMinutes: 5, batchSize: 10 });
+  });
+
   it('offers to add the app to the home screen', async () => {
     renderApp({ store: createMemoryStore() });
     await pickSubjects(['Science']);
@@ -83,7 +106,7 @@ describe('Onboarding', () => {
     expect(screen.getByText(/Add to Home Screen/)).toBeDefined();
   });
 
-  it('still counts as done for a device that onboarded with topics before LF-54', () => {
+  it('still counts as done for a device that onboarded with topics and a batch size', () => {
     const store = createMemoryStore();
     store.write(
       'lf.onboarding.v1',
@@ -94,6 +117,6 @@ describe('Onboarding', () => {
       }),
     );
 
-    expect(loadOnboarding(store)).toEqual({ batchSize: 10, completedAt: '2026-12-01T08:00:00Z' });
+    expect(loadOnboarding(store)).toEqual({ completedAt: '2026-12-01T08:00:00Z' });
   });
 });

@@ -31,7 +31,7 @@ export function fakeInstallPrompt(state: InstallState = 'manual'): InstallPrompt
 export function onboardedStore(): KeyValueStore {
   const store = createMemoryStore();
   saveOnboarding(store, {
-    batchSize: 10,
+    paceMinutes: 10,
     completedAt: '2026-12-01T09:00:00Z',
   });
   return store;
