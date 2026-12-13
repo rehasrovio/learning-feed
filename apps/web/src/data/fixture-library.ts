@@ -7,6 +7,7 @@ import type {
 import { libraryResponseSchema, PAGE_LIMIT_DEFAULT } from '@learning-feed/shared';
 import {
   contentDetailFixtures,
+  fixtureId,
   libraryItemFixtureId,
   libraryItemFixtures,
 } from '@learning-feed/shared/fixtures';
@@ -14,18 +15,23 @@ import type { InteractionSender } from '../features/actions/outbox.js';
 import type { LibraryPageRequest } from './feed-source.js';
 
 /**
- * The fixture build's Library (LF-20, LF-58), in memory, following the server's rules
- * (the API's `library-store.ts`): the three saved fixture items, the library card of the
- * fixture day's batch (unread until opened), then whatever the actions sent from this tab
- * change. Only library items are known, as on the server: Today's source cards never appear.
+ * The fixture build's Library (LF-20, LF-58, LF-68), in memory, following the server's
+ * rules (the API's `library-store.ts`): the three saved fixture items, the library card of
+ * the fixture day's batch (on Today, so never Unread), a card from an earlier batch nobody
+ * got to (Unread until finished, saved or skipped), then whatever the actions sent from
+ * this tab change. Only library items are known, as on the server: Today's source cards
+ * never appear.
  */
 export interface FixtureLibrary {
   readonly getLibrary: (query: LibraryPageRequest, signal: AbortSignal) => Promise<LibraryResponse>;
   readonly record: (actions: readonly InteractionInput[]) => void;
 }
 
-/** The fixture day's batch holds one library card: it is the only one Unread can list. */
-const CURRENT_BATCH = [libraryItemFixtureId];
+/** A card served in an earlier batch and never acted on: the one card Unread lists. */
+export const earlierLibraryItemFixtureId = fixtureId('item', 64);
+
+/** The library cards of earlier batches, in batch order: the only ones Unread can list. */
+const EARLIER_BATCHES = [earlierLibraryItemFixtureId];
 
 function freshCopy(itemId: string, detail: ContentDetail): LibraryItem {
   return {
@@ -55,7 +61,7 @@ interface Entry {
 
 /** What each filter sorts by, as the server's rank: a later value is newer. */
 function rankOf({ item, doneAt }: Entry, state: LibraryPageRequest['state']): string {
-  const unreadRank = String(CURRENT_BATCH.length - CURRENT_BATCH.indexOf(item.itemId));
+  const unreadRank = String(EARLIER_BATCHES.length - EARLIER_BATCHES.indexOf(item.itemId));
   switch (state) {
     case 'unread':
       return unreadRank;
@@ -74,7 +80,8 @@ function rankOf({ item, doneAt }: Entry, state: LibraryPageRequest['state']): st
 }
 
 function inFilter({ item, skipped }: Entry, state: LibraryPageRequest['state']): boolean {
-  const unread = item.state === 'unread' && !skipped && CURRENT_BATCH.includes(item.itemId);
+  const unread =
+    item.state !== 'done' && !item.saved && !skipped && EARLIER_BATCHES.includes(item.itemId);
   switch (state) {
     case 'unread':
       return unread;
@@ -100,6 +107,11 @@ export function createFixtureLibrary(): FixtureLibrary {
   }
   entries.set(libraryItemFixtureId, {
     item: freshCopy(libraryItemFixtureId, contentDetailFixtures.science.card),
+    skipped: false,
+    doneAt: null,
+  });
+  entries.set(earlierLibraryItemFixtureId, {
+    item: freshCopy(earlierLibraryItemFixtureId, contentDetailFixtures.psychology.card),
     skipped: false,
     doneAt: null,
   });

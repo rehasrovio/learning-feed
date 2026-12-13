@@ -12,25 +12,24 @@ import './library.css';
 
 const FILTERS: readonly { readonly value: LibraryTab; readonly label: string }[] = [
   { value: 'unread', label: 'Unread' },
-  { value: 'read', label: 'Read' },
   { value: 'saved', label: 'Saved' },
   { value: 'done', label: 'Done' },
 ];
 
 const EMPTY_MESSAGE: Record<LibraryTab, string> = {
-  unread: "Nothing unread. Today's cards you haven't opened show here until the next batch.",
-  read: "Nothing here yet. Cards you open and don't finish show here.",
+  unread:
+    "Nothing waiting. Cards from earlier days that you haven't finished, saved or skipped wait here. Today's cards are on Today.",
   saved: 'Nothing saved yet. Save a card from Today to keep it here.',
   done: 'Nothing done yet. Finish a card or lesson to see it here.',
 };
 
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' });
 
-/** The line under an item: when it was saved, else opened, else that it is today's. */
+/** The line under an item: when it was saved, else opened, else that it was never opened. */
 function whenLine(item: LibraryItem): string {
   if (item.savedAt !== null) return `Saved ${shortDate.format(new Date(item.savedAt))}`;
   if (item.lastOpenedAt !== null) return `Opened ${shortDate.format(new Date(item.lastOpenedAt))}`;
-  return "In today's set";
+  return 'Not opened yet';
 }
 
 interface LibraryScreenProps {
@@ -39,9 +38,9 @@ interface LibraryScreenProps {
 }
 
 /**
- * The Library (LF-20, LF-58): where every card stands. Unread is today's batch not opened
- * yet (it follows the batch), Read is opened but not finished, Saved is what the user
- * kept, whatever its stage, and Done is finished. The list is finite: older items load
+ * The Library (LF-20, LF-58, LF-68): three places. Unread is every card from an earlier
+ * day not finished, saved or skipped (today's cards stay on Today until the next batch),
+ * Saved is what the user kept, whatever its stage, and Done is finished. The list is finite: older items load
  * only on "Show older". Opening an item records an `open` outside any batch and reads it
  * in the reader, where it can be finished or, if saved, removed. Actions wait on the
  * device until sent, and the list shows them at once.

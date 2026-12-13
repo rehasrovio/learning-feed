@@ -79,9 +79,10 @@ The batch is built by the daily job (`apps/jobs`, `build-batch`), with one excep
 - The Library is derived from the interactions log; nothing else stores it.
 - **Saved** is a mark, not a stage: an item is saved when its latest `save`, `skip` or `unsave` is a `save`. `unsave` (sent with `batchId: null`) removes the mark, and a later `save` brings it back.
 - **Stage** (`state` on each item): `done` if the item was ever finished (`done`); otherwise `read` if it was ever opened; otherwise `unread`. `lastOpenedAt` is the latest `open`.
-- **Filters** (LF-58):
-  - `unread`: the current batch's cards (the latest batch dated on or before the user's local today) not opened and not skipped, in batch order. It follows the batch: when the next batch arrives, the day before's unread cards drop out.
-  - `read`: opened, not finished, any day; last opened first.
+- **Current batch:** the latest batch dated on or before the user's local today. Its cards are read on Today, so the Library leaves them out of `unread` until the next batch arrives.
+- **Filters** (LF-58, LF-68):
+  - `unread`: cards served in an earlier batch (not the current one) that are not finished, not saved and not skipped, opened or not. They build up day after day, so a card nobody got to waits here rather than vanishing. Newest batch first, in batch order within a batch. Before LF-68 it was the current batch's unopened cards.
+  - `read`: opened, not finished, any day; last opened first. The app no longer shows it; kept for older clients.
   - `saved`: saved, whatever the stage; last saved first.
   - `done`: finished, any day; last finished first.
   - `all`: everything above; most recent activity first.

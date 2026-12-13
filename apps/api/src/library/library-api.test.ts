@@ -64,7 +64,7 @@ async function act(itemId: string, type: InteractionType, owner = userId): Promi
 
 const titles = (page: LibraryResponse) => page.items.map((item) => item.title);
 
-/** Serves `itemIds` to `owner` as the batch of `batchDate`, in that order. */
+/** Serves `itemIds` to `owner` as the batch of `batchDate`, in that order (none: an empty batch). */
 async function batchOf(batchDate: string, itemIds: readonly string[], owner = userId) {
   const batchId = newId();
   await db
@@ -77,6 +77,7 @@ async function batchOf(batchDate: string, itemIds: readonly string[], owner = us
       generated_at: new Date(`${batchDate}T01:00:00Z`),
     })
     .execute();
+  if (itemIds.length === 0) return batchId;
   await db
     .insertInto('batch_items')
     .values(
@@ -96,19 +97,27 @@ async function batchOf(batchDate: string, itemIds: readonly string[], owner = us
   return batchId;
 }
 
-/** Dates relative to any real today: both earlier, and one far ahead (built early). */
+/** Dates relative to any real today: all earlier, and one far ahead (built early). */
+const OLDER = '2025-12-31';
 const EARLIER = '2026-01-01';
 const CURRENT = '2026-01-02';
 const AHEAD = '2999-01-01';
 
 describe('GET /v1/library', () => {
-  it("lists the current batch's unopened cards as unread by default, in batch order", async () => {
-    const [first, second, third] = [await card('First'), await card('Second'), await card('Third')];
-    await batchOf(CURRENT, [first, second, third]);
+  it("lists earlier batches' cards as unread by default, newest batch first, in batch order", async () => {
+    const [first, second, older, today] = [
+      await card('First'),
+      await card('Second'),
+      await card('Older'),
+      await card('Today'),
+    ];
+    await batchOf(OLDER, [older]);
+    await batchOf(EARLIER, [first, second]);
+    await batchOf(CURRENT, [today]);
 
     const page = await library();
 
-    expect(titles(page)).toEqual(['First', 'Second', 'Third']);
+    expect(titles(page)).toEqual(['First', 'Second', 'Older']);
     expect(page.nextCursor).toBeNull();
     expect(page.items[0]).toMatchObject({
       itemId: first,
@@ -120,28 +129,54 @@ describe('GET /v1/library', () => {
     });
   });
 
-  it('follows the batch: earlier batches drop out, a batch built ahead waits for its day', async () => {
+  it("leaves today's batch on Today, and a batch built ahead out until its day (LF-68)", async () => {
     const [old, current, ahead] = [await card('Old'), await card('Current'), await card('Ahead')];
     await batchOf(EARLIER, [old]);
     await batchOf(CURRENT, [current]);
     await batchOf(AHEAD, [ahead]);
 
-    expect(titles(await library('?state=unread'))).toEqual(['Current']);
+    expect(titles(await library('?state=unread'))).toEqual(['Old']);
   });
 
-  it('leaves opened and skipped cards out of unread, but keeps a saved unopened one', async () => {
-    const [opened, skipped, saved, untouched] = [
+  it('keeps opened but unfinished cards in unread; finished, saved and skipped ones leave', async () => {
+    const [opened, finished, saved, skipped, untouched] = [
       await card('Opened'),
-      await card('Skipped'),
+      await card('Finished'),
       await card('Saved'),
+      await card('Skipped'),
       await card('Untouched'),
     ];
-    await batchOf(CURRENT, [opened, skipped, saved, untouched]);
-    await act(opened, 'open');
-    await act(skipped, 'skip');
+    await batchOf(EARLIER, [opened, finished, saved, skipped, untouched]);
+    await batchOf(CURRENT, []);
+    const openedAt = await act(opened, 'open');
+    await act(finished, 'open');
+    await act(finished, 'done');
     await act(saved, 'save');
+    await act(skipped, 'skip');
 
-    expect(titles(await library('?state=unread'))).toEqual(['Saved', 'Untouched']);
+    expect((await library('?state=unread')).items).toMatchObject([
+      { title: 'Opened', state: 'read', lastOpenedAt: openedAt },
+      { title: 'Untouched', state: 'unread' },
+    ]);
+  });
+
+  it('puts a card back in unread when its save is taken back', async () => {
+    const kept = await card('Kept');
+    await batchOf(EARLIER, [kept]);
+    await batchOf(CURRENT, []);
+    await act(kept, 'save');
+    expect(titles(await library('?state=unread'))).toEqual([]);
+
+    await act(kept, 'unsave');
+
+    expect(titles(await library('?state=unread'))).toEqual(['Kept']);
+  });
+
+  it('keeps unread cards when no newer batch has come: the latest one stays on Today', async () => {
+    const only = await card('Only');
+    await batchOf(EARLIER, [only]);
+
+    expect(titles(await library('?state=unread'))).toEqual([]);
   });
 
   it('lists read (opened, not finished) and done from any day, latest first', async () => {
@@ -194,8 +229,8 @@ describe('GET /v1/library', () => {
       await card('Opened'),
       await card('Saved old'),
     ];
-    await batchOf(EARLIER, [savedOld, await card('Old, untouched')]);
-    await batchOf(CURRENT, [unread, opened]);
+    await batchOf(EARLIER, [savedOld, unread]);
+    await batchOf(CURRENT, [opened, await card('Today, untouched')]);
     await act(savedOld, 'save');
     await act(opened, 'open');
 
@@ -242,15 +277,17 @@ describe('GET /v1/library', () => {
     const otherId = await userIdFor(db, OTHER_EMAIL);
     const theirs = await card('Theirs', otherId);
     const theirUnread = await card('Their unread', otherId);
-    await batchOf(CURRENT, [theirUnread], otherId);
+    await batchOf(EARLIER, [theirUnread], otherId);
+    await batchOf(CURRENT, [], otherId);
     await act(theirs, 'save', otherId);
-    const mine = await card('Mine');
-    await batchOf(CURRENT, [mine]);
+    const [mine, myUnread] = [await card('Mine'), await card('My unread')];
+    await batchOf(EARLIER, [mine, myUnread]);
+    await batchOf(CURRENT, []);
     await act(mine, 'save');
 
-    for (const state of ['unread', 'saved', 'all']) {
-      expect(titles(await library(`?state=${state}`))).toEqual(['Mine']);
-    }
+    expect(titles(await library('?state=unread'))).toEqual(['My unread']);
+    expect(titles(await library('?state=saved'))).toEqual(['Mine']);
+    expect(titles(await library('?state=all'))).toEqual(['Mine', 'My unread']);
     expect(titles(await library('?state=unread', OTHER_EMAIL))).toEqual(['Their unread']);
     expect(titles(await library('?state=saved', OTHER_EMAIL))).toEqual(['Theirs']);
   });

@@ -4,6 +4,7 @@ import { loadOnboarding } from '../features/onboarding/onboarding-store.js';
 import { OnboardingScreen } from '../features/onboarding/OnboardingScreen.js';
 import { SignedOutScreen } from '../features/session/SignedOutScreen.js';
 import { useSession } from '../features/session/use-session.js';
+import { saveLibraryFilter } from '../features/library/library-filter-store.js';
 import { LibraryScreen } from '../features/library/LibraryScreen.js';
 import type { ReaderTarget } from '../features/reader/reader-target.js';
 import { SubjectsScreen } from '../features/subjects/SubjectsScreen.js';
@@ -71,6 +72,8 @@ export function App() {
         {reading === null && tab === 'today' ? (
           <TodayScreen
             onReviewSaved={() => {
+              // "Review a saved item" opens the Library on Saved, whatever was chosen last.
+              saveLibraryFilter(store, 'saved');
               setTab('library');
             }}
             onOpenContent={setReading}

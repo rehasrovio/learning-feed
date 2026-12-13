@@ -23,9 +23,10 @@ export const LIBRARY_ORDERS = ['newest', 'oldest'] as const;
 export type LibraryOrder = (typeof LIBRARY_ORDERS)[number];
 
 /**
- * The Library's filters (LF-58):
- * - `unread`: the current batch's cards not opened yet and not skipped (it follows the batch);
- * - `read`: opened, not finished, any day;
+ * The Library's filters (LF-58, LF-68):
+ * - `unread`: cards served in an earlier batch (not today's, which is read on Today) that are
+ *   not finished, saved or skipped, opened or not; they build up day after day;
+ * - `read`: opened, not finished, any day (kept for older clients; the app no longer shows it);
  * - `saved`: saved and not removed, whatever the stage (saved is a mark, not a stage);
  * - `done`: finished, any day;
  * - `all`: everything above.

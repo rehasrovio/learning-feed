@@ -11,6 +11,8 @@ import './done.css';
 interface DoneScreenProps {
   batchId: string;
   summary: BatchSummary;
+  /** Back to the first of today's cards, which stay readable all day (LF-68). */
+  onBackToCards: () => void;
   onReviewSaved: () => void;
   onClose: () => void;
   /** Opens the "worth revisiting" item in the reader (LF-21). */
@@ -25,6 +27,7 @@ interface DoneScreenProps {
 export function DoneScreen({
   batchId,
   summary,
+  onBackToCards,
   onReviewSaved,
   onClose,
   onOpenContent,
@@ -46,7 +49,9 @@ export function DoneScreen({
         <h1 className="done__title" id="done-title" tabIndex={-1} ref={heading}>
           You&apos;re done for today.
         </h1>
-        <p className="done__next">The next batch arrives tomorrow.</p>
+        <p className="done__next">
+          Today&apos;s cards stay here until the next batch arrives tomorrow.
+        </p>
       </div>
 
       <dl className="done__counts">
@@ -123,6 +128,9 @@ export function DoneScreen({
       </div>
 
       <div className="done__exits">
+        <button type="button" className="button" onClick={onBackToCards}>
+          Back to today&apos;s cards
+        </button>
         <button type="button" className="button" onClick={onReviewSaved}>
           Review a saved item
         </button>

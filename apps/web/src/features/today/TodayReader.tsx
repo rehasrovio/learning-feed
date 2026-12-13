@@ -12,6 +12,7 @@ import { TodayCardView } from './TodayCardView.js';
 import {
   applyCommand,
   isFinished,
+  isRead,
   loadProgress,
   saveProgress,
   startProgress,
@@ -73,9 +74,17 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
     outbox.enqueue({ itemId: card.item.id, batchId: batch.id, type });
   }
 
+  /** Records an open and marks the card read, without moving off it (LF-68). */
+  function markOpened(card: TodayCard): void {
+    record(card, 'open');
+    const next = applyCommand(progress, cards, { type: 'opened', itemId: card.item.id });
+    saveProgress(store, next);
+    setProgress(next);
+  }
+
   /** A library card opens in the reader; a source card opens its link in a new tab. */
   function openCard(card: TodayCard): void {
-    record(card, 'open');
+    markOpened(card);
     if (card.content !== null) {
       onOpenContent({
         contentId: card.content.id,
@@ -136,11 +145,27 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
     };
   }, []);
 
+  /** Back to the first card: today's batch stays readable until the next one (LF-68). */
+  function backToCards(): void {
+    setClosed(false);
+    setNotice(null);
+    update({ type: 'restart' });
+  }
+
   if (current === undefined || isFinished(progress, cards)) {
     if (closed) {
       return (
-        <StatusPanel tone="empty" title="See you tomorrow.">
-          That was today&apos;s batch. A new one arrives tomorrow morning.
+        <StatusPanel
+          tone="empty"
+          title="See you tomorrow."
+          actions={
+            <button type="button" className="button" onClick={backToCards}>
+              Back to today&apos;s cards
+            </button>
+          }
+        >
+          That was today&apos;s batch. Its cards stay here until the next one arrives tomorrow
+          morning.
         </StatusPanel>
       );
     }
@@ -148,6 +173,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
       <DoneScreen
         batchId={batch.id}
         summary={summarise(progress, cards)}
+        onBackToCards={backToCards}
         onReviewSaved={onReviewSaved}
         onClose={() => {
           setClosed(true);
@@ -200,10 +226,11 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
         <TodayCardView
           key={current.item.id}
           card={current}
+          read={isRead(progress, current)}
           now={clock.now()}
           onIntent={act}
           onOpenLink={() => {
-            record(current, 'open');
+            markOpened(current);
           }}
         />
       </div>
@@ -215,7 +242,7 @@ export function TodayReader({ batch, onReviewSaved, onOpenContent }: TodayReader
           act('open');
         }}
         onOpenLink={() => {
-          record(current, 'open');
+          markOpened(current);
         }}
         onSave={() => {
           act('save');

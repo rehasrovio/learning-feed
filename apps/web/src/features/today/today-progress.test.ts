@@ -6,6 +6,7 @@ import {
   applyCommand,
   isFinished,
   loadProgress,
+  isRead,
   saveProgress,
   startProgress,
   summarise,
@@ -37,7 +38,13 @@ describe('startProgress', () => {
   });
 
   it("continues from this device's stored progress for the same batch", () => {
-    const stored: TodayProgress = { batchId, cursor: 4, decisions: {}, seenItemIds: [] };
+    const stored: TodayProgress = {
+      batchId,
+      cursor: 4,
+      decisions: {},
+      seenItemIds: [],
+      openedItemIds: [],
+    };
 
     expect(startProgress(batchId, cards, stored).cursor).toBe(4);
   });
@@ -48,6 +55,7 @@ describe('startProgress', () => {
       cursor: 4,
       decisions: {},
       seenItemIds: [],
+      openedItemIds: [],
     };
 
     expect(startProgress(batchId, undecided, stored).cursor).toBe(0);
@@ -139,13 +147,53 @@ describe('summarise', () => {
       cursor: 0,
       decisions: { [idOf(0)]: 'skip' },
       seenItemIds: [],
+      openedItemIds: [],
     };
 
     expect(summarise(progress, cards).saved).toBe(0);
   });
 });
 
+describe('the batch stays readable all day (LF-68)', () => {
+  it('goes back to the first card after the end, keeping every decision', () => {
+    const decided = applyCommand(startProgress(batchId, undecided, null), undecided, {
+      type: 'decide',
+      decision: 'save',
+    });
+    const finished = applyCommand(decided, undecided, { type: 'finish' });
+
+    const again = applyCommand(finished, undecided, { type: 'restart' });
+
+    expect(again.cursor).toBe(0);
+    expect(isFinished(again, undecided)).toBe(false);
+    expect(again.decisions).toEqual(decided.decisions);
+  });
+
+  it('marks a card read once it is opened here, or when the server says it was', () => {
+    const [first, second] = undecided.map((card) => ({ ...card, opened: false }));
+    if (first === undefined || second === undefined) throw new Error('fixture too short');
+    const start = startProgress(batchId, undecided, null);
+
+    expect(isRead(start, first)).toBe(false);
+    const opened = applyCommand(start, undecided, { type: 'opened', itemId: first.item.id });
+    expect(isRead(opened, first)).toBe(true);
+    expect(applyCommand(opened, undecided, { type: 'opened', itemId: first.item.id })).toBe(opened);
+    expect(opened.cursor).toBe(start.cursor);
+    expect(isRead(start, { ...second, opened: true })).toBe(true);
+  });
+});
+
 describe('stored progress', () => {
+  it('reads progress stored before LF-68, which has no opened list', () => {
+    const store = createMemoryStore();
+    store.write(
+      'lf.today-progress.v1',
+      JSON.stringify({ batchId, cursor: 1, decisions: {}, seenItemIds: [] }),
+    );
+
+    expect(loadProgress(store)?.openedItemIds).toEqual([]);
+  });
+
   it('survives a restart', () => {
     const store = createMemoryStore();
     const progress = applyCommand(startProgress(batchId, undecided, null), undecided, {

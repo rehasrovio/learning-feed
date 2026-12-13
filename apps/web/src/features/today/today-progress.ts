@@ -18,6 +18,8 @@ export interface TodayProgress {
   decisions: Readonly<Record<string, CardDecision>>;
   /** Item ids of cards the reader has moved past or acted on. */
   seenItemIds: readonly string[];
+  /** Item ids of cards opened on this device (LF-68); the server's `opened` adds the rest. */
+  openedItemIds: readonly string[];
 }
 
 export type ProgressCommand =
@@ -26,7 +28,11 @@ export type ProgressCommand =
   | { type: 'decide'; decision: CardDecision }
   | { type: 'finish' }
   /** Takes back a save (the toast's Undo): the card is undecided and on screen again. */
-  | { type: 'undo_save'; itemId: string };
+  | { type: 'undo_save'; itemId: string }
+  /** Marks a card as read: it was opened in the reader or its link followed (LF-68). */
+  | { type: 'opened'; itemId: string }
+  /** Back to the first card after the end: the batch stays readable all day (LF-68). */
+  | { type: 'restart' };
 
 export const TODAY_PROGRESS_KEY = 'lf.today-progress.v1';
 
@@ -35,6 +41,8 @@ const storedProgressSchema = z.object({
   cursor: z.number().int().min(0),
   decisions: z.record(idSchema, z.enum(CARD_DECISIONS)),
   seenItemIds: z.array(idSchema),
+  // Progress stored before LF-68 has no opened list; the server's `opened` covers it.
+  openedItemIds: z.array(idSchema).default([]),
 });
 
 /**
@@ -55,6 +63,7 @@ export function startProgress(
     cursor: firstUndecided === -1 ? cards.length : firstUndecided,
     decisions: {},
     seenItemIds: [],
+    openedItemIds: [],
   };
 }
 
@@ -63,8 +72,15 @@ export function applyCommand(
   cards: readonly TodayCard[],
   command: ProgressCommand,
 ): TodayProgress {
-  if (command.type === 'undo_save') {
-    return undoSave(progress, cards, command.itemId);
+  switch (command.type) {
+    case 'undo_save':
+      return undoSave(progress, cards, command.itemId);
+    case 'opened':
+      return progress.openedItemIds.includes(command.itemId)
+        ? progress
+        : { ...progress, openedItemIds: [...progress.openedItemIds, command.itemId] };
+    case 'restart':
+      return { ...progress, cursor: 0 };
   }
   const current = cards[progress.cursor];
   if (current === undefined) {
@@ -108,6 +124,11 @@ function undoSave(
 
 export function isFinished(progress: TodayProgress, cards: readonly TodayCard[]): boolean {
   return progress.cursor >= cards.length;
+}
+
+/** Whether a card has been read: opened here or, as the server says, anywhere (LF-68). */
+export function isRead(progress: TodayProgress, card: TodayCard): boolean {
+  return card.opened || progress.openedItemIds.includes(card.item.id);
 }
 
 /** The decision that counts for a card: this device's, else the server's. */
