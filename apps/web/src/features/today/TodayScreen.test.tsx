@@ -376,7 +376,7 @@ describe('Today: the end of the batch', () => {
     expect(counts).toEqual(['6', '3']);
   });
 
-  it('offers exactly two ways out of Done', async () => {
+  it('offers three ways out of Done, one of them back to the cards (LF-68)', async () => {
     renderApp();
     await currentCard();
     fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
@@ -389,9 +389,43 @@ describe('Today: the end of the batch', () => {
       within(done)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Review a saved item', 'Close']);
+    ).toEqual(["Back to today's cards", 'Review a saved item', 'Close']);
     fireEvent.click(within(done).getByRole('button', { name: 'Close' }));
     expect(screen.getByRole('heading', { name: 'See you tomorrow.' })).toBeDefined();
+  });
+
+  it("keeps today's cards after the end: back to the first card from Done or after Close", async () => {
+    renderApp();
+    await currentCard();
+    const position = () =>
+      screen.getByRole('progressbar', { name: "Today's batch" }).getAttribute('aria-valuetext');
+    function readToTheEnd() {
+      while (screen.queryByRole('button', { name: 'Next card' }) !== null) {
+        fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+      }
+    }
+
+    readToTheEnd();
+    fireEvent.click(await screen.findByRole('button', { name: "Back to today's cards" }));
+    await currentCard();
+    expect(position()).toMatch(/^1 of /);
+
+    readToTheEnd();
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: "Back to today's cards" }));
+    await currentCard();
+    expect(position()).toMatch(/^1 of /);
+  });
+
+  it('shows Unread on a card until it is opened, then Read (LF-68)', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    renderApp();
+    const card = await currentCard();
+    expect(within(card).getByText('Unread')).toBeDefined();
+
+    press('Enter');
+
+    expect(within(await currentCard()).getByText('Read')).toBeDefined();
   });
 
   it('keeps the optional reflection on the device', async () => {
@@ -414,8 +448,10 @@ describe('Today: the end of the batch', () => {
     );
   });
 
-  it('sends "Review a saved item" to the Library tab', async () => {
-    renderApp();
+  it('sends "Review a saved item" to the Library, on Saved whatever was chosen last', async () => {
+    const store = onboardedStore();
+    store.write('lf.library-filter.v1', JSON.stringify('done'));
+    renderApp({ store });
     await currentCard();
     press('j');
     press('j');
@@ -425,6 +461,7 @@ describe('Today: the end of the batch', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Review a saved item' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeDefined();
+    expect(screen.getByRole('radio', { name: 'Saved' })).toHaveProperty('checked', true);
   });
 });
 

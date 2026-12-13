@@ -1,7 +1,7 @@
 import type { InteractionInput } from '@learning-feed/shared';
 import { libraryItemFixtureId, libraryItemFixtures } from '@learning-feed/shared/fixtures';
 import { describe, expect, it } from 'vitest';
-import { createFixtureLibrary } from './fixture-library.js';
+import { createFixtureLibrary, earlierLibraryItemFixtureId } from './fixture-library.js';
 
 const signal = new AbortController().signal;
 
@@ -16,20 +16,35 @@ function action(
 const ids = (items: readonly { itemId: string }[]) => items.map((item) => item.itemId);
 
 describe('the fixture Library', () => {
-  it("lists the day's library card as unread until it is opened", async () => {
+  it("lists an earlier day's card as unread, opened or not, until it is finished", async () => {
+    const library = createFixtureLibrary();
+    const unread = async () => ids((await library.getLibrary({ state: 'unread' }, signal)).items);
+
+    expect(await unread()).toEqual([earlierLibraryItemFixtureId]);
+
+    library.record([action(earlierLibraryItemFixtureId, 'open', '2026-12-05T09:01:00Z')]);
+    expect(await unread()).toEqual([earlierLibraryItemFixtureId]);
+
+    library.record([action(earlierLibraryItemFixtureId, 'done', '2026-12-05T09:02:00Z')]);
+    expect(await unread()).toEqual([]);
+  });
+
+  it("never lists today's batch as unread: it is read on Today", async () => {
     const library = createFixtureLibrary();
 
-    expect(ids((await library.getLibrary({ state: 'unread' }, signal)).items)).toEqual([
+    expect(ids((await library.getLibrary({ state: 'unread' }, signal)).items)).not.toContain(
       libraryItemFixtureId,
-    ]);
+    );
+  });
 
-    library.record([action(libraryItemFixtureId, 'open', '2026-12-05T09:01:00Z')]);
+  it('takes a saved or skipped card out of unread', async () => {
+    const saving = createFixtureLibrary();
+    saving.record([action(earlierLibraryItemFixtureId, 'save', '2026-12-05T09:01:00Z')]);
+    const skipping = createFixtureLibrary();
+    skipping.record([action(earlierLibraryItemFixtureId, 'skip', '2026-12-05T09:01:00Z')]);
 
-    expect((await library.getLibrary({ state: 'unread' }, signal)).items).toEqual([]);
-    expect(ids((await library.getLibrary({ state: 'read' }, signal)).items)).toEqual([
-      libraryItemFixtureId,
-      libraryItemFixtures.read.itemId,
-    ]);
+    expect((await saving.getLibrary({ state: 'unread' }, signal)).items).toEqual([]);
+    expect((await skipping.getLibrary({ state: 'unread' }, signal)).items).toEqual([]);
   });
 
   it('follows the actions sent, as the server does', async () => {

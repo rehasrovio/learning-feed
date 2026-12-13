@@ -80,11 +80,12 @@ function applyAction({ item, skipped }: Pending, action: InteractionInput): Pend
 }
 
 /**
- * Whether an item belongs under `filter`. Only an item the server listed as unread can
- * stay unread: the device cannot tell which cards are in the current batch.
+ * Whether an item belongs under `filter`. Unread is not finished, not saved and not
+ * skipped, opened or not (LF-68). Only an item the server listed as unread can stay
+ * there: the device cannot tell which cards came in an earlier batch.
  */
 function belongs({ item, skipped }: Pending, filter: LibraryFilter, listed: boolean): boolean {
-  const unread = item.state === 'unread' && !skipped && listed;
+  const unread = item.state !== 'done' && !item.saved && !skipped && listed;
   switch (filter) {
     case 'unread':
       return unread;

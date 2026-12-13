@@ -14,6 +14,8 @@ import { intentFromGesture, type CardIntent } from './card-input.js';
 
 interface TodayCardViewProps {
   card: TodayCard;
+  /** Whether the card was opened, here or elsewhere: shown as a Read or Unread chip (LF-68). */
+  read: boolean;
   now: Date;
   onIntent: (intent: CardIntent) => void;
   /** Called when the title link is followed, so the open is recorded once. */
@@ -30,7 +32,7 @@ interface PointerStart {
  * One full-width card. Swipes and taps on it become intents; the title is also a real
  * link so keyboard and screen-reader users open it the usual way.
  */
-export function TodayCardView({ card, now, onIntent, onOpenLink }: TodayCardViewProps) {
+export function TodayCardView({ card, read, now, onIntent, onOpenLink }: TodayCardViewProps) {
   const start = useRef<PointerStart | null>(null);
   const titleId = `card-title-${card.item.id}`;
   const age = formatAge(card.item.publishedAt, now);
@@ -64,7 +66,14 @@ export function TodayCardView({ card, now, onIntent, onOpenLink }: TodayCardView
         start.current = null;
       }}
     >
-      <p className="today-card__kind">{formatCardKind(card.kind)}</p>
+      <p className="today-card__kind">
+        {formatCardKind(card.kind)}
+        <span
+          className={read ? 'today-card__state' : 'today-card__state today-card__state--unread'}
+        >
+          {read ? 'Read' : 'Unread'}
+        </span>
+      </p>
 
       {card.kind === 'video' ? (
         <VideoThumbnail durationSeconds={card.item.durationSeconds} />

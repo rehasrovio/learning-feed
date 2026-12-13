@@ -1,7 +1,6 @@
 import type { LibraryResponse } from '@learning-feed/shared';
 import {
   contentDetailFixtures,
-  libraryItemFixtureId,
   libraryItemFixtures,
   libraryResponseFixtures,
 } from '@learning-feed/shared/fixtures';
@@ -9,6 +8,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FeedSource } from '../../data/feed-source.js';
 import { createFixtureFeedSource } from '../../data/fixture-feed-source.js';
+import { earlierLibraryItemFixtureId } from '../../data/fixture-library.js';
 import { NetworkError } from '../../data/request-errors.js';
 import { onboardedStore, renderApp } from '../../test-support.js';
 
@@ -18,7 +18,9 @@ afterEach(() => {
 });
 
 const { unread, read, done } = libraryItemFixtures;
-/** The library card of the fixture day's batch: the one card Unread lists at first. */
+/** The card from an earlier batch nobody got to: the one card Unread lists at first. */
+const waiting = contentDetailFixtures.psychology.card;
+/** The library card of the fixture day's batch: on Today, never under Unread. */
 const todays = contentDetailFixtures.science.card;
 
 function libraryAnswering(getLibrary: FeedSource['getLibrary']): FeedSource {
@@ -43,15 +45,27 @@ function chooseFilter(label: string) {
   fireEvent.click(screen.getByRole('radio', { name: label }));
 }
 
-describe('Library (LF-20, LF-58)', () => {
-  it("opens on Unread: today's cards not opened yet, with subject, type and read time", async () => {
+describe('Library (LF-20, LF-58, LF-68)', () => {
+  it("opens on Unread: earlier days' cards not finished, with subject, type and read time", async () => {
     await openLibrary();
 
-    expect(await listedTitles()).toEqual([todays.title]);
-    const item = screen.getByRole('button', { name: new RegExp(todays.title) });
-    expect(within(item).getByText(/Science · Card · \d+ min read/)).toBeDefined();
-    expect(within(item).getByText("In today's set")).toBeDefined();
+    expect(await listedTitles()).toEqual([waiting.title]);
+    expect(await listedTitles()).not.toContain(todays.title);
+    const item = screen.getByRole('button', { name: new RegExp(waiting.title) });
+    expect(within(item).getByText(/Psychology · Card · \d+ min read/)).toBeDefined();
+    expect(within(item).getByText('Not opened yet')).toBeDefined();
     expect(screen.getByRole('radio', { name: 'Unread' })).toHaveProperty('checked', true);
+  });
+
+  it('offers exactly three places: Unread, Saved and Done', async () => {
+    await openLibrary();
+    await listedTitles();
+
+    expect(screen.getAllByRole('radio').map((radio) => radio.parentElement?.textContent)).toEqual([
+      'Unread',
+      'Saved',
+      'Done',
+    ]);
   });
 
   it('shows saved items in any stage under Saved, with the saved date', async () => {
@@ -70,31 +84,29 @@ describe('Library (LF-20, LF-58)', () => {
 
     chooseFilter('Done');
     expect(await listedTitles()).toEqual([done.title]);
-    chooseFilter('Read');
-    expect(await listedTitles()).toEqual([read.title]);
     unmount();
 
     await openLibrary({ store });
-    expect(screen.getByRole('radio', { name: 'Read' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('radio', { name: 'Done' })).toHaveProperty('checked', true);
   });
 
-  it('opens an unread card, which moves to Read, and Done moves it to Done', async () => {
+  it('opens an unread card, which stays Unread until Done moves it to Done', async () => {
     const { services } = await openLibrary();
 
-    fireEvent.click(await screen.findByRole('button', { name: new RegExp(todays.title) }));
-    await screen.findByRole('heading', { level: 1, name: todays.title });
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(waiting.title) }));
+    await screen.findByRole('heading', { level: 1, name: waiting.title });
     expect(screen.queryByRole('button', { name: 'Remove from Library' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(
       services.outbox.pending().map(({ type, itemId, batchId }) => ({ type, itemId, batchId })),
     ).toEqual([
-      { type: 'open', itemId: libraryItemFixtureId, batchId: null },
-      { type: 'done', itemId: libraryItemFixtureId, batchId: null },
+      { type: 'open', itemId: earlierLibraryItemFixtureId, batchId: null },
+      { type: 'done', itemId: earlierLibraryItemFixtureId, batchId: null },
     ]);
-    expect(await screen.findByText(/Nothing unread/)).toBeDefined();
+    expect(await screen.findByText(/Nothing waiting/)).toBeDefined();
     chooseFilter('Done');
-    expect(await listedTitles()).toEqual([todays.title, done.title]);
+    expect(await listedTitles()).toEqual([waiting.title, done.title]);
   });
 
   it('removes a saved item from the reader, so it leaves Saved', async () => {
@@ -119,7 +131,9 @@ describe('Library (LF-20, LF-58)', () => {
     });
 
     expect(
-      await screen.findByText(/Nothing unread\. Today's cards you haven't opened/),
+      await screen.findByText(
+        /Nothing waiting\. Cards from earlier days that you haven't finished/,
+      ),
     ).toBeDefined();
     chooseFilter('Saved');
     expect(
@@ -139,14 +153,22 @@ describe('Library (LF-20, LF-58)', () => {
       await screen.findByRole('heading', { name: "Couldn't load your Library" }),
     ).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(await listedTitles()).toEqual([todays.title]);
+    expect(await listedTitles()).toEqual([waiting.title]);
   });
 
   it('loads older items only on "Show older", and ends', async () => {
     const pages: Record<string, LibraryResponse> = {
-      first: { items: [{ ...unread }], nextCursor: 'older' },
+      first: { items: [{ ...unread, saved: false, savedAt: null }], nextCursor: 'older' },
       older: {
-        items: [{ ...read, itemId: '00000000-0000-4000-8000-000000000099', state: 'unread' }],
+        items: [
+          {
+            ...read,
+            itemId: '00000000-0000-4000-8000-000000000099',
+            saved: false,
+            savedAt: null,
+            state: 'unread',
+          },
+        ],
         nextCursor: null,
       },
     };

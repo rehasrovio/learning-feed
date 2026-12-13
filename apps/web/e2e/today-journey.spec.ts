@@ -75,7 +75,12 @@ test('first run, then open -> swipe through -> read a card -> Done', async ({ pa
     2,
   );
   // The fixture Library's unread item was saved on 3 December 2026, over three days ago.
-  await expect(done.getByRole('button')).toHaveText(['Open', 'Review a saved item', 'Close']);
+  await expect(done.getByRole('button')).toHaveText([
+    'Open',
+    "Back to today's cards",
+    'Review a saved item',
+    'Close',
+  ]);
   await expectNoAccessibilityViolations(page);
 });
 
@@ -172,7 +177,9 @@ test('save on Today -> find it in the Library -> read it -> it moves to Done', a
   await page.getByRole('button', { name: 'Done' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible();
-  await expect(seasons).toHaveCount(0);
+  // Saved is a mark, not a place it leaves: a finished saved card is under Saved and Done.
+  await expect(page.getByRole('radio', { name: 'Saved' })).toBeChecked();
+  await expect(seasons).toBeVisible();
   await page.getByRole('radio', { name: 'Done' }).check();
   await expect(seasons).toBeVisible();
 });

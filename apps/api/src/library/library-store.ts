@@ -38,27 +38,30 @@ interface LibraryRow {
 }
 
 /**
- * `LibraryStore` on Postgres (LF-19, reshaped in LF-58). The Library shows where every
- * library card the user was served stands, derived from the append-only interactions log
- * so nothing is stored twice:
+ * `LibraryStore` on Postgres (LF-19, reshaped in LF-58 and LF-68). The Library shows where
+ * every library card the user was served stands, derived from the append-only interactions
+ * log so nothing is stored twice:
  *
  * - a card is **saved** when its latest `save`, `skip` or `unsave` is a `save`;
  * - its **stage** is `done` if it was ever finished, `read` if it was ever opened, else
  *   `unread`.
  *
+ * The **current batch** is the latest one dated on or before the user's local today; its
+ * cards are read on Today, so the Library leaves them alone until the next batch arrives.
+ *
  * The filters:
- * - `unread`: cards of the current batch (the latest one dated on or before the user's
- *   local today) not opened yet and not skipped, in batch order. It follows the batch:
- *   the next batch replaces it.
- * - `read`: opened, not finished, any day; last opened first.
+ * - `unread`: cards served in an earlier batch, not in the current one, not finished, not
+ *   saved and not skipped, opened or not. They build up day after day, so a card nobody
+ *   got to waits here (LF-68). Newest batch first, in batch order within a batch.
+ * - `read`: opened, not finished, any day; last opened first. (No longer shown by the app.)
  * - `done`: finished, any day; last finished first.
  * - `saved`: saved, whatever the stage; last saved first.
  * - `all`: everything above; most recent activity first.
  *
- * Each filter sorts by one integer rank (epoch milliseconds of its time, or minus the
- * batch position for `unread`), so `newest` is rank descending and `oldest` ascending.
- * Only library content is listed (decision 0006). Every query filters on `user_id`, and
- * each page is bounded.
+ * Each filter sorts by one integer rank (epoch milliseconds of its time; for `unread` the
+ * time the batch was built minus the card's position), so `newest` is rank descending and
+ * `oldest` ascending. Only library content is listed (decision 0006). Every query filters
+ * on `user_id`, and each page is bounded.
  */
 export function createLibraryStore(db: Kysely<Database>): LibraryStore {
   return {
@@ -83,20 +86,34 @@ export function createLibraryStore(db: Kysely<Database>): LibraryStore {
           WHERE user_id = ${userId} AND type IN ('open', 'done')
           GROUP BY item_id
         ),
+        today AS (
+          SELECT (now() AT TIME ZONE u.time_zone)::date AS local_date
+          FROM users u
+          WHERE u.id = ${userId}
+        ),
         current_batch AS (
-          SELECT b.id, b.generated_at
-          FROM daily_batches b
-          JOIN users u ON u.id = b.user_id
-          WHERE b.user_id = ${userId}
-            AND b.batch_date <= (now() AT TIME ZONE u.time_zone)::date
+          SELECT b.id
+          FROM daily_batches b, today t
+          WHERE b.user_id = ${userId} AND b.batch_date <= t.local_date
           ORDER BY b.batch_date DESC
           LIMIT 1
         ),
         current_cards AS (
-          SELECT bi.item_id, bi.position, cb.generated_at
+          SELECT bi.item_id
           FROM batch_items bi
           JOIN current_batch cb ON cb.id = bi.batch_id
           WHERE bi.user_id = ${userId}
+        ),
+        earlier_cards AS (
+          SELECT DISTINCT ON (bi.item_id) bi.item_id, bi.position, b.generated_at
+          FROM batch_items bi
+          JOIN daily_batches b ON b.id = bi.batch_id
+          CROSS JOIN today t
+          WHERE bi.user_id = ${userId}
+            AND b.user_id = ${userId}
+            AND b.batch_date <= t.local_date
+            AND b.id NOT IN (SELECT id FROM current_batch)
+          ORDER BY bi.item_id, b.batch_date DESC
         ),
         entries AS (
           SELECT i.id AS item_id,
@@ -119,8 +136,9 @@ export function createLibraryStore(db: Kysely<Database>): LibraryStore {
                    ELSE 'unread'
                  END AS stage,
                  d.type AS decision,
-                 cc.position,
-                 cc.generated_at AS served_at
+                 ec.position,
+                 ec.generated_at AS served_at,
+                 cc.item_id IS NOT NULL AS in_current_batch
           FROM items i
           JOIN content_items ci ON ci.id = i.content_item_id
           JOIN concepts c ON c.id = ci.concept_id
@@ -130,18 +148,19 @@ export function createLibraryStore(db: Kysely<Database>): LibraryStore {
           LEFT JOIN decisions d ON d.item_id = i.id
           LEFT JOIN activity a ON a.item_id = i.id
           LEFT JOIN current_cards cc ON cc.item_id = i.id
+          LEFT JOIN earlier_cards ec ON ec.item_id = i.id
           WHERE i.user_id = ${userId} AND i.origin = 'library'
         ),
         listed AS (
           SELECT *,
-                 (stage = 'unread' AND position IS NOT NULL
-                   AND decision IS DISTINCT FROM 'skip') AS in_unread
+                 (served_at IS NOT NULL AND NOT in_current_batch AND stage <> 'done'
+                   AND NOT saved AND decision IS DISTINCT FROM 'skip') AS in_unread
           FROM entries
         ),
         ranked AS (
           SELECT *,
                  CASE ${state}
-                   WHEN 'unread' THEN -position
+                   WHEN 'unread' THEN (extract(epoch FROM served_at) * 1000)::bigint - position
                    WHEN 'read' THEN (extract(epoch FROM last_opened_at) * 1000)::bigint
                    WHEN 'done' THEN (extract(epoch FROM done_at) * 1000)::bigint
                    WHEN 'saved' THEN (extract(epoch FROM saved_at) * 1000)::bigint

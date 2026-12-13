@@ -5,6 +5,8 @@ import { withPendingActions } from './pending-actions.js';
 
 const { unread, read, done } = libraryItemFixtures;
 const items = [unread, read, done];
+/** A card from an earlier day, not saved: what Unread lists (LF-68). */
+const waiting = { ...unread, saved: false, savedAt: null };
 
 function action(itemId: string, type: InteractionInput['type'], minute = 0): InteractionInput {
   return {
@@ -19,6 +21,26 @@ function action(itemId: string, type: InteractionInput['type'], minute = 0): Int
 describe('the Library with the actions still on the device', () => {
   it('is the server answer when nothing is queued', () => {
     expect(withPendingActions(items, [], 'all')).toEqual(items);
+  });
+
+  it('keeps an opened card in Unread, and moves a finished one to Done (LF-68)', () => {
+    const opened = [action(waiting.itemId, 'open', 1)];
+
+    expect(withPendingActions([waiting], opened, 'unread')).toEqual([
+      { ...waiting, state: 'read', lastOpenedAt: '2026-12-05T09:01:00.000Z' },
+    ]);
+    expect(withPendingActions([waiting], [action(waiting.itemId, 'done')], 'unread')).toEqual([]);
+  });
+
+  it('takes a saved card out of Unread, and an undone save does not bring it back early', () => {
+    expect(withPendingActions([waiting], [action(waiting.itemId, 'save')], 'unread')).toEqual([]);
+    expect(
+      withPendingActions(
+        [waiting],
+        [action(waiting.itemId, 'save', 1), action(waiting.itemId, 'unsave', 2)],
+        'unread',
+      ),
+    ).toMatchObject([{ itemId: waiting.itemId, saved: false }]);
   });
 
   it('moves an opened item to read and a finished one to done', () => {
@@ -71,9 +93,9 @@ describe('the Library with the actions still on the device', () => {
   });
 
   it('takes a skipped card out of Unread, and never moves a card into Unread', () => {
-    const todays = { ...unread, saved: false, savedAt: null };
-
-    expect(withPendingActions([todays], [action(todays.itemId, 'skip')], 'unread')).toEqual([]);
-    expect(withPendingActions([], [action(todays.itemId, 'save')], 'unread', [todays])).toEqual([]);
+    expect(withPendingActions([waiting], [action(waiting.itemId, 'skip')], 'unread')).toEqual([]);
+    expect(withPendingActions([], [action(waiting.itemId, 'unsave')], 'unread', [waiting])).toEqual(
+      [],
+    );
   });
 });
