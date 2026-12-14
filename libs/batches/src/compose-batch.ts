@@ -1,5 +1,5 @@
 import type { LibraryCandidate } from '@learning-feed/ranking';
-import { SUBJECTS, type CardReason } from '@learning-feed/shared';
+import { REVISIT_REASON, SUBJECTS, WAITING_REASON, type CardReason } from '@learning-feed/shared';
 import type { PlannedBatchCard, UnreadPool } from './batch-store.js';
 
 /**
@@ -15,11 +15,8 @@ import type { PlannedBatchCard, UnreadPool } from './batch-store.js';
  */
 export const UNREAD_BACKLOG_LIMIT = 15;
 
-/** "Why it's here" on a card served again from Unread. */
-export const WAITING_REASON: CardReason = { code: 'key_concept', label: 'Waiting in your Library' };
-
-/** "Why it's here" on a revisit (LF-73): a short look back at something finished. */
-export const REVISIT_REASON: CardReason = { code: 'key_concept', label: 'A quick look back' };
+/** The reasons of cards served again and of revisits live in `@learning-feed/shared` (LF-77). */
+export { REVISIT_REASON, WAITING_REASON };
 
 /** Places in a batch of `size` that go to revisits: up to a third, rounded down (LF-73). */
 export function revisitPlaces(size: number, due: number): number {

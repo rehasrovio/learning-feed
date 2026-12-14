@@ -130,7 +130,7 @@ describe('Today: reading', () => {
     expect(within(footer).getByText('Example Papers Digest')).toBeDefined();
     expect(within(footer).getByText('AI research')).toBeDefined();
     expect(within(footer).getByText('4 days ago')).toBeDefined();
-    expect(within(footer).getByText("Why it's here: From a source you rank highly")).toBeDefined();
+    expect(within(card).queryByText(/Why it's here/)).toBeNull();
   });
 
   it('saves a card: queues the action, says so, and moves to the next card', async () => {
@@ -267,11 +267,37 @@ describe('Today: library cards (LF-45)', () => {
     const card = await currentCard();
 
     expect(within(card).getByRole('heading', { name: 'Why the Earth has seasons' })).toBeDefined();
-    expect(within(card).getByText('Science · Card')).toBeDefined();
-    expect(within(card).getByText('2 min read')).toBeDefined();
+    expect(within(card).getByText('Science · 2 min')).toBeDefined();
+    // No footer: the subject line at the top says it all (LF-77).
+    expect(within(card).queryByRole('contentinfo')).toBeNull();
     expect(within(card).queryByRole('link')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Open' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Read this' })).toBeDefined();
+  });
+
+  it('keeps a new card free of a reason line: its subject already says it (LF-77)', async () => {
+    renderApp({ feedSource: answering(libraryReady) });
+    const card = await currentCard();
+
+    expect(within(card).queryByText(/New in Science/)).toBeNull();
+    expect(within(card).queryByText('Waiting in your Library')).toBeNull();
+  });
+
+  it('labels a card served again from Unread next to its chip (LF-77)', async () => {
+    const [first, ...rest] = libraryReady.cards;
+    if (first === undefined) throw new Error('The fixture has a first card');
+    const waiting: TodayResponse = {
+      ...libraryReady,
+      cards: [
+        { ...first, reason: { code: 'key_concept', label: 'Waiting in your Library' } },
+        ...rest,
+      ],
+    };
+    renderApp({ feedSource: answering(waiting) });
+    const card = await currentCard();
+
+    const kindLine = within(card).getByText('Not done').closest('p');
+    expect(kindLine?.textContent).toContain('Waiting in your Library');
   });
 
   it('shows the subject’s cover above a library card that has none of its own (LF-62)', async () => {

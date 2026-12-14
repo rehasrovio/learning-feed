@@ -1,11 +1,10 @@
-import type { TodayCard } from '@learning-feed/shared';
-import { useRef, type PointerEvent } from 'react';
+import { isServedAgain, type TodayCard } from '@learning-feed/shared';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import {
   formatAge,
   formatCardKind,
   formatDuration,
   formatDurationInWords,
-  formatReadTime,
   formatSubject,
 } from '../../platform/format.js';
 import { CoverArt } from '../covers/CoverArt.js';
@@ -85,7 +84,7 @@ export function TodayCardView({
       }}
     >
       <p className="today-card__kind">
-        {formatCardKind(card.kind)}
+        {kindLabel(card)}
         <span className={`today-card__state today-card__state--${standing.replace('_', '-')}`}>
           {standing === 'done' ? (
             <svg aria-hidden="true" viewBox="0 0 16 16" className="today-card__state-icon">
@@ -94,6 +93,9 @@ export function TodayCardView({
           ) : null}
           {STANDING_LABEL[standing]}
         </span>
+        {isServedAgain(card.reason) ? (
+          <span className="today-card__note">{card.reason.label}</span>
+        ) : null}
       </p>
 
       {card.kind === 'video' ? (
@@ -128,33 +130,74 @@ export function TodayCardView({
           }
         />
       ) : card.summary === null ? null : (
-        <p className="today-card__summary">{card.summary}</p>
+        <Summary text={card.summary} />
       )}
 
-      <footer className="today-card__footer">
-        <div className="today-card__origin">
-          <span className="today-card__source">{originLabel(card)}</span>
-          {card.content === null ? null : (
-            <span className="today-card__age">{formatReadTime(card.content.readTimeMinutes)}</span>
-          )}
-          {card.topic === null ? null : <span className="chip">{card.topic.name}</span>}
-          {age === null || card.item.publishedAt === null ? null : (
-            <time className="today-card__age" dateTime={card.item.publishedAt}>
-              {age}
-            </time>
-          )}
-        </div>
-        <p className="today-card__why">Why it&apos;s here: {card.reason.label}</p>
-      </footer>
+      {card.source === null ? null : (
+        <footer className="today-card__footer">
+          <div className="today-card__origin">
+            <span className="today-card__source">{card.source.name}</span>
+            {card.topic === null ? null : <span className="chip">{card.topic.name}</span>}
+            {age === null || card.item.publishedAt === null ? null : (
+              <time className="today-card__age" dateTime={card.item.publishedAt}>
+                {age}
+              </time>
+            )}
+          </div>
+        </footer>
+      )}
     </article>
   );
 }
 
-/** Where the card came from: its source, or the library subject it belongs to. */
-function originLabel(card: TodayCard): string {
-  if (card.source !== null) return card.source.name;
-  if (card.content === null) return '';
-  return `${formatSubject(card.content.subject)} · ${card.content.type === 'lesson' ? 'Lesson' : 'Card'}`;
+/**
+ * The card's summary, a preview: the reader shows the whole text. On a short screen it
+ * gives up its last lines instead of running past the card's edge (LF-77), since a
+ * vertical swipe moves between cards and cannot scroll the card. When it is cut, its end
+ * fades out instead of stopping mid-line.
+ */
+function Summary({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [clipped, setClipped] = useState(false);
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    // jsdom and very old browsers have no ResizeObserver; the summary then never fades.
+    if (element === null || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      setClipped(element.scrollHeight > element.clientHeight + 1);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [text]);
+
+  return (
+    <p
+      ref={ref}
+      className={
+        clipped ? 'today-card__summary today-card__summary--clipped' : 'today-card__summary'
+      }
+    >
+      {text}
+    </p>
+  );
+}
+
+/**
+ * The line above a card's title. A library card says its subject, "Lesson" when it is one,
+ * and its read time, all at the top (LF-77): a footer below the summary was cut
+ * off on short screens and repeated the kind. A revisit says "Look back"; a source card
+ * (from before LF-54) its kind, with its source in the footer.
+ */
+function kindLabel(card: TodayCard): string {
+  if (card.content === null || card.kind === 'resurfaced') return formatCardKind(card.kind);
+  const minutes = `${String(card.content.readTimeMinutes)} min`;
+  const subject = formatSubject(card.content.subject);
+  return card.content.type === 'lesson'
+    ? `${subject} · Lesson · ${minutes}`
+    : `${subject} · ${minutes}`;
 }
 
 function VideoThumbnail({ durationSeconds }: { durationSeconds: number | null }) {
