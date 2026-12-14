@@ -66,11 +66,6 @@
   background: var(--color-surface);
 }
 
-.onboarding__install-title {
-  font-size: 1rem;
-  font-weight: 600;
-}
-
 .onboarding__footer {
   display: flex;
   flex-direction: column;

@@ -51,6 +51,8 @@ export interface RenderAppOptions {
   interactionSender?: InteractionSender;
   sessionClient?: SessionClient;
   store?: KeyValueStore;
+  /** What the browser offers for installing the app; `manual` (no dialog) by default. */
+  installState?: InstallState;
 }
 
 export interface RenderedApp {
@@ -66,6 +68,7 @@ export function renderApp({
   interactionSender = unreachableInteractionSender,
   sessionClient = fixtureSessionClient,
   store = onboardedStore(),
+  installState = 'manual',
 }: RenderAppOptions = {}): RenderedApp {
   let nextId = 0;
   const connectivity = new EventTarget();
@@ -81,7 +84,7 @@ export function renderApp({
       nextId += 1;
       return fixtureId('interaction', 100 + nextId);
     },
-    installPrompt: fakeInstallPrompt(),
+    installPrompt: fakeInstallPrompt(installState),
   });
   // The app's own query defaults (staleTime included), so caching behaviour under test is
   // the shipped behaviour; only retries are off, so failures show without waiting.

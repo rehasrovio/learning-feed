@@ -97,13 +97,32 @@ describe('Onboarding', () => {
     expect(await feedSource.getSettings(signal)).toMatchObject({ paceMinutes: 5, batchSize: 10 });
   });
 
-  it('offers to add the app to the home screen', async () => {
-    renderApp({ store: createMemoryStore() });
+  async function reachInstallStep(installState: 'manual' | 'available' | 'installed') {
+    renderApp({ store: createMemoryStore(), installState });
     await pickSubjects(['Science']);
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Install the app' })).toBeDefined();
+  }
 
-    expect(screen.getByRole('heading', { name: 'Put it where LinkedIn was' })).toBeDefined();
-    expect(screen.getByText(/Add to Home Screen/)).toBeDefined();
+  it('suggests installing the app, with the menu steps when the browser has no dialog (LF-78)', async () => {
+    await reachInstallStep('manual');
+
+    expect(screen.getByText(/open your browser's menu and choose/)).toBeDefined();
+    expect(screen.queryByText(/LinkedIn/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start reading' })).toBeDefined();
+  });
+
+  it('offers the browser’s install dialog when it has one (LF-78)', async () => {
+    await reachInstallStep('available');
+
+    expect(screen.getByRole('button', { name: 'Install Learning Feed' })).toBeDefined();
+  });
+
+  it('says so when the app is already installed (LF-78)', async () => {
+    await reachInstallStep('installed');
+
+    expect(screen.getByText('Learning Feed is already installed on this device.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Install Learning Feed' })).toBeNull();
   });
 
   it('still counts as done for a device that onboarded with topics and a batch size', () => {
