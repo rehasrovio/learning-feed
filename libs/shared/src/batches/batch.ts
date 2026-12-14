@@ -46,6 +46,21 @@ export const cardReasonSchema = z.object({
 });
 export type CardReason = z.infer<typeof cardReasonSchema>;
 
+/** "Why it's here" on a card served again from Unread (LF-72). */
+export const WAITING_REASON: CardReason = { code: 'key_concept', label: 'Waiting in your Library' };
+
+/** "Why it's here" on a revisit (LF-73): a short look back at something finished. */
+export const REVISIT_REASON: CardReason = { code: 'key_concept', label: 'A quick look back' };
+
+/**
+ * Whether a card is served again from Unread (LF-72), the one reason Today labels (LF-77).
+ * Every other library card is new in a subject the reader follows, which the card already
+ * shows, and a revisit says "Look back" as its kind.
+ */
+export function isServedAgain(reason: CardReason): boolean {
+  return reason.label === WAITING_REASON.label;
+}
+
 /** 1-based place of a card in its batch. */
 export const cardPositionSchema = z.number().int().min(1).max(BATCH_SIZE_MAX);
 
