@@ -37,7 +37,7 @@ export function webApiBaseUrlFor(environment: VercelEnvironment): string {
 }
 
 /**
- * The builds behind one deployment. Nx's cache is skipped: the web build depends on
+ * The builds behind one deployment: the web app, the API and the scheduled batch build. Nx's cache is skipped: the web build depends on
  * `VITE_API_BASE_URL`, which Nx does not count among its inputs, so a cached fixtures build
  * must never be reused for production. The daemon is off, as on any CI machine.
  */
@@ -57,6 +57,18 @@ export function buildPlan(environment: VercelEnvironment): readonly BuildStep[] 
         'nx',
         'run',
         '@learning-feed/api:build:vercel',
+        '--skip-nx-cache',
+        '--outputStyle=static',
+      ],
+      environment: nxEnvironment,
+    },
+    {
+      description: 'Bundle the scheduled batch build as a Vercel Function',
+      command: 'npx',
+      args: [
+        'nx',
+        'run',
+        '@learning-feed/jobs:build:vercel',
         '--skip-nx-cache',
         '--outputStyle=static',
       ],

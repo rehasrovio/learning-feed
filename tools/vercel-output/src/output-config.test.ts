@@ -3,8 +3,11 @@ import {
   API_PATH,
   API_PATHS_PATTERN,
   APP_ROUTES_PATTERN,
+  BATCH_FUNCTION_PATH,
+  BATCH_SCHEDULE_NAME,
   SECURITY_HEADERS,
   apiFunctionConfig,
+  batchFunctionConfig,
   outputConfig,
   type Route,
 } from './output-config.js';
@@ -94,5 +97,29 @@ describe('apiFunctionConfig', () => {
       launcherType: 'Nodejs',
     });
     expect(config.maxDuration).toBeLessThanOrEqual(300);
+  });
+});
+
+describe('the scheduled batch build', () => {
+  it('runs the batch function every 30 minutes', () => {
+    expect(outputConfig().schedules).toEqual({
+      [BATCH_SCHEDULE_NAME]: { schedule: '*/30 * * * *', function: BATCH_FUNCTION_PATH },
+    });
+  });
+
+  it('is triggered only by Vercel Schedules, never by a route', () => {
+    expect(batchFunctionConfig().experimentalTriggers).toEqual([{ type: 'schedule/v1beta' }]);
+    const routed = outputConfig()
+      .routes.filter(isSourceRoute)
+      .some((route) => route.dest?.includes(BATCH_FUNCTION_PATH) === true);
+    expect(routed).toBe(false);
+  });
+
+  it('runs at least every 15 minutes apart, the Hobby plan minimum, within its duration', () => {
+    const [minutes] = outputConfig().schedules[BATCH_SCHEDULE_NAME]?.schedule.split(' ') ?? [];
+    const interval = Number(minutes?.replace('*/', ''));
+
+    expect(interval).toBeGreaterThanOrEqual(15);
+    expect(batchFunctionConfig().maxDuration).toBeLessThanOrEqual(300);
   });
 });

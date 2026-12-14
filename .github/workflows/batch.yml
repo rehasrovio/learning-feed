@@ -1,6 +1,9 @@
 name: Daily batch
 
 # Builds each user's fixed daily batch an hour before their refresh time (LF-5).
+# Since LF-76 the main trigger is the `build-batch` Vercel Schedule (every 30 minutes),
+# because GitHub's scheduler skipped most hourly runs; this workflow stays as a backup
+# and for runs by hand.
 # Runs every hour, at 7 minutes past to avoid the top-of-the-hour rush on GitHub's
 # scheduler, and on demand from the Actions tab. Each run builds the batch of every user
 # whose build time (refresh time minus an hour) has passed today and who has none yet,

@@ -18,7 +18,7 @@ To limit sign-in to one account again, set `ALLOWED_EMAIL` back and redeploy.
 
 ## A new user's first batch
 
-Built when they first open Today after onboarding (LF-63), so they read straight away. After that, the hourly `batch.yml` workflow builds each day's batch.
+Built when they first open Today after onboarding (LF-63), so they read straight away. After that, the `build-batch` Vercel Schedule (with `batch.yml` as backup) builds each day's batch.
 
 ## Blocking an account
 
