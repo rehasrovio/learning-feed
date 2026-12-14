@@ -20,7 +20,7 @@ interface OnboardingScreenProps {
 const STEP_COUNT = 2;
 type Step = 1 | 2;
 
-/** First run only: the subjects to follow and the daily pace, then add to home screen. */
+/** First run only: the subjects to follow and the daily pace, then a suggestion to install the app. */
 export function OnboardingScreen({ onComplete }: OnboardingScreenProps) {
   const { store, clock } = useServices();
   const [step, setStep] = useState<Step>(1);
@@ -195,13 +195,14 @@ function InstallStep({
     <>
       <div className="onboarding__intro">
         <h1 className="onboarding__title" tabIndex={-1} ref={heading}>
-          Put it where LinkedIn was
+          Install the app
         </h1>
         <p className="onboarding__lead">
-          Each day&apos;s set has a real end. You can change your subjects and pace in Explore.
+          Learning Feed opens in one tap and works offline once it is installed. You can change your
+          subjects and pace any time in Explore.
         </p>
       </div>
-      <AddToHomeScreen />
+      <InstallOffer />
       <div className="onboarding__footer">
         {error === null ? null : (
           <p className="field-error" role="alert">
@@ -226,38 +227,36 @@ function InstallStep({
   );
 }
 
-function AddToHomeScreen() {
+/**
+ * The install offer (LF-78): the browser's own install dialog where it offers one, or the
+ * menu steps where it does not (Safari on iPhone has no dialog; its menu item is called
+ * Add to Home Screen).
+ */
+function InstallOffer() {
   const { installPrompt } = useServices();
   const state = useSyncExternalStore(installPrompt.subscribe, installPrompt.state);
   return (
-    <section className="onboarding__install" aria-labelledby="install-title">
-      <h2 className="onboarding__install-title" id="install-title">
-        Add it to your home screen
-      </h2>
+    <div className="onboarding__install">
       {state === 'installed' ? (
-        <p>It is already on your home screen.</p>
+        <p>Learning Feed is already installed on this device.</p>
       ) : state === 'available' ? (
-        <>
-          <p>Add Learning Feed to your home screen so it opens like an app, even offline.</p>
-          <button
-            type="button"
-            className="button"
-            onClick={() => {
-              installPrompt.install().catch((error: unknown) => {
-                console.warn('The browser did not show its install dialog.', error);
-              });
-            }}
-          >
-            Add to home screen
-          </button>
-        </>
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            installPrompt.install().catch((error: unknown) => {
+              console.warn('The browser did not show its install dialog.', error);
+            });
+          }}
+        >
+          Install Learning Feed
+        </button>
       ) : (
         <p>
-          Add Learning Feed to your home screen so it opens like an app, even offline: open your
-          browser&apos;s menu and choose <strong>Add to Home Screen</strong> (on iPhone, tap Share
-          first).
+          To install it, open your browser&apos;s menu and choose <strong>Install app</strong>. On
+          iPhone, tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
         </p>
       )}
-    </section>
+    </div>
   );
 }
