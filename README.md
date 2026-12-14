@@ -48,16 +48,16 @@ Nx caches results, so a second run of an unchanged project is instant.
 
 ## Layout
 
-| Path                  | What                                                                                                            |
-| --------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `apps/web`            | Installable web app (Vite + React PWA) ([screens, offline, data layer](apps/web/README.md))                     |
-| `apps/api`            | HTTP API (Hono), deployed as one Vercel Function under `/api` ([sign-in and routes](apps/api/README.md))        |
-| `apps/jobs`           | Migrations, the daily batch build and the content pipeline, run by GitHub Actions ([jobs](apps/jobs/README.md)) |
-| `libs/db`             | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md))                       |
-| `libs/shared`         | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))                                   |
-| `libs/ranking`        | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))                            |
-| `libs/batches`        | building a user's daily batch, for the job and the API ([batches](libs/batches/README.md))                      |
-| `tools/vercel-output` | builds the web app and the API and writes the Vercel deployment ([deploy runbook](docs/runbooks/deploy.md))     |
+| Path                  | What                                                                                                                                                                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`            | Installable web app (Vite + React PWA) ([screens, offline, data layer](apps/web/README.md))                                                                               |
+| `apps/api`            | HTTP API (Hono), deployed as one Vercel Function under `/api` ([sign-in and routes](apps/api/README.md))                                                                  |
+| `apps/jobs`           | Migrations, the daily batch build and the content pipeline, run by GitHub Actions; the batch build also runs as a scheduled Vercel Function ([jobs](apps/jobs/README.md)) |
+| `libs/db`             | Kysely schema, migrations, Neon connection, PGlite test helpers ([db](libs/db/README.md))                                                                                 |
+| `libs/shared`         | zod schemas and types shared by the apps ([contracts](libs/shared/README.md))                                                                                             |
+| `libs/ranking`        | scoring and the daily batch pick, pure functions ([ranking](libs/ranking/README.md))                                                                                      |
+| `libs/batches`        | building a user's daily batch, for the job and the API ([batches](libs/batches/README.md))                                                                                |
+| `tools/vercel-output` | builds the web app and the API and writes the Vercel deployment ([deploy runbook](docs/runbooks/deploy.md))                                                               |
 
 Apps may depend on libraries, never on each other (`apps/jobs` uses `libs/batches`, `libs/db`, `libs/ranking` and `libs/shared`; `apps/api` uses `libs/batches`, `libs/db` and `libs/shared`); `libs/batches` uses `libs/db`, `libs/ranking` and `libs/shared`; `libs/db` and `libs/ranking` depend only on `libs/shared`, which depends on nothing in the repo; `tools/vercel-output` imports no project and reads the builds from disk. ESLint enforces this (`@nx/enforce-module-boundaries`). Conventions for every change are in [AGENTS.md](AGENTS.md).
 
@@ -65,7 +65,7 @@ Apps may depend on libraries, never on each other (`apps/jobs` uses `libs/batche
 
 - **Pre-commit** (husky + lint-staged): Prettier, ESLint on staged TypeScript, secretlint on staged files.
 - **CI** (`.github/workflows/ci.yml`, every PR and push to `main`): format check; lint, typecheck, test and build for affected projects (database tests, migrations up and down included, run on PGlite); Playwright end-to-end journeys (with axe accessibility checks) for affected projects; `npm audit` at high severity; gitleaks secret scan over the full history.
-- **Daily batch** (`.github/workflows/batch.yml`, every hour at :07 and on demand): migrates Neon, then builds each user's batch for their day from two and a half hours before their refresh time, so it is ready at least an hour before even when GitHub starts the hourly run late (default 07:00 UTC, 10 cards) from the published library in the subjects they follow. One batch per user per day; a rerun changes nothing. It needs the `DATABASE_URL` repository secret; without it each run ends green with a notice and builds nothing.
+- **Daily batch** (the `build-batch` Vercel Schedule every 30 minutes, LF-76; `.github/workflows/batch.yml` every hour at :07 as a backup and on demand): builds each user's batch for their day from two and a half hours before their refresh time, so it is ready at least an hour before even when GitHub starts the hourly run late (default 07:00 UTC, 10 cards) from the published library in the subjects they follow. One batch per user per day; a rerun or an overlapping run changes nothing. The Vercel Schedule is the main trigger because GitHub's scheduler skipped most hourly runs. The workflow also migrates Neon first and needs the `DATABASE_URL` repository secret; without it each workflow run ends green with a notice and builds nothing.
 
 - **Migrate** (`.github/workflows/migrate.yml`, every push to `main` and on demand): applies pending migrations to Neon, the database half of a deploy. Run it by hand with direction `down` (and the confirmation text) to undo the latest migration. Pull requests never run it. Without the `DATABASE_URL` secret it ends green with a notice.
 

@@ -8,12 +8,12 @@ import {
   outputPathsFor,
   type OutputPaths,
 } from './assemble.js';
-import { apiFunctionConfig, outputConfig } from './output-config.js';
+import { apiFunctionConfig, batchFunctionConfig, outputConfig } from './output-config.js';
 
 let workspace: string;
 let paths: OutputPaths;
 
-/** A workspace with what the two builds leave behind: the web app and the API bundle. */
+/** A workspace with what the builds leave behind: the web app, the API and the batch build. */
 async function writeBuilds(): Promise<void> {
   await mkdir(path.join(paths.webDist, 'assets'), { recursive: true });
   await writeFile(path.join(paths.webDist, 'index.html'), '<!doctype html><title>LF</title>');
@@ -22,6 +22,8 @@ async function writeBuilds(): Promise<void> {
   await writeFile(path.join(paths.webDist, 'assets', 'index-abc123.js'), 'console.log(1);');
   await mkdir(paths.apiFunctionDist, { recursive: true });
   await writeFile(path.join(paths.apiFunctionDist, 'index.cjs'), 'module.exports = () => {};');
+  await mkdir(paths.batchFunctionDist, { recursive: true });
+  await writeFile(path.join(paths.batchFunctionDist, 'index.cjs'), 'module.exports = "batch";');
 }
 
 async function readJson(file: string): Promise<unknown> {
@@ -56,6 +58,27 @@ describe('assembleOutput', () => {
     );
     expect(await readJson(path.join(functionDir, '.vc-config.json'))).toEqual(apiFunctionConfig());
     expect(await readJson(path.join(paths.output, 'config.json'))).toEqual(outputConfig());
+  });
+
+  it('writes the scheduled batch build as its own function with the schedule trigger', async () => {
+    await writeBuilds();
+
+    await assembleOutput(paths);
+
+    const functionDir = path.join(paths.output, 'functions', '_vercel', 'build-batch.func');
+    expect(await readFile(path.join(functionDir, 'index.cjs'), 'utf8')).toBe(
+      'module.exports = "batch";',
+    );
+    expect(await readJson(path.join(functionDir, '.vc-config.json'))).toEqual(
+      batchFunctionConfig(),
+    );
+  });
+
+  it('refuses when the batch build function was not built', async () => {
+    await writeBuilds();
+    await rm(paths.batchFunctionDist, { recursive: true });
+
+    await expect(assembleOutput(paths)).rejects.toThrow(/batch build function is missing/);
   });
 
   it('replaces an earlier output instead of mixing old files in', async () => {

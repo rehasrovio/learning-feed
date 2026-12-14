@@ -25,12 +25,13 @@ describe('webApiBaseUrlFor', () => {
 });
 
 describe('buildPlan', () => {
-  it('builds the web app with the data source of the deployment, then the API function', () => {
-    const [web, api] = buildPlan('production');
+  it('builds the web app with the data source of the deployment, then both functions', () => {
+    const [web, api, batch] = buildPlan('production');
 
     expect(web?.args).toContain('@learning-feed/web:build');
     expect(web?.environment['VITE_API_BASE_URL']).toBe('/api');
     expect(api?.args).toContain('@learning-feed/api:build:vercel');
+    expect(batch?.args).toContain('@learning-feed/jobs:build:vercel');
   });
 
   it('builds a preview on the example data', () => {

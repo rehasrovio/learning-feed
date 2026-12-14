@@ -25,8 +25,7 @@ import {
 import { BacklogFileError, runBacklogImport } from './content/run-backlog-import.js';
 import { runContentGeneration } from './content/run-content-generation.js';
 import { runContentImport } from './content/run-content-import.js';
-import { runBatchBuild } from './batches/run-batch-build.js';
-import { deleteOldRequestCounts } from './maintenance/request-counts.js';
+import { runHourlyBatchJob } from './batches/hourly-batch-job.js';
 import { setAccountBlocked } from './users/block-user.js';
 import { runSourceCollection } from './content/run-source-collection.js';
 import { runCoverExport } from './covers/run-cover-export.js';
@@ -169,21 +168,13 @@ async function runCommand(
       logMigrationSteps(dependencies.logger, await migrateDown(db));
       return EXIT_CODES.success;
     case 'build-batch': {
-      // A user whose build failed gets another try next hour, but the run is marked
-      // failed so the red run is noticed.
-      const summary = await runBatchBuild({
+      const { succeeded } = await runHourlyBatchJob({
         db,
         logger: dependencies.logger,
         signal: dependencies.signal,
         ...(dependencies.now === undefined ? {} : { now: dependencies.now }),
       });
-      // Housekeeping for the API's rate limit (LF-61), on the same hourly schedule.
-      await deleteOldRequestCounts(
-        db,
-        dependencies.logger,
-        (dependencies.now ?? (() => new Date()))(),
-      );
-      return summary.cancelled || summary.failed > 0 ? EXIT_CODES.failure : EXIT_CODES.success;
+      return succeeded ? EXIT_CODES.success : EXIT_CODES.failure;
     }
     case 'user-block':
     case 'user-unblock': {

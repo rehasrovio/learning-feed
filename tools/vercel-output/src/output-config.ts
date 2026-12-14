@@ -30,6 +30,33 @@ export const API_FUNCTION_RUNTIME = 'nodejs24.x';
  */
 export const API_FUNCTION_MAX_DURATION_SECONDS = 30;
 
+/**
+ * The scheduled batch build (LF-76), relative to `.vercel/output/functions`. Under
+ * `_vercel/`, as in Vercel's own example; its schedule trigger keeps it off the public
+ * routes either way (https://vercel.com/docs/schedules/configuration).
+ */
+export const BATCH_FUNCTION_PATH = '_vercel/build-batch';
+
+/** The bundled batch build inside its function directory (`apps/jobs`, `vite build --mode vercel`). */
+export const BATCH_FUNCTION_HANDLER = 'index.cjs';
+
+/**
+ * Longest one batch run may take: the Hobby plan's ceiling. A run builds every due user's
+ * batch in turn; the GitHub Actions job allows it 10 minutes, and today it takes seconds.
+ */
+export const BATCH_FUNCTION_MAX_DURATION_SECONDS = 300;
+
+/** The schedule's name. Keep it stable: renaming deletes its state and run history. */
+export const BATCH_SCHEDULE_NAME = 'build-batch';
+
+/**
+ * Every 30 minutes, in UTC. A user's batch is due from an hour before their refresh time,
+ * so two runs fall in that hour even with the Hobby plan's 15 minutes of jitter, and a
+ * single failed run still leaves one before the refresh. About 1,440 runs a month, well
+ * under the Hobby plan's 5,000 (https://vercel.com/docs/schedules/limits).
+ */
+export const BATCH_SCHEDULE_CRON = '*/30 * * * *';
+
 /** Vite's content-hashed bundles: a changed file gets a new name, so they never go stale. */
 const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
 
@@ -61,6 +88,14 @@ export interface NodeFunctionConfig {
   readonly launcherType: 'Nodejs';
   readonly shouldAddHelpers: boolean;
   readonly maxDuration: number;
+  /** `schedule/v1beta` makes the function private and runnable only by Vercel Schedules. */
+  readonly experimentalTriggers?: readonly { readonly type: 'schedule/v1beta' }[];
+}
+
+/** A static schedule targeting a private function (https://vercel.com/docs/schedules/configuration). */
+export interface FunctionSchedule {
+  readonly schedule: string;
+  readonly function: string;
 }
 
 export type Route =
@@ -76,6 +111,7 @@ export type Route =
 export interface OutputConfig {
   readonly version: 3;
   readonly routes: readonly Route[];
+  readonly schedules: Readonly<Record<string, FunctionSchedule>>;
 }
 
 /**
@@ -94,12 +130,30 @@ export function apiFunctionConfig(): NodeFunctionConfig {
 }
 
 /**
+ * The scheduled batch build (LF-76): the same Node.js runtime as the API, triggered only by
+ * Vercel Schedules. It reads `DATABASE_URL` from the project's environment, as the API does.
+ */
+export function batchFunctionConfig(): NodeFunctionConfig {
+  return {
+    runtime: API_FUNCTION_RUNTIME,
+    handler: BATCH_FUNCTION_HANDLER,
+    launcherType: 'Nodejs',
+    shouldAddHelpers: false,
+    maxDuration: BATCH_FUNCTION_MAX_DURATION_SECONDS,
+    experimentalTriggers: [{ type: 'schedule/v1beta' }],
+  };
+}
+
+/**
  * Routing, in order:
  * 1. protective headers on everything, and long caching for hashed bundles;
  * 2. files that exist (the app shell, its assets, the service worker, and `/api` itself);
  * 3. any other `/api/...` path goes to the API function, which still sees the original
  *    path (it is mounted under `/api` to match);
  * 4. any other app route answers `index.html`, so a reload on a screen opens the app.
+ *
+ * And one schedule: the batch build every 30 minutes. Vercel runs it in production only;
+ * schedules start inactive in previews, which have no database.
  */
 export function outputConfig(): OutputConfig {
   return {
@@ -111,5 +165,8 @@ export function outputConfig(): OutputConfig {
       { src: API_PATHS_PATTERN, dest: API_PATH },
       { src: APP_ROUTES_PATTERN, dest: '/index.html' },
     ],
+    schedules: {
+      [BATCH_SCHEDULE_NAME]: { schedule: BATCH_SCHEDULE_CRON, function: BATCH_FUNCTION_PATH },
+    },
   };
 }

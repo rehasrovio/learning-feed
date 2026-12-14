@@ -1,6 +1,6 @@
 # Jobs
 
-Scheduled work for Learning Feed, as one small CLI: database migrations, the daily batch build and the content pipeline (collecting reference pages, drafting, importing and publishing cards and lessons). GitHub Actions runs the batch build every hour ([batch.yml](../../.github/workflows/batch.yml) at :07). Source ingestion and enrichment were removed in LF-54 ([decision 0006](../../docs/decisions/0006-library-only.md)).
+Scheduled work for Learning Feed, as one small CLI: database migrations, the daily batch build and the content pipeline (collecting reference pages, drafting, importing and publishing cards and lessons). The batch build runs every 30 minutes as a scheduled Vercel Function (`src/vercel`, the `build-batch` schedule, LF-76), with GitHub Actions every hour as a backup ([batch.yml](../../.github/workflows/batch.yml) at :07). Source ingestion and enrichment were removed in LF-54 ([decision 0006](../../docs/decisions/0006-library-only.md)).
 
 ## Commands
 
@@ -25,9 +25,14 @@ npx nx test @learning-feed/jobs
 
 ## Daily batch
 
+Two triggers run the same work (`src/batches/hourly-batch-job.ts`: build the due batches, then clear old rate-limit counters):
+
+- **Vercel Schedules** (LF-76), every 30 minutes: `src/vercel/scheduled-batch-build.ts`, bundled by `npm run build:vercel` (in `apps/jobs`) into `dist/vercel/index.cjs` and deployed by `tools/vercel-output` as the private function `_vercel/build-batch`. It accepts only a schedule run's CloudEvents headers (`ce-type: com.vercel.schedule.v1beta`) and answers `500` when a run fails, so Vercel's execution history shows it.
+- **GitHub Actions** (`build-batch` command), every hour: the backup, which also applies migrations first.
+
 `src/batches/run-batch-build.ts`, on [`libs/batches`](../../libs/batches/README.md): one fixed batch per user per local day, built before the user opens the app so Today is ready (and cached on the device) at their refresh time.
 
-1. **When** (`batch-schedule.ts` in `libs/batches`, pure): each user has a daily pace (`pace_minutes`: 5, 10 or 15 minutes, which is 3, 5 or 8 ideas, `IDEAS_PER_PACE`), a refresh time (`refresh_minute_of_day`, default 07:00) and a time zone (`time_zone`, default `UTC`). A day's batch is due from its **build time, one hour before the refresh time** (`BUILD_LEAD_MINUTES`), until that local day ends. The workflow runs every hour, so the batch is built within the hour before the refresh time; a run GitHub skips is caught up by the next one. Between local midnight and the build time nothing is built: yesterday is over, and today's batch is not due yet.
+1. **When** (`batch-schedule.ts` in `libs/batches`, pure): each user has a daily pace (`pace_minutes`: 5, 10 or 15 minutes, which is 3, 5 or 8 ideas, `IDEAS_PER_PACE`), a refresh time (`refresh_minute_of_day`, default 07:00) and a time zone (`time_zone`, default `UTC`). A day's batch is due from its **build time, two and a half hours before the refresh time** (`BUILD_LEAD_MINUTES`), until that local day ends, so it is ready at least an hour before. The Vercel Schedule runs every 30 minutes and the workflow every hour; a skipped or failed run is caught up by the next one. Between local midnight and the build time nothing is built: yesterday is over, and today's batch is not due yet.
 2. **Skip** a user whose due day already has a batch, who is blocked, or who follows no subject (Today then points them to Explore). A new user's first batch is usually already there: the API builds it when they first open Today (LF-63).
 3. **Candidates** (`batch-store.ts` in `libs/batches`): up to 500 published cards and lessons in the subjects the user follows (`user_subjects`) that the user has never been served, with their current version and prerequisites. Archived content is never newly served. A version that breaks the content contract is logged (`batch.candidate_unusable`) and left out.
 4. **Pick** with `selectLibraryCards` from `libs/ranking`: subjects take turns, easier and longer-published first, prerequisites before what builds on them, at most one lesson a day.

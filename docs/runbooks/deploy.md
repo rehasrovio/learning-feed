@@ -16,7 +16,7 @@ Learning Feed runs as **one Vercel project on the Hobby plan** ([decision 0002](
 
 1. builds the web app with `VITE_API_BASE_URL=/api` for production, or empty (example data) for anything else, chosen from Vercel's `VERCEL_ENV`;
 2. bundles the API into one file, `apps/api/dist/vercel/index.cjs` (`vite build --mode vercel`);
-3. writes `.vercel/output` ([Build Output API v3](https://vercel.com/docs/build-output-api)): `static/` (the web app), `functions/api.func/` (the API on `nodejs24.x`, at most 30 s per request) and `config.json` (routing and headers).
+3. writes `.vercel/output` ([Build Output API v3](https://vercel.com/docs/build-output-api)): `static/` (the web app), `functions/api.func/` (the API on `nodejs24.x`, at most 30 s per request), `functions/_vercel/build-batch.func/` (the scheduled batch build, private, at most 300 s per run, LF-76) and `config.json` (routing, headers and the `build-batch` schedule every 30 minutes; see [scheduled-workflows.md](scheduled-workflows.md#daily-batch-on-vercel-build-batch-schedule-every-30-minutes)).
 
 Routing: files first; any other `/api/...` path to the API function; any other path without a file extension to `index.html`; everything else 404. Every response carries `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: strict-origin-when-cross-origin`. Hashed bundles under `/assets/` are cached for a year; everything else uses Vercel's default (`max-age=0, must-revalidate`), so a new service worker is picked up on the next open.
 

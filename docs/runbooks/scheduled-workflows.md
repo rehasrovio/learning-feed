@@ -14,12 +14,21 @@ Collects the reference pages of backlog items (`collect-sources`), drafts up to 
 - **Effect**: new concepts wait longer for a draft; published content is unaffected.
 - **Do**: a refused key: replace it ([rotate-keys.md](rotate-keys.md#gemini-api-key-gemini_api_key)). An unknown or overloaded model: set the `GEMINI_CONTENT_MODEL` repository variable. A reference that keeps failing shows its reason in the Studio; replace the page. Then rerun.
 
-## Daily batch (`batch.yml`, every hour at :07)
+## Daily batch on Vercel (`build-batch` schedule, every 30 minutes)
+
+The main trigger since LF-76. Vercel Schedules runs the private function `_vercel/build-batch` (bundled from `apps/jobs/src/vercel`) every 30 minutes in production, with up to 15 minutes of jitter on the Hobby plan. It does what `batch.yml` does, without the migrations: those run on every push to `main` (`migrate.yml`). It uses the project's `DATABASE_URL`, the pooled one. GitHub's hourly cron stays on as a backup; the two may overlap safely.
+
+- **Check it runs**: Vercel > the project > Observability > Schedules > `build-batch` shows the next run and the execution history (failed runs answer `500`). Or `vercel schedules executions list build-batch --since 3d`. In the function logs, each run writes `batch.schedule_run_started` and `batch.schedule_run_finished` with the execution id, plus the usual `batch.run_finished` counts.
+- **Fails when** a user's batch could not be built, the database is unreachable, or `DATABASE_URL` is missing on Vercel (`ConfigError` at start). Vercel does not retry; the next run 30 minutes later builds whatever is still due. Vercel sends no alert for a failed run, so the GitHub backup run turning red is the one emailed signal.
+- **Run it now**: Vercel > Observability > Schedules > `build-batch` > **Run Schedule**, or `vercel schedules invoke build-batch`. Either is safe to repeat.
+- **Pause it**: `vercel schedules disable build-batch` (and `enable` to resume). Never rename the schedule: that deletes its history.
+
+## Daily batch on GitHub (`batch.yml`, every hour at :07, backup)
 
 Builds each user's batch from two and a half hours before their refresh time, so it is ready at least an hour before even when GitHub starts the hourly run late.
 
 - **Fails when** one user's batch could not be built (`batch.user_failed`, for example an unknown time zone), migrations fail, or the database is unreachable. Other users are still built.
-- **Effect**: Today says the batch is not built yet. The next hourly run tries again, until the local day ends.
+- **Effect**: Today says the batch is not built yet. The next run of either trigger tries again, until the local day ends.
 - **Do**: read `batch.user_failed` for the reason; fix the data or the code, then rerun. A rerun never builds a second batch for a day.
 
 ## Migrate (`migrate.yml`, on every push to `main`, or by hand)

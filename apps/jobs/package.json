@@ -2,13 +2,14 @@
   "name": "@learning-feed/jobs",
   "version": "0.0.0",
   "private": true,
-  "description": "Scheduled jobs: database migrations, source ingestion, enrichment and the daily batch build, run by GitHub Actions.",
+  "description": "Scheduled jobs: database migrations, the content pipeline and the daily batch build, run by GitHub Actions; the batch build also runs as a scheduled Vercel Function.",
   "type": "module",
   "scripts": {
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "build": "vite build"
+    "build": "vite build",
+    "build:vercel": "vite build --mode vercel"
   },
   "nx": {
     "tags": [

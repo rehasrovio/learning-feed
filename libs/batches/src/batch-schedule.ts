@@ -2,7 +2,7 @@ import { addDays, localDateAt, localTimeAt, type LocalDate } from '@learning-fee
 
 /** LF-5: the batch must be ready at least this long before the user's refresh time. */
 export const READY_BEFORE_REFRESH_MINUTES = 60;
-/** `batch.yml` runs once an hour. */
+/** The slowest trigger, `batch.yml`, runs once an hour; the Vercel Schedule every 30 minutes (LF-76). */
 const SCHEDULE_INTERVAL_MINUTES = 60;
 /**
  * How late GitHub may start a scheduled run; its docs warn that runs can be delayed at
