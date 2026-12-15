@@ -4,7 +4,7 @@ import type {
   LibraryItem,
   LibraryResponse,
 } from '@learning-feed/shared';
-import { libraryResponseSchema, PAGE_LIMIT_DEFAULT } from '@learning-feed/shared';
+import { documentTeaser, libraryResponseSchema, PAGE_LIMIT_DEFAULT } from '@learning-feed/shared';
 import {
   contentDetailFixtures,
   fixtureId,
@@ -40,6 +40,7 @@ function freshCopy(itemId: string, detail: ContentDetail): LibraryItem {
     itemId,
     title: detail.title,
     learningObjective: detail.learningObjective,
+    teaser: documentTeaser(detail.document),
     content: {
       id: detail.id,
       type: detail.type,

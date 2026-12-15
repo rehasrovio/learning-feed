@@ -11,7 +11,6 @@ export function CardBodyView({ body }: { readonly body: CardBody }) {
   if (body.keyIdea === undefined) return <ClassicCardBody body={body} />;
   return (
     <div className="reader__body">
-      <p className="reader__objective">{body.learningObjective}</p>
       <Paragraphs text={body.explanation} />
       <Paragraphs text={body.example} />
       <KeyIdea text={body.keyIdea} />
@@ -32,7 +31,6 @@ export function CardBodyView({ body }: { readonly body: CardBody }) {
 function ClassicCardBody({ body }: { readonly body: CardBody }) {
   return (
     <div className="reader__body">
-      <p className="reader__objective">{body.learningObjective}</p>
       <section>
         <h2 className="reader__subheading">Explanation</h2>
         <p>{body.explanation}</p>

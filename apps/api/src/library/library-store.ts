@@ -1,5 +1,10 @@
 import type { Database } from '@learning-feed/db';
-import { libraryItemSchema, type LibraryItem, type LibraryQuery } from '@learning-feed/shared';
+import {
+  libraryItemSchema,
+  readerTeaser,
+  type LibraryItem,
+  type LibraryQuery,
+} from '@learning-feed/shared';
 import { sql, type Kysely } from 'kysely';
 import { z } from 'zod';
 import { decodeCursor, encodeCursor } from '../common/cursor.js';
@@ -24,6 +29,9 @@ interface LibraryRow {
   readonly item_id: string;
   readonly title: string;
   readonly learning_objective: string;
+  readonly key_idea: string | null;
+  readonly explanation: string | null;
+  readonly first_section_body: string | null;
   readonly content_id: string;
   readonly content_type: string;
   readonly subject: string;
@@ -121,6 +129,11 @@ export function createLibraryStore(db: Kysely<Database>): LibraryStore {
                  coalesce(latest.document, served.document)->>'title' AS title,
                  coalesce(latest.document, served.document)->'body'->>'learningObjective'
                    AS learning_objective,
+                 coalesce(latest.document, served.document)->'body'->>'keyIdea' AS key_idea,
+                 coalesce(latest.document, served.document)->'body'->>'explanation'
+                   AS explanation,
+                 coalesce(latest.document, served.document)->'body'->'sections'->0->>'body'
+                   AS first_section_body,
                  ci.id AS content_id,
                  ci.type AS content_type,
                  c.subject,
@@ -177,7 +190,8 @@ export function createLibraryStore(db: Kysely<Database>): LibraryStore {
                   ELSE in_unread OR saved OR stage <> 'unread'
                 END
         )
-        SELECT item_id, title, learning_objective, content_id, content_type, subject,
+        SELECT item_id, title, learning_objective, key_idea, explanation, first_section_body,
+               content_id, content_type, subject,
                difficulty, read_time_minutes, saved, saved_at, last_opened_at, stage, rank
         FROM ranked
         WHERE ${after === null}
@@ -204,6 +218,11 @@ function toLibraryItem(row: LibraryRow): LibraryItem {
     itemId: row.item_id,
     title: row.title,
     learningObjective: row.learning_objective,
+    teaser: readerTeaser({
+      keyIdea: row.key_idea,
+      explanation: row.explanation,
+      firstSectionBody: row.first_section_body,
+    }),
     content: {
       id: row.content_id,
       type: row.content_type,

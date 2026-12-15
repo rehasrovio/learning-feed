@@ -1,9 +1,8 @@
 import type { Database } from '@learning-feed/db';
 import {
-  SUMMARY_MAX_CHARS,
   coverSchema,
+  readerTeaser,
   todayRevisitSchema,
-  truncateText,
   type ContentType,
   type Cover,
   type Difficulty,
@@ -219,10 +218,13 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
           sql<number | null>`coalesce(latest.read_time_minutes, served.read_time_minutes)`.as(
             'read_time_minutes',
           ),
+          sql<string | null>`coalesce(latest.document, served.document)->'body'->>'explanation'`.as(
+            'explanation',
+          ),
           sql<
             string | null
-          >`coalesce(latest.document, served.document)->'body'->>'learningObjective'`.as(
-            'learning_objective',
+          >`coalesce(latest.document, served.document)->'body'->'sections'->0->>'body'`.as(
+            'first_section_body',
           ),
           'cover.cover',
           sql`coalesce(latest.document, served.document)->'body'->'quickCheck'`.as('quick_check'),
@@ -276,9 +278,11 @@ export function createTodayStore(db: Kysely<Database>): TodayStore {
               : { id: row.topic_id, name: row.topic_name },
           summary:
             row.summary ??
-            (row.learning_objective === null
-              ? null
-              : truncateText(row.learning_objective, SUMMARY_MAX_CHARS)),
+            readerTeaser({
+              keyIdea: row.key_idea,
+              explanation: row.explanation,
+              firstSectionBody: row.first_section_body,
+            }),
           tags: row.tags ?? [],
           decision: decisions.get(row.item_id) ?? null,
           opened: opened.has(row.item_id),

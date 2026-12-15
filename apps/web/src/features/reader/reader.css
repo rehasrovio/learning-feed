@@ -16,8 +16,7 @@
 }
 
 /* Content is set in the serif at reading size; the interface around it stays sans. */
-.reader__body p,
-.reader__objective {
+.reader__body p {
   color: var(--color-text-body);
   font-family: var(--font-reading);
   font-size: 1.1875rem;
@@ -44,15 +43,6 @@
   font-size: 1.375rem;
   font-weight: 600;
   margin-bottom: 8px;
-}
-
-.reader__objective {
-  font-weight: 500;
-}
-
-.reader__objective,
-.reader__body .reader__objective {
-  color: var(--color-text);
 }
 
 /* The takeaway reads as the design's "Key idea" block: a soft green panel. */

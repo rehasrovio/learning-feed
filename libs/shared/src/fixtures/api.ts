@@ -10,6 +10,7 @@ import type {
 import type { Item } from '../items/item.js';
 import type { LibraryItem, LibraryResponse, LibraryState } from '../library/library-api.js';
 import type { ContentDetail } from '../content/content-api.js';
+import { documentTeaser } from '../content/teaser.js';
 import type { Source } from '../sources/source.js';
 import type { Topic } from '../topics/topic.js';
 import {
@@ -162,7 +163,7 @@ function libraryTodayCard(): TodayCard {
       cover: seasonsCoverFixture,
     },
     topic: null,
-    summary: detail.learningObjective,
+    summary: documentTeaser(detail.document),
     tags: [],
     ...notDecided,
   };
@@ -230,6 +231,7 @@ function libraryItem(
     itemId: fixtureId('item', n),
     title: detail.title,
     learningObjective: detail.learningObjective,
+    teaser: documentTeaser(detail.document),
     content: {
       id: detail.id,
       type: detail.type,

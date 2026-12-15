@@ -24,6 +24,7 @@ export * from './auth/me.js';
 export * from './settings/settings-api.js';
 export * from './content/content.js';
 export * from './content/cover.js';
+export * from './content/teaser.js';
 export * from './users/role.js';
 export * from './content/content-api.js';
 export * from './content/studio-api.js';
