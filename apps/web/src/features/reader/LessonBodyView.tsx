@@ -33,7 +33,6 @@ export function LessonBodyView({ body, onFinish }: LessonBodyViewProps) {
 
   return (
     <div className="reader__body">
-      <p className="reader__objective">{body.learningObjective}</p>
       {step === 0 && body.keyIdea !== undefined ? <KeyIdea text={body.keyIdea} /> : null}
       <div className="reader__progress">
         <progress max={steps} value={step + 1} aria-label="Lesson progress" />

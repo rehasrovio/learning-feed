@@ -397,13 +397,45 @@ describe('GET /v1/today', () => {
           cover: null,
         },
         topic: null,
-        summary: 'Explain why the Earth has seasons.',
+        summary: 'The tilt of the Earth, not its distance from the Sun, makes the seasons.',
         tags: [],
         decision: null,
         opened: false,
         done: false,
         revisit: null,
       });
+    });
+
+    it("shows the first sentence of a card's explanation when it has no Key idea (LF-79)", async () => {
+      const userId = await userIdFor(db, ALLOWED_EMAIL);
+      const seeded = await seedLibraryBatch(userId);
+      // Version 2 has no Key idea, as a card published before the reader blocks (LF-60).
+      const withoutKeyIdea = newId();
+      await db
+        .insertInto('content_versions')
+        .values({
+          id: withoutKeyIdea,
+          content_item_id: seeded.contentItemId,
+          document: sql`(select document #- '{body,keyIdea}' from content_versions where id = ${seeded.versionId})`,
+          read_time_minutes: 1,
+        })
+        .execute();
+      await db
+        .updateTable('content_versions')
+        .set({ version: 2, published_at: NOW, review_state: null })
+        .where('id', '=', withoutKeyIdea)
+        .execute();
+      await db
+        .updateTable('content_items')
+        .set({ published_version: 2 })
+        .where('id', '=', seeded.contentItemId)
+        .execute();
+
+      const [card] = readyCards(await getToday());
+
+      expect(card?.summary).toBe(
+        'Many people think summer happens when the Earth is closer to the Sun.',
+      );
     });
 
     it('asks a revisit card its quick check, with its Key idea (LF-73)', async () => {

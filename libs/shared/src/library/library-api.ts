@@ -49,7 +49,10 @@ export type LibraryQueryInput = z.input<typeof libraryQuerySchema>;
 export const libraryItemSchema = z.object({
   itemId: idSchema,
   title: z.string().min(1),
+  /** For editors; kept for older clients. Readers see `teaser` (LF-79). */
   learningObjective: learningObjectiveSchema,
+  /** The line shown under the title: see `readerTeaser`. */
+  teaser: z.string().min(1).nullable(),
   content: z.object({
     id: idSchema,
     type: contentTypeSchema,

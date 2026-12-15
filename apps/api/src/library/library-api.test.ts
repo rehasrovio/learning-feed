@@ -129,6 +129,18 @@ describe('GET /v1/library', () => {
     });
   });
 
+  it("shows each card's Key idea as its teaser, never the learning objective (LF-79)", async () => {
+    await batchOf(EARLIER, [await card('Seasons')]);
+    await batchOf(CURRENT, []);
+
+    const [item] = (await library()).items;
+
+    expect(item?.teaser).toBe(
+      'The tilt of the Earth, not its distance from the Sun, makes the seasons.',
+    );
+    expect(item?.teaser).not.toBe(item?.learningObjective);
+  });
+
   it("leaves today's batch on Today, and a batch built ahead out until its day (LF-68)", async () => {
     const [old, current, ahead] = [await card('Old'), await card('Current'), await card('Ahead')];
     await batchOf(EARLIER, [old]);

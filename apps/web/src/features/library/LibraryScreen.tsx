@@ -154,7 +154,9 @@ export function LibraryScreen({ onOpenContent }: LibraryScreenProps) {
                   {formatReadTime(item.content.readTimeMinutes)}
                 </span>
                 <span className="library__item-title">{item.title}</span>
-                <span className="library__item-objective">{item.learningObjective}</span>
+                {item.teaser === null ? null : (
+                  <span className="library__item-teaser">{item.teaser}</span>
+                )}
                 <span className="library__item-meta">{whenLine(item)}</span>
               </button>
             </li>
