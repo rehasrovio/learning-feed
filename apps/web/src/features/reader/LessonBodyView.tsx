@@ -62,11 +62,11 @@ export function LessonBodyView({ body, onFinish }: LessonBodyViewProps) {
           <Paragraphs text={section.body} />
         </section>
       )}
-      {step === sections.length - 1 && body.takeaway !== undefined ? (
-        <RememberThis text={body.takeaway} />
-      ) : null}
       {step === sections.length - 1 && body.tryIt !== undefined ? (
         <TryIt text={body.tryIt} />
+      ) : null}
+      {step === sections.length - 1 && body.takeaway !== undefined ? (
+        <RememberThis text={body.takeaway} />
       ) : null}
 
       <div className="reader__steps">

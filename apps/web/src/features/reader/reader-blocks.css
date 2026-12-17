@@ -1,87 +1,146 @@
 /*
  * Reader blocks (LF-60), as in the design's reader. Their own file because Today shows the
  * quick check and Key idea on a revisit (LF-73) without loading the reader.
+ *
+ * One label style for every block, and weight by importance (LF-82): Key idea is the
+ * strongest panel; Example and Why it matters are labelled running text; Try it is an action
+ * panel with the warm accent; Remember this is a pull quote; the quick check is its own card.
  */
+
+/* --- The shared label ------------------------------------------------------------------ */
 
 .reader__block-label,
 .reader__quick-check-title {
   margin: 0;
+  color: var(--color-text-muted);
   font-family: var(--font-ui);
   font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
   text-transform: uppercase;
 }
 
 .reader__key-idea,
+.reader__labelled,
 .reader__try-it,
-.reader__remember {
+.reader__remember,
+.reader__check {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
+/* Blocks breathe more than paragraphs do, so each reads as its own part of the card. */
+.reader__body > .reader__labelled,
+.reader__body > .reader__try-it,
+.reader__body > .reader__remember,
+.reader__body > .reader__check {
+  margin-top: 12px;
+}
+
+/* --- Key idea: the point to take away, the strongest block ----------------------------- */
+
 .reader__key-idea {
-  padding: 16px 18px;
-  border-radius: 14px;
+  padding: 18px 20px 20px;
+  border-left: 4px solid var(--color-accent);
+  border-radius: 6px 16px 16px 6px;
   background: var(--color-accent-soft);
 }
 
-.reader__key-idea .reader__block-label,
-.reader__remember .reader__block-label {
+.reader__key-idea .reader__block-label {
   color: var(--color-accent);
 }
 
 .reader__body .reader__key-idea p,
-.reader__body .reader__try-it p {
+.reader__key-idea p {
+  margin: 0;
   color: var(--color-text);
-  font-size: 1.125rem;
-  line-height: 1.55;
+  font-family: var(--font-reading);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
+/* --- Try it: one small thing to do, an action panel ------------------------------------ */
+
 .reader__try-it {
-  padding: 14px 0;
-  border-top: 1px solid var(--color-border);
-  border-bottom: 1px solid var(--color-border);
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-highlight);
+  border-radius: 6px 14px 14px 6px;
+  background: var(--color-surface);
 }
 
 .reader__try-it .reader__block-label {
-  color: var(--color-text-muted);
+  color: var(--color-text);
 }
 
+.reader__body .reader__try-it p {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+/* --- Remember this: the line to keep, a pull quote ------------------------------------- */
+
 .reader__remember {
-  gap: 14px;
-  padding: 22px;
+  padding: 4px 0 4px 18px;
+  border-left: 2px solid var(--color-accent);
+}
+
+.reader__remember .reader__block-label {
+  color: var(--color-accent);
+}
+
+.reader__body .reader__remember .reader__remember-text {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 1.25rem;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* --- Check yourself: the reader's quick check, its own card ---------------------------- */
+
+.reader__check {
+  gap: 12px;
+  padding: 20px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
-.reader__body .reader__remember .reader__remember-text {
-  color: var(--color-text);
-  font-size: 1.1875rem;
-  line-height: 1.5;
-  font-weight: 600;
-}
-
 .reader__quick-check {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 10px;
 }
 
-.reader__body .reader__quick-check p.reader__quick-check-title {
+/* On a revisit (Today) the title sits above the question in the same voice as the card. */
+.reader__body .reader__quick-check p.reader__quick-check-title,
+.today-card .reader__quick-check-title {
   color: var(--color-text);
-  font-family: var(--font-ui);
   font-size: 0.9375rem;
-  line-height: 1.5;
   letter-spacing: normal;
   text-transform: none;
 }
 
 .reader__body .reader__quick-check p.reader__quick-check-question,
-.reader__body .reader__quick-check p.reader__quick-check-feedback {
+.reader__quick-check-question {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-reading);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.reader__body .reader__quick-check p.reader__quick-check-feedback,
+.reader__quick-check-feedback {
+  margin: 0;
   color: var(--color-text-body);
   font-family: var(--font-ui);
   font-size: 0.9375rem;
@@ -99,7 +158,7 @@
   padding: 0 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
+  background: var(--color-bg);
   color: var(--color-text);
   font: 500 0.9375rem var(--font-ui);
   text-align: left;
