@@ -18,6 +18,7 @@ const request: DraftRequest = {
   subtopic: 'astronomy',
   concept: 'Seasons',
   editorNote: null,
+  currentVersion: null,
   sources: [
     { label: 'S1', title: 'Seasons', url: 'https://example.org/a', text: 'x'.repeat(50_000) },
     {

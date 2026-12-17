@@ -44,6 +44,22 @@ export interface DraftRequest {
   /** The editor's note when the previous draft was sent back for regeneration (LF-41). */
   readonly editorNote: string | null;
   readonly sources: readonly DraftSource[];
+  /**
+   * The published version being redrafted (LF-81), when the item is published without the
+   * reader blocks; `null` for a first draft or a regeneration.
+   */
+  readonly currentVersion: CurrentVersion | null;
+}
+
+/** A published version as the writer sees it: its document, and its claims by source label. */
+export interface CurrentVersion {
+  readonly version: number;
+  readonly document: { readonly title: string; readonly body: Readonly<Record<string, unknown>> };
+  readonly claims: readonly {
+    readonly text: string;
+    readonly source: string;
+    readonly quote: string;
+  }[];
 }
 
 /** Most claims a draft lists. Enough for a lesson; a card needs three to six. */

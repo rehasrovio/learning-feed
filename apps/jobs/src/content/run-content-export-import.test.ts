@@ -21,6 +21,7 @@ import { runContentImport } from './run-content-import.js';
 import {
   insertBacklogItem,
   insertDraftSentBack,
+  insertPublishedWithoutReaderBlocks,
   QUOTE,
   SOURCE_TEXT,
   validDraft,
@@ -334,5 +335,80 @@ describe('runContentImport', () => {
 
     expect(summary).toMatchObject({ cancelled: true, drafted: 0 });
     expect(await runsOf(itemId)).toEqual([]);
+  });
+});
+
+describe('redrafting an item published before the reader blocks (LF-81)', () => {
+  it('exports it with its current version and claims, and keeps its cover', async () => {
+    const itemId = await insertBacklogItem(db, 'card');
+    await insertPublishedWithoutReaderBlocks(db, itemId, 'card');
+
+    expect(await exportDue()).toMatchObject({ exported: 1 });
+
+    const request = await requestFor(itemId);
+    expect(request.input).toContain('Current published version (version 1)');
+    expect(request.input).toContain('"source": "S1"');
+    expect(request.input).toContain(QUOTE);
+    expect(request.instructions).toMatch(/Keep its title, facts and wording/);
+    expect(request.instructions).toMatch(/Leave out "cover"/);
+  });
+
+  it('is not due once its published version has the reader blocks', async () => {
+    const itemId = await insertBacklogItem(db, 'card');
+    await exportDue();
+    await answer(itemId, validDraft('card'));
+    await importAnswers();
+    await rm(directory, { recursive: true, force: true });
+
+    expect(await exportDue()).toMatchObject({ exported: 0 });
+  });
+
+  it.each(['card', 'lesson'] as const)(
+    'publishes the redrafted %s as version 2, leaving version 1 as it was',
+    async (type: ContentType) => {
+      const itemId = await insertBacklogItem(db, type);
+      const first = await insertPublishedWithoutReaderBlocks(db, itemId, type);
+      await exportDue();
+      await answer(itemId, validDraft(type));
+
+      expect(await importAnswers()).toMatchObject({ drafted: 1, quarantined: 0 });
+
+      const versions = await versionsOf(itemId);
+      expect(versions.map((version) => version.version).sort()).toEqual([1, 2]);
+      const second = versions.find((version) => version.version === 2);
+      expect(contentDocumentSchema.parse(second?.document).body).toHaveProperty('keyIdea');
+      expect(versions.find((version) => version.id === first)?.document).not.toHaveProperty(
+        'body.keyIdea',
+      );
+      const item = await db
+        .selectFrom('content_items')
+        .select(['status', 'published_version'])
+        .where('id', '=', itemId)
+        .executeTakeFirstOrThrow();
+      expect(item).toEqual({ status: 'published', published_version: 2 });
+    },
+  );
+
+  it('is not drafted twice: a rerun of the import changes nothing', async () => {
+    const itemId = await insertBacklogItem(db, 'card');
+    await insertPublishedWithoutReaderBlocks(db, itemId, 'card');
+    await exportDue();
+    await answer(itemId, validDraft('card'));
+    await importAnswers();
+
+    expect(await importAnswers()).toMatchObject({ drafted: 0, notDue: 1 });
+    expect(await versionsOf(itemId)).toHaveLength(2);
+  });
+
+  it('leaves an archived item alone', async () => {
+    const itemId = await insertBacklogItem(db, 'card');
+    await insertPublishedWithoutReaderBlocks(db, itemId, 'card');
+    await db
+      .updateTable('content_items')
+      .set({ status: 'archived' })
+      .where('id', '=', itemId)
+      .execute();
+
+    expect(await exportDue()).toMatchObject({ exported: 0 });
   });
 });
