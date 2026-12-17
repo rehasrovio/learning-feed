@@ -5,6 +5,10 @@ import './reader-blocks.css';
 /**
  * The reader's semantic blocks from the Quiet Editorial design (LF-60): Key idea, Try it,
  * Remember this and Quick check. Content published before them has none and reads as before.
+ *
+ * Every block carries the same small label (LF-82), and its weight follows its importance:
+ * the Key idea is the strongest panel, Example and Why it matters are labelled running text,
+ * Try it is an action panel, Remember this a pull quote, and the quick check its own card.
  */
 
 /** Paragraphs of a text field, split on blank lines. */
@@ -47,6 +51,15 @@ export function KeyIdea({ text }: { readonly text: string }) {
   );
 }
 
+/** Running text under a label, such as the Example or Why it matters. */
+export function LabelledText({ label, text }: { readonly label: string; readonly text: string }) {
+  return (
+    <Block className="reader__labelled" label={label}>
+      <Paragraphs text={text} />
+    </Block>
+  );
+}
+
 export function TryIt({ text }: { readonly text: string }) {
   return (
     <Block className="reader__try-it" label="Try it">
@@ -55,26 +68,28 @@ export function TryIt({ text }: { readonly text: string }) {
   );
 }
 
-/** The takeaway panel, with the quick check when there is one. */
-export function RememberThis({
-  text,
-  children,
-}: {
-  readonly text: string;
-  readonly children?: ReactNode;
-}) {
+/** The takeaway, set as a pull quote. */
+export function RememberThis({ text }: { readonly text: string }) {
   return (
     <Block className="reader__remember" label="Remember this">
       <p className="reader__remember-text">{text}</p>
-      {children}
+    </Block>
+  );
+}
+
+/** The reader's quick check, in its own card after Remember this. */
+export function CheckYourself({ check }: { readonly check: QuickCheck }) {
+  return (
+    <Block className="reader__check" label="Check yourself">
+      <QuickCheckView check={check} title={null} />
     </Block>
   );
 }
 
 interface QuickCheckViewProps {
   readonly check: QuickCheck;
-  /** The line above the question. */
-  readonly title?: string;
+  /** The line above the question; `null` when the block around it names it. */
+  readonly title?: string | null;
   /** Called on the first pick, so an answer can be recorded once (LF-73). */
   readonly onAnswer?: () => void;
   /** Shown once an option is picked, such as the card's Key idea on a revisit. */
@@ -97,7 +112,7 @@ export function QuickCheckView({
   const answer = check.options[check.answerIndex];
   return (
     <div className="reader__quick-check" role="group" aria-labelledby={questionId}>
-      <p className="reader__quick-check-title">{title}</p>
+      {title === null ? null : <p className="reader__quick-check-title">{title}</p>}
       <p className="reader__quick-check-question" id={questionId}>
         {check.question}
       </p>

@@ -26,6 +26,7 @@ describe('a card with the reader blocks (LF-60)', () => {
 
     for (const [label, text] of [
       ['Key idea', body.keyIdea],
+      ['Example', body.example],
       ['Why it matters', body.whyItMatters],
       ['Try it', body.tryIt],
       ['Remember this', body.takeaway],
@@ -34,6 +35,25 @@ describe('a card with the reader blocks (LF-60)', () => {
       expect(screen.getByText(text ?? 'missing')).toBeDefined();
     }
     expect(screen.queryByRole('heading', { name: 'Explanation' })).toBeNull();
+  });
+
+  it('opens with the Key idea and ends with the quick check in its own block (LF-82)', () => {
+    render(<CardBodyView body={cardBody()} />);
+
+    const labels = screen.getAllByRole('heading').map((heading) => heading.textContent);
+    expect(labels).toEqual([
+      'Key idea',
+      'Example',
+      'Why it matters',
+      'Try it',
+      'Remember this',
+      'Check yourself',
+    ]);
+    const check = screen.getByRole('region', { name: 'Check yourself' });
+    expect(check.querySelector('button')).not.toBeNull();
+    expect(
+      screen.getByRole('region', { name: 'Remember this' }).querySelector('button'),
+    ).toBeNull();
   });
 
   it('says whether the quick check answer was right, and which one was', () => {
