@@ -1,6 +1,7 @@
 import { isUniqueViolation, newId, publishDraft, type Database } from '@learning-feed/db';
 import {
   checkDraft,
+  contentClaimSchema,
   documentReadTimeMinutes,
   type ContentType,
   type Cover,
@@ -8,10 +9,11 @@ import {
 } from '@learning-feed/shared';
 import { createHash } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
+import { z } from 'zod';
 import type { ModelAnswer } from '../gemini/gemini-client.js';
 import type { Logger } from '../observability/logger.js';
 import { parseDraftAnswer } from './draft-answer.js';
-import { sourceLabel, type DraftRequest } from './draft-writer.js';
+import { sourceLabel, type CurrentVersion, type DraftRequest } from './draft-writer.js';
 
 /**
  * The drafting pipeline shared by every provider (LF-39, LF-49): which backlog items are
@@ -72,63 +74,74 @@ export interface DueCandidatesOptions {
 
 /** Backlog items with no version yet, no reference still pending and one collected. */
 async function dueItems(db: Kysely<Database>, { limit, itemIds }: DueCandidatesOptions) {
-  return (
-    db
-      .selectFrom('content_items as i')
-      .innerJoin('concepts as c', 'c.id', 'i.concept_id')
-      .leftJoin('content_versions as d', (join) =>
-        join.onRef('d.content_item_id', '=', 'i.id').on('d.version', 'is', null),
-      )
-      .select([
-        'i.id',
-        'i.type',
-        'i.difficulty',
-        'c.subject',
-        'c.subtopic',
-        'c.name',
-        'd.id as draft_id',
-        'd.regeneration_note',
-      ])
-      .$if(itemIds !== undefined, (query) => query.where('i.id', 'in', itemIds ?? []))
-      .where('i.status', '<>', 'archived')
-      // Never drafted, or an editor sent the draft back for regeneration (LF-41).
-      .where((eb) =>
-        eb.or([
-          eb.not(
-            eb.exists(
-              eb
-                .selectFrom('content_versions as v')
-                .select('v.id')
-                .whereRef('v.content_item_id', '=', 'i.id'),
-            ),
-          ),
-          eb('d.review_state', '=', 'regeneration_requested'),
-        ]),
-      )
-      .where((eb) =>
+  return db
+    .selectFrom('content_items as i')
+    .innerJoin('concepts as c', 'c.id', 'i.concept_id')
+    .leftJoin('content_versions as d', (join) =>
+      join.onRef('d.content_item_id', '=', 'i.id').on('d.version', 'is', null),
+    )
+    .leftJoin('content_versions as p', (join) =>
+      join.onRef('p.content_item_id', '=', 'i.id').onRef('p.version', '=', 'i.published_version'),
+    )
+    .select([
+      'i.id',
+      'i.type',
+      'i.difficulty',
+      'c.subject',
+      'c.subtopic',
+      'c.name',
+      'd.id as draft_id',
+      'd.regeneration_note',
+      'p.version as published_version',
+      'p.document as published_document',
+      'p.claims as published_claims',
+    ])
+    .$if(itemIds !== undefined, (query) => query.where('i.id', 'in', itemIds ?? []))
+    .where('i.status', '<>', 'archived')
+    .where((eb) =>
+      eb.or([
+        // Never drafted.
         eb.not(
           eb.exists(
             eb
-              .selectFrom('content_references as r')
-              .select('r.url')
-              .whereRef('r.content_item_id', '=', 'i.id')
-              .where('r.status', '=', 'pending'),
+              .selectFrom('content_versions as v')
+              .select('v.id')
+              .whereRef('v.content_item_id', '=', 'i.id'),
           ),
         ),
-      )
-      .where((eb) =>
+        // An editor sent the draft back for regeneration (LF-41).
+        eb('d.review_state', '=', 'regeneration_requested'),
+        // Published before the reader blocks (LF-60), with no draft waiting (LF-81).
+        eb.and([
+          eb('d.id', 'is', null),
+          eb('i.status', '=', 'published'),
+          eb.not(sql<boolean>`p.document->'body' ? 'keyIdea'`),
+        ]),
+      ]),
+    )
+    .where((eb) =>
+      eb.not(
         eb.exists(
           eb
             .selectFrom('content_references as r')
             .select('r.url')
             .whereRef('r.content_item_id', '=', 'i.id')
-            .where('r.status', '=', 'collected'),
+            .where('r.status', '=', 'pending'),
         ),
-      )
-      .orderBy('i.created_at')
-      .limit(limit)
-      .execute()
-  );
+      ),
+    )
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('content_references as r')
+          .select('r.url')
+          .whereRef('r.content_item_id', '=', 'i.id')
+          .where('r.status', '=', 'collected'),
+      ),
+    )
+    .orderBy('i.created_at')
+    .limit(limit)
+    .execute();
 }
 
 /** The id of the latest regeneration request on a draft, or `null`. */
@@ -171,6 +184,10 @@ async function toCandidate(
       url: source.url,
       text: source.extracted_text,
     })),
+    currentVersion: currentVersionOf(
+      item,
+      sources.map((source) => source.id),
+    ),
   };
   const input = {
     type: item.type,
@@ -182,6 +199,8 @@ async function toCandidate(
     // Each regeneration request is a new input, even with the same note as before.
     regenerationRequest:
       item.draft_id === null ? null : await latestRegenerationRequest(db, item.draft_id),
+    // Only on a redraft of a published version, so other inputs keep their hash.
+    ...(request.currentVersion === null ? {} : { revisionOf: request.currentVersion.version }),
   };
   return {
     itemId: item.id,
@@ -190,6 +209,36 @@ async function toCandidate(
     request,
     sourceIds: sources.map((source) => source.id),
     inputSha256: sha256(JSON.stringify(input)),
+  };
+}
+
+const publishedDocumentSchema = z.object({
+  title: z.string(),
+  body: z.record(z.string(), z.unknown()),
+});
+
+/**
+ * The published version a redraft starts from (LF-81), or `null` when the item is not
+ * being redrafted from one. A claim whose source is no longer collected is left out.
+ */
+function currentVersionOf(
+  item: Awaited<ReturnType<typeof dueItems>>[number],
+  sourceIds: readonly string[],
+): CurrentVersion | null {
+  if (item.draft_id !== null || item.published_version === null) return null;
+  // Read loosely: the writer only needs the text, and a stored version that no longer
+  // meets today's contract is exactly what is being replaced.
+  const document = publishedDocumentSchema.safeParse(item.published_document);
+  if (!document.success) return null;
+  const claims = z.array(contentClaimSchema).safeParse(item.published_claims);
+  const labelById = new Map(sourceIds.map((id, index) => [id, sourceLabel(index)]));
+  return {
+    version: item.published_version,
+    document: document.data,
+    claims: (claims.success ? claims.data : []).flatMap((claim) => {
+      const source = labelById.get(claim.sourceId);
+      return source === undefined ? [] : [{ text: claim.text, source, quote: claim.quote }];
+    }),
   };
 }
 

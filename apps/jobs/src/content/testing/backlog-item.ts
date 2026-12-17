@@ -116,3 +116,54 @@ export async function insertDraftSentBack(
     .execute();
   return draftId;
 }
+
+/**
+ * Test-only: publishes version 1 of the item as it was before the reader blocks (LF-60):
+ * the fixture's document without them, with one claim on the item's collected source.
+ * Returns the version's id.
+ */
+export async function insertPublishedWithoutReaderBlocks(
+  db: Kysely<Database>,
+  itemId: string,
+  type: ContentType,
+): Promise<string> {
+  const { document } = contentVersionFixtures.science[type];
+  // A card always had its takeaway; a lesson had none before LF-60.
+  const body = Object.fromEntries(
+    Object.entries(document.body).filter(
+      ([field]) =>
+        !['keyIdea', 'whyItMatters', 'tryIt', 'quickCheck'].includes(field) &&
+        (field !== 'takeaway' || type === 'card'),
+    ),
+  );
+  const source = await db
+    .selectFrom('content_references')
+    .select('content_source_id')
+    .where('content_item_id', '=', itemId)
+    .where('status', '=', 'collected')
+    .executeTakeFirstOrThrow();
+  const versionId = newId();
+  await db
+    .insertInto('content_versions')
+    .values({
+      id: versionId,
+      content_item_id: itemId,
+      document: JSON.stringify({ ...document, body }),
+      claims: JSON.stringify([
+        { text: 'The axis is tilted.', sourceId: source.content_source_id, quote: QUOTE },
+      ]),
+      read_time_minutes: 1,
+    })
+    .execute();
+  await db
+    .updateTable('content_versions')
+    .set({ version: 1, published_at: new Date('2026-12-12T08:00:00Z'), review_state: null })
+    .where('id', '=', versionId)
+    .execute();
+  await db
+    .updateTable('content_items')
+    .set({ status: 'published', published_version: 1 })
+    .where('id', '=', itemId)
+    .execute();
+  return versionId;
+}
