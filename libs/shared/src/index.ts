@@ -21,6 +21,7 @@ export * from './batches/today-api.js';
 export * from './interactions/interaction.js';
 export * from './interactions/interactions-api.js';
 export * from './auth/me.js';
+export * from './auth/native-session-api.js';
 export * from './settings/settings-api.js';
 export * from './content/content.js';
 export * from './content/cover.js';

@@ -7,6 +7,7 @@ import { requestId } from 'hono/request-id';
 import type { Kysely } from 'kysely';
 import { AUTH_PATH, buildAuthConfig } from './auth/auth-config.js';
 import { meHandler } from './auth/me-route.js';
+import { nativeSessionRefreshRoutes, nativeSignInRoutes } from './auth/native-session-routes.js';
 import { requireSession } from './auth/require-session.js';
 import { loadConfig, type ApiConfig } from './config/config.js';
 import type { AppEnv, UserEnv } from './http/app-env.js';
@@ -45,6 +46,8 @@ import { createTodayStore } from './today/today-store.js';
 import { createFirstBatchBuilder } from './today/first-batch.js';
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
+/** The phone app's sign-in and its renewal (LF-83). */
+const NATIVE_SESSION_PATH = '/session';
 
 /**
  * Largest request body the data routes accept. Their JSON bodies are a few hundred bytes
@@ -80,6 +83,8 @@ export interface AppDependencies {
   readonly db: Kysely<Database>;
   /** Replaces the network for calls to Google; only tests set it. */
   readonly googleFetch?: typeof fetch;
+  /** Replaces the network for Google's and Apple's signing keys; only tests set it. */
+  readonly identityKeysFetch?: typeof fetch;
   /** The current time; tests pass a fixed clock. */
   readonly now?: () => Date;
   /** Readiness check on the database; defaults to `select 1` on `db`. Tests pass failing ones. */
@@ -101,8 +106,8 @@ export const VERCEL_BASE_PATH = '/api';
  * Builds the API. Kept as a factory so tests and each runtime adapter
  * (Vercel functions, a local Node server) get their own instance.
  *
- * Public: `/health` and the Auth.js routes under `/auth`, none of which query the
- * database. Every other path, including `/ready` and unknown ones, needs a signed-in
+ * Public: `/health`, the Auth.js routes under `/auth` and the phone app's sign-in
+ * (`POST /session`, only with `NATIVE_APP_ID` set), none of which query the database. Every other path, including `/ready` and unknown ones, needs a signed-in
  * session (any verified Google account, or the one `ALLOWED_EMAIL` when set). The data routes live under
  * `/v1` and act on the signed-in user's own rows only. All of them sit below
  * `basePath` when one is given.
@@ -133,6 +138,12 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
     });
   });
 
+  const { nativeAppId } = dependencies.config.auth;
+  if (nativeAppId !== null) {
+    app.post(NATIVE_SESSION_PATH, limitBody(REQUEST_BODY_MAX_BYTES));
+    app.route(NATIVE_SESSION_PATH, nativeSignInRoutes({ ...dependencies, nativeAppId }));
+  }
+
   // Registered after the public routes: Hono runs handlers in registration
   // order and the public ones answer without calling `next`, so this guard
   // covers everything below it and every unmatched path.
@@ -149,6 +160,9 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   );
 
   app.get('/me', meHandler);
+  if (nativeAppId !== null) {
+    app.route(NATIVE_SESSION_PATH, nativeSessionRefreshRoutes(dependencies));
+  }
 
   app.route('/v1', dataRoutes(dependencies));
 
