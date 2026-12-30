@@ -20,6 +20,15 @@ const configSchema = z.object({
     .transform((email) =>
       email === undefined || email === '' ? null : email.trim().toLowerCase(),
     ),
+  // Optional (LF-83): the phone app's id, such as `com.example.app`. Set, the app may sign
+  // in; unset or empty, `/session` does not exist.
+  NATIVE_APP_ID: z
+    .union([
+      z.literal(''),
+      z.string().regex(/^[A-Za-z][\w-]*(\.[A-Za-z][\w-]*)+$/, 'must be an app id'),
+    ])
+    .optional()
+    .transform((id) => (id === undefined || id === '' ? null : id)),
   DATABASE_URL: z
     .string()
     .regex(/^postgres(ql)?:\/\/\S+$/, 'must be a postgres:// or postgresql:// connection string'),
@@ -36,6 +45,8 @@ export interface ApiConfig {
      * Google account with a verified email (LF-61).
      */
     readonly allowedEmail: string | null;
+    /** The phone app's id (its Apple tokens' audience), or `null` when it may not sign in. */
+    readonly nativeAppId: string | null;
   };
   /** Postgres connection string (Neon). Never logged. */
   readonly databaseUrl: string;
@@ -68,6 +79,7 @@ export function loadConfig(environment: Readonly<Record<string, string | undefin
       googleClientId: result.data.AUTH_GOOGLE_ID,
       googleClientSecret: result.data.AUTH_GOOGLE_SECRET,
       allowedEmail: result.data.ALLOWED_EMAIL,
+      nativeAppId: result.data.NATIVE_APP_ID,
     },
     databaseUrl: result.data.DATABASE_URL,
   };

@@ -20,6 +20,15 @@ function errorFrom(run: () => unknown): ConfigError {
 }
 
 describe('loadConfig', () => {
+  it('reads the phone app id, treats an empty one as unset and refuses a malformed one', () => {
+    const idOf = (NATIVE_APP_ID: string) =>
+      loadConfig({ ...validEnvironment, NATIVE_APP_ID }).auth.nativeAppId;
+
+    expect(idOf('com.example.app')).toBe('com.example.app');
+    expect(idOf('')).toBeNull();
+    expect(() => idOf('not an id')).toThrow(ConfigError);
+  });
+
   it('returns the auth and database settings with the allowed email lower-cased', () => {
     expect(loadConfig(validEnvironment)).toEqual({
       auth: {
@@ -27,6 +36,7 @@ describe('loadConfig', () => {
         googleClientId: 'test-client-id',
         googleClientSecret: 'test-client-secret',
         allowedEmail: 'owner@example.com',
+        nativeAppId: null,
       },
       databaseUrl: 'postgresql://localhost/learning_feed',
     });

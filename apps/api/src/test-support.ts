@@ -17,6 +17,7 @@ export const testConfig: ApiConfig = {
     googleClientId: 'test-google-client-id',
     googleClientSecret: 'test-google-client-secret',
     allowedEmail: ALLOWED_EMAIL,
+    nativeAppId: null,
   },
   // Never connected to: tests pass a PGlite database to `createApp` instead.
   databaseUrl: 'postgresql://localhost/learning_feed_test',
