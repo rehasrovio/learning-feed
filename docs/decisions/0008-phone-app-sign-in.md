@@ -1,6 +1,6 @@
 # 0008. The phone app exchanges a Google or Apple sign-in for a session token
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-22
 - Ticket: LF-83
 
